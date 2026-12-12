@@ -227,4 +227,74 @@ describe('notebook store', () => {
     expect(api.addNotebookSource).not.toHaveBeenCalled()
     expect(store.saveState).toBe('saved')
   })
+
+  describe('blank pages', () => {
+    it('adds a page after the current one, inheriting the size of its neighbor', async () => {
+      const store = useNotebookStore()
+      await store.open('/file.inkfold')
+      store.board!.pages.push(
+        { id: 'a', type: 'blank', template: 'plain', size: [300, 400], rotation: 0 },
+        { id: 'b', type: 'blank', template: 'plain', size: [100, 100], rotation: 0 },
+      )
+      const index = await store.insertBlankPage(
+        { template: 'grid', size: 'inherit', background: '#ffffff', spacing: 20 },
+        'after',
+      )
+      expect(index).toBe(1)
+      expect(store.currentPageIndex).toBe(1)
+      expect(store.board!.pages.map((p) => p.id)[0]).toBe('a')
+      expect(store.board!.pages[1]).toMatchObject({
+        type: 'blank',
+        template: 'grid',
+        size: [300, 400],
+      })
+      expect(store.board!.pages).toHaveLength(3)
+      expect(store.saveState).toBe('dirty')
+    })
+
+    it('uses a turned page as it is shown, and A4 for an empty notebook', async () => {
+      const store = useNotebookStore()
+      await store.create()
+      await store.insertBlankPage(store.blankPageOptions, 'end')
+      expect(store.board!.pages[0]).toMatchObject({ size: [595.28, 841.89] })
+      store.board!.pages[0] = {
+        id: 'r',
+        type: 'blank',
+        template: 'plain',
+        size: [200, 100],
+        rotation: 90,
+      }
+      await store.insertBlankPage(store.blankPageOptions, 'end')
+      expect(store.board!.pages[1]).toMatchObject({ size: [100, 200] })
+    })
+
+    it('remembers the options in the notebook and reuses them for the quick add', async () => {
+      const store = useNotebookStore()
+      await store.create()
+      await store.insertBlankPage(
+        { template: 'dotted', size: 'letter', background: '#fff8e1', spacing: 15 },
+        'end',
+      )
+      expect(store.board!.preferences['blankPage']).toEqual({
+        template: 'dotted',
+        size: 'letter',
+        background: '#fff8e1',
+        spacing: 15,
+      })
+      await store.addBlankPageQuick()
+      await store.addBlankPageQuick('millimeter')
+      expect(store.board!.pages.map((p) => (p.type === 'blank' ? p.template : p.type))).toEqual([
+        'dotted',
+        'dotted',
+        'millimeter',
+      ])
+      expect(store.board!.pages[2]).toMatchObject({ size: [612, 792], background: '#fff8e1' })
+      expect(store.currentPageIndex).toBe(2)
+    })
+
+    it('does nothing without an open notebook', async () => {
+      const store = useNotebookStore()
+      expect(await store.addBlankPageQuick()).toBeNull()
+    })
+  })
 })

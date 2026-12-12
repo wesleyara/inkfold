@@ -86,6 +86,11 @@ describe('parseBoard', () => {
     ['a bad rotation', (b) => ((b.pages[0] as { rotation: number }).rotation = 45)],
     ['an unknown page type', (b) => ((b.pages[1] as { type: string }).type = 'video')],
     ['a blank page without size', (b) => ((b.pages[1] as { size: unknown }).size = [0, 10])],
+    [
+      'a blank page with a bad background',
+      (b) => ((b.pages[1] as { background?: string }).background = 'white'),
+    ],
+    ['a blank page with a bad spacing', (b) => ((b.pages[1] as { spacing?: number }).spacing = 0)],
     ['duplicated page ids', (b) => (b.pages[1]!.id = 'p1')],
     ['an object on a missing page', (b) => (b.objects[0]!.page = 'nope')],
     ['a stroke with a bad point', (b) => ((b.objects[0] as { points: unknown }).points = [[1, 2]])],
@@ -97,6 +102,12 @@ describe('parseBoard', () => {
     const board = sampleBoard() as Record<string, unknown> & Board
     change(board)
     expect(errorOf(() => parseBoard(board)).code).toBe('corrupt')
+  })
+
+  it('keeps the paper color and spacing of a blank page', () => {
+    const board = sampleBoard() as Board
+    Object.assign(board.pages[1]!, { background: '#fff8e1', spacing: 15 })
+    expect(parseBoard(board).pages[1]).toMatchObject({ background: '#fff8e1', spacing: 15 })
   })
 
   it('rejects data that is not an object', () => {
