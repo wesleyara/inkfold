@@ -21,6 +21,25 @@ Versions follow [Semantic Versioning](https://semver.org). Release notes follow
 
 The installers register the `.inkfold` file type.
 
+### What goes into the package
+
+electron-builder copies `out/` plus the production `dependencies` and their `node_modules`.
+The renderer is fully bundled by Vite, so libraries used only there do not need to ship as
+`node_modules`. Keep in `dependencies` only what the main process imports at runtime (it
+externalizes them, e.g. `fflate`).
+
+`pdfjs-dist` is a `devDependency` for this reason: it runs only in the sandboxed renderer, where
+pdf.js never takes its Node.js path and never loads its optional native canvas
+(`@napi-rs/canvas`). As a `dependency` it made electron-builder warn that the platform binaries
+of `@napi-rs/canvas` were not bundled, for a module the app never loads.
+
+To check an installer's app before a release, run the e2e suite against it:
+
+```bash
+pnpm dist:linux
+E2E_BUILT=1 E2E_PACKAGED=dist/linux-unpacked/inkfold pnpm test:e2e
+```
+
 ## Commands
 
 ```bash

@@ -9,6 +9,11 @@ All notable changes to Inkfold. The project follows [semantic versioning](https:
 - add the `.inkfold` notebook format: new, open, save, save as and autosave
 - add the recent notebooks start screen with first-page thumbnails
 
+### Fixed
+
+- load the inlined UI fonts blocked by the Content Security Policy
+- stop packaging pdf.js and its unused native canvas in the installers
+
 ## [0.1.1] - 2026-12-12
 
 ### Added

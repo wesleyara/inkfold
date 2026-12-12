@@ -12,11 +12,21 @@ export interface LaunchedApp {
   close: () => Promise<void>
 }
 
-/** Launches the built app with an isolated `userData` folder, so tests never touch real settings. */
+/**
+ * Launches the built app with an isolated `userData` folder, so tests never touch real settings.
+ * Set `E2E_PACKAGED` to a packaged executable (e.g. `dist/linux-unpacked/inkfold`) to run the
+ * specs against the installer's app instead of `out/`.
+ */
 export async function launchApp(): Promise<LaunchedApp> {
   const userData = mkdtempSync(join(tmpdir(), 'inkfold-e2e-'))
+  const packaged = process.env['E2E_PACKAGED']
   const app = await electron.launch({
-    args: [root, `--user-data-dir=${userData}`, ...(process.env['CI'] ? ['--no-sandbox'] : [])],
+    ...(packaged ? { executablePath: resolve(root, packaged) } : {}),
+    args: [
+      ...(packaged ? [] : [root]),
+      `--user-data-dir=${userData}`,
+      ...(process.env['CI'] ? ['--no-sandbox'] : []),
+    ],
     env: { ...process.env, NODE_ENV: 'production', ELECTRON_RENDERER_URL: '' },
   })
   const window = await app.firstWindow()
