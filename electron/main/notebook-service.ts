@@ -1,0 +1,103 @@
+/**
+ * Open notebooks, kept in the main process.
+ *
+ * The renderer edits the board; the main process keeps each notebook's source PDFs and its path,
+ * so autosave only sends `board.json` over IPC, not the PDFs again.
+ */
+
+import { randomUUID } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import type { NotebookHandle, OpenNotebookResult, SaveNotebookResult } from '@shared/ipc'
+import {
+  createEmptyBoard,
+  NotebookFormatError,
+  parseBoard,
+  type Board,
+  type NotebookErrorCode,
+} from '@shared/notebook'
+import { writeFileAtomic } from './atomic-write'
+import { decodeNotebook, encodeNotebook } from './notebook-archive'
+
+interface Session {
+  path: string | null
+  sources: Map<string, Uint8Array>
+  /** Saves of one notebook run one after the other, in call order. */
+  queue: Promise<unknown>
+}
+
+export interface NotebookServiceDeps {
+  /** Called after a notebook is opened or saved at `path` (updates the recent list). */
+  onUsed?: (path: string) => Promise<void> | void
+  writeFile?: (path: string, data: Uint8Array) => Promise<void>
+}
+
+function readErrorCode(error: unknown): NotebookErrorCode {
+  if (error instanceof NotebookFormatError) return error.code
+  const code = (error as NodeJS.ErrnoException | null)?.code
+  if (code === 'ENOENT' || code === 'ENOTDIR') return 'not-found'
+  if (code === 'EISDIR') return 'corrupt'
+  return 'unreadable'
+}
+
+export function createNotebookService(deps: NotebookServiceDeps = {}) {
+  const sessions = new Map<string, Session>()
+  const write = deps.writeFile ?? ((path, data) => writeFileAtomic(path, data))
+
+  function register(path: string | null, board: Board, sources: Map<string, Uint8Array>) {
+    const id = randomUUID()
+    sessions.set(id, { path, sources, queue: Promise.resolve() })
+    const handle: NotebookHandle = { id, path, board, sources: Object.fromEntries(sources) }
+    return handle
+  }
+
+  return {
+    create(): NotebookHandle {
+      return register(null, createEmptyBoard(), new Map())
+    },
+
+    async open(path: string): Promise<OpenNotebookResult> {
+      try {
+        const { board, sources } = decodeNotebook(new Uint8Array(await readFile(path)))
+        await deps.onUsed?.(path)
+        return { ok: true, notebook: register(path, board, sources) }
+      } catch (error) {
+        return { ok: false, error: readErrorCode(error), path }
+      }
+    },
+
+    /** Path the notebook is saved at, or `null` if it was never saved. */
+    pathOf(id: string): string | null {
+      return sessions.get(id)?.path ?? null
+    },
+
+    /** Validates the board, writes the archive atomically and remembers `path`. */
+    save(id: string, rawBoard: Board, path: string): Promise<SaveNotebookResult> {
+      const session = sessions.get(id)
+      if (!session) return Promise.resolve({ ok: false, message: `Unknown notebook ${id}` })
+      const run = session.queue.then(async (): Promise<SaveNotebookResult> => {
+        try {
+          const board = parseBoard(rawBoard)
+          await write(path, encodeNotebook({ board, sources: session.sources }))
+          session.path = path
+          await deps.onUsed?.(path)
+          return { ok: true, path }
+        } catch (error) {
+          return { ok: false, message: error instanceof Error ? error.message : String(error) }
+        }
+      })
+      session.queue = run
+      return run
+    },
+
+    close(id: string): void {
+      sessions.delete(id)
+    },
+
+    /** Adds PDF bytes to a session (used by PDF import). */
+    addSource(id: string, hash: string, bytes: Uint8Array): void {
+      sessions.get(id)?.sources.set(hash, bytes)
+    },
+  }
+}
+
+export type NotebookService = ReturnType<typeof createNotebookService>

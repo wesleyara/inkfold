@@ -1,0 +1,358 @@
+/**
+ * `.inkfold` notebook schema (the content of `board.json`), its validation and its migrations.
+ *
+ * Shared by the main process (which reads and writes the archive) and the renderer (which edits
+ * the board). The written reference is `docs/file-format.md`; keep both in step.
+ */
+
+/** Version written by this build. Bump it (and add a migration) on any breaking schema change. */
+export const CURRENT_SCHEMA_VERSION = 1
+
+export const NOTEBOOK_EXTENSION = 'inkfold'
+
+export type PageRotation = 0 | 90 | 180 | 270
+
+/** A PDF copied into the notebook, stored as `sources/<hash>.pdf`. */
+export interface NotebookSource {
+  id: string
+  /** SHA-256 of the PDF bytes, lowercase hex. Also the file name inside the archive. */
+  hash: string
+  /** Original file name, for display. */
+  name: string
+  pageCount: number
+}
+
+export interface PdfPage {
+  id: string
+  type: 'pdf'
+  /** Id of a `NotebookSource`. */
+  source: string
+  /** 1-based page number inside the source. */
+  sourcePage: number
+  rotation: PageRotation
+}
+
+export interface BlankPage {
+  id: string
+  type: 'blank'
+  /** Background template, e.g. `plain`, `grid`, `lined`, `dotted`. */
+  template: string
+  /** Width and height in PDF points. */
+  size: [number, number]
+  rotation: PageRotation
+}
+
+export type NotebookPage = PdfPage | BlankPage
+
+/** One pen point: x and y in page points, pressure from 0 to 1. */
+export type StrokePoint = [x: number, y: number, pressure: number]
+
+export interface StrokeObject {
+  id: string
+  type: 'stroke'
+  /** Id of the page the stroke is drawn on. */
+  page: string
+  tool: 'pen' | 'highlighter'
+  /** CSS hex color, `#rrggbb` or `#rrggbbaa`. */
+  color: string
+  /** Base width in page points. */
+  width: number
+  points: StrokePoint[]
+}
+
+/**
+ * Objects of kinds this build does not know yet are kept as they are, so a file edited by a
+ * newer release (same schema version) does not lose them when saved again.
+ */
+export interface UnknownObject {
+  id: string
+  type: string
+  page: string
+  [key: string]: unknown
+}
+
+export type NotebookObject = StrokeObject | UnknownObject
+
+export interface NotebookTag {
+  id: string
+  name: string
+  color: string
+}
+
+export interface Board {
+  schemaVersion: number
+  sources: NotebookSource[]
+  pages: NotebookPage[]
+  objects: NotebookObject[]
+  tags: NotebookTag[]
+  /** Per-notebook preferences; keys are defined by the features that use them. */
+  preferences: Record<string, unknown>
+}
+
+export function createEmptyBoard(): Board {
+  return {
+    schemaVersion: CURRENT_SCHEMA_VERSION,
+    sources: [],
+    pages: [],
+    objects: [],
+    tags: [],
+    preferences: {},
+  }
+}
+
+export function isStroke(object: NotebookObject): object is StrokeObject {
+  return object.type === 'stroke'
+}
+
+// ---------------------------------------------------------------------------------------------
+// Errors
+
+/**
+ * Why a notebook could not be opened. The renderer maps each code to a friendly message.
+ * - `not-found`: the file does not exist (moved or deleted).
+ * - `unreadable`: the file exists but could not be read (permissions, I/O).
+ * - `corrupt`: not a valid `.inkfold` archive, or `board.json` / a source PDF is broken.
+ * - `newer-version`: written by a newer Inkfold with a schema this build does not understand.
+ */
+export type NotebookErrorCode = 'not-found' | 'unreadable' | 'corrupt' | 'newer-version'
+
+export class NotebookFormatError extends Error {
+  constructor(
+    readonly code: NotebookErrorCode,
+    message: string,
+  ) {
+    super(message)
+    this.name = 'NotebookFormatError'
+  }
+}
+
+const corrupt = (message: string): NotebookFormatError =>
+  new NotebookFormatError('corrupt', message)
+
+// ---------------------------------------------------------------------------------------------
+// Migrations
+
+/** Upgrades raw `board.json` data from version `n` to `n + 1`. Must not mutate its input. */
+export type Migration = (board: Record<string, unknown>) => Record<string, unknown>
+
+/**
+ * `MIGRATIONS[n]` upgrades a version `n` board to version `n + 1`. Version 1 is the first
+ * public version, so the table is empty for now.
+ */
+export const MIGRATIONS: Readonly<Record<number, Migration>> = {}
+
+/** Brings raw board data up to `target`, applying each migration step in order. */
+export function migrateBoard(
+  raw: Record<string, unknown>,
+  migrations: Readonly<Record<number, Migration>> = MIGRATIONS,
+  target: number = CURRENT_SCHEMA_VERSION,
+): Record<string, unknown> {
+  const version = raw['schemaVersion']
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) {
+    throw corrupt('board.json has no valid schemaVersion')
+  }
+  if (version > target) {
+    throw new NotebookFormatError(
+      'newer-version',
+      `Notebook schema ${version} is newer than the supported ${target}`,
+    )
+  }
+  let board = raw
+  for (let v = version; v < target; v += 1) {
+    const step = migrations[v]
+    if (!step) throw corrupt(`No migration from schema ${v} to ${v + 1}`)
+    board = { ...step(board), schemaVersion: v + 1 }
+  }
+  return board
+}
+
+// ---------------------------------------------------------------------------------------------
+// Validation
+
+type Json = Record<string, unknown>
+
+const isObject = (value: unknown): value is Json =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+const isNonEmptyString = (value: unknown): value is string =>
+  typeof value === 'string' && value.length > 0
+
+const isFiniteNumber = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value)
+
+const isRotation = (value: unknown): value is PageRotation =>
+  value === 0 || value === 90 || value === 180 || value === 270
+
+const HASH_RE = /^[0-9a-f]{64}$/
+const COLOR_RE = /^#(?:[0-9a-f]{6}|[0-9a-f]{8})$/i
+
+function expectArray(value: unknown, where: string): unknown[] {
+  if (!Array.isArray(value)) throw corrupt(`${where} must be an array`)
+  return value
+}
+
+function expectObject(value: unknown, where: string): Json {
+  if (!isObject(value)) throw corrupt(`${where} must be an object`)
+  return value
+}
+
+function expectId(value: unknown, where: string, seen: Set<string>): string {
+  if (!isNonEmptyString(value)) throw corrupt(`${where}.id must be a non-empty string`)
+  if (seen.has(value)) throw corrupt(`${where}.id "${value}" is duplicated`)
+  seen.add(value)
+  return value
+}
+
+function parseSource(raw: unknown, where: string, ids: Set<string>): NotebookSource {
+  const s = expectObject(raw, where)
+  const id = expectId(s['id'], where, ids)
+  if (typeof s['hash'] !== 'string' || !HASH_RE.test(s['hash'])) {
+    throw corrupt(`${where}.hash must be a SHA-256 hex digest`)
+  }
+  if (typeof s['name'] !== 'string') throw corrupt(`${where}.name must be a string`)
+  const pageCount = s['pageCount']
+  if (!Number.isInteger(pageCount) || (pageCount as number) < 1) {
+    throw corrupt(`${where}.pageCount must be a positive integer`)
+  }
+  return { id, hash: s['hash'], name: s['name'], pageCount: pageCount as number }
+}
+
+function parsePage(
+  raw: unknown,
+  where: string,
+  ids: Set<string>,
+  sources: Map<string, NotebookSource>,
+): NotebookPage {
+  const p = expectObject(raw, where)
+  const id = expectId(p['id'], where, ids)
+  const rotation = p['rotation'] ?? 0
+  if (!isRotation(rotation)) throw corrupt(`${where}.rotation must be 0, 90, 180 or 270`)
+  if (p['type'] === 'pdf') {
+    const source = sources.get(p['source'] as string)
+    if (!source) throw corrupt(`${where}.source does not match any source`)
+    const sourcePage = p['sourcePage']
+    if (!Number.isInteger(sourcePage) || (sourcePage as number) < 1) {
+      throw corrupt(`${where}.sourcePage must be a positive integer`)
+    }
+    if ((sourcePage as number) > source.pageCount) {
+      throw corrupt(`${where}.sourcePage is past the end of its source`)
+    }
+    return { id, type: 'pdf', source: source.id, sourcePage: sourcePage as number, rotation }
+  }
+  if (p['type'] === 'blank') {
+    if (!isNonEmptyString(p['template'])) throw corrupt(`${where}.template must be a string`)
+    const size = p['size']
+    if (
+      !Array.isArray(size) ||
+      size.length !== 2 ||
+      !size.every((n) => isFiniteNumber(n) && n > 0)
+    ) {
+      throw corrupt(`${where}.size must be [width, height] in points`)
+    }
+    return {
+      id,
+      type: 'blank',
+      template: p['template'],
+      size: [size[0] as number, size[1] as number],
+      rotation,
+    }
+  }
+  throw corrupt(`${where}.type must be "pdf" or "blank"`)
+}
+
+function parseStroke(o: Json, id: string, page: string, where: string): StrokeObject {
+  if (o['tool'] !== 'pen' && o['tool'] !== 'highlighter') {
+    throw corrupt(`${where}.tool must be "pen" or "highlighter"`)
+  }
+  if (typeof o['color'] !== 'string' || !COLOR_RE.test(o['color'])) {
+    throw corrupt(`${where}.color must be a hex color`)
+  }
+  if (!isFiniteNumber(o['width']) || o['width'] <= 0) {
+    throw corrupt(`${where}.width must be a positive number`)
+  }
+  const points = expectArray(o['points'], `${where}.points`).map((pt, i) => {
+    if (!Array.isArray(pt) || pt.length !== 3 || !pt.every(isFiniteNumber)) {
+      throw corrupt(`${where}.points[${i}] must be [x, y, pressure]`)
+    }
+    return [pt[0], pt[1], pt[2]] as StrokePoint
+  })
+  return { id, type: 'stroke', page, tool: o['tool'], color: o['color'], width: o['width'], points }
+}
+
+function parseObject(
+  raw: unknown,
+  where: string,
+  ids: Set<string>,
+  pages: Set<string>,
+): NotebookObject {
+  const o = expectObject(raw, where)
+  const id = expectId(o['id'], where, ids)
+  if (!isNonEmptyString(o['type'])) throw corrupt(`${where}.type must be a string`)
+  const page = o['page']
+  if (typeof page !== 'string' || !pages.has(page)) {
+    throw corrupt(`${where}.page does not match any page`)
+  }
+  if (o['type'] === 'stroke') return parseStroke(o, id, page, where)
+  return { ...o, id, type: o['type'], page }
+}
+
+function parseTag(raw: unknown, where: string, ids: Set<string>): NotebookTag {
+  const t = expectObject(raw, where)
+  const id = expectId(t['id'], where, ids)
+  if (typeof t['name'] !== 'string') throw corrupt(`${where}.name must be a string`)
+  if (typeof t['color'] !== 'string' || !COLOR_RE.test(t['color'])) {
+    throw corrupt(`${where}.color must be a hex color`)
+  }
+  return { id, name: t['name'], color: t['color'] }
+}
+
+/**
+ * Validates raw `board.json` data, migrating it first if it is older than the current schema.
+ * Returns a clean `Board` (unknown top-level keys dropped) or throws `NotebookFormatError`.
+ */
+export function parseBoard(raw: unknown): Board {
+  const migrated = migrateBoard(expectObject(raw, 'board'))
+
+  const sourceIds = new Set<string>()
+  const sources = expectArray(migrated['sources'] ?? [], 'sources').map((s, i) =>
+    parseSource(s, `sources[${i}]`, sourceIds),
+  )
+  const hashes = new Set<string>()
+  for (const s of sources) {
+    if (hashes.has(s.hash)) throw corrupt(`source hash ${s.hash} is duplicated`)
+    hashes.add(s.hash)
+  }
+  const sourceById = new Map(sources.map((s) => [s.id, s]))
+
+  const pageIds = new Set<string>()
+  const pages = expectArray(migrated['pages'] ?? [], 'pages').map((p, i) =>
+    parsePage(p, `pages[${i}]`, pageIds, sourceById),
+  )
+
+  const objectIds = new Set<string>()
+  const objects = expectArray(migrated['objects'] ?? [], 'objects').map((o, i) =>
+    parseObject(o, `objects[${i}]`, objectIds, pageIds),
+  )
+
+  const tagIds = new Set<string>()
+  const tags = expectArray(migrated['tags'] ?? [], 'tags').map((t, i) =>
+    parseTag(t, `tags[${i}]`, tagIds),
+  )
+
+  const preferences = expectObject(migrated['preferences'] ?? {}, 'preferences')
+
+  return {
+    schemaVersion: CURRENT_SCHEMA_VERSION,
+    sources,
+    pages,
+    objects,
+    tags,
+    preferences: { ...preferences },
+  }
+}
+
+/** File name of a notebook path without folders or the `.inkfold` extension. */
+export function notebookName(path: string): string {
+  const base = path.split(/[\\/]/).pop() ?? path
+  return base.replace(/\.inkfold$/i, '')
+}
