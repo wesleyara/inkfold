@@ -27,11 +27,21 @@ areas, so channels, arguments and results are type-checked end to end:
   with the right types.
 
 Current channels: `dialog:open-file`, `dialog:save-file`, `file:read`, `file:write`,
-`settings:get-locale` and `settings:set-locale`. To add one, extend `IpcInvokeMap` and
+`settings:get-locale`, `settings:set-locale`, `notebook:create`, `notebook:open`, `notebook:save`,
+`notebook:close`, `recents:list`, `recents:remove` and `recents:set-thumbnail`. To add one, extend `IpcInvokeMap` and
 `IPC_CHANNELS`, implement the handler in `ipc.ts`, and expose it in the preload and `InkfoldApi`.
 
 User settings (currently the chosen language) are stored by `electron/main/settings.ts` in
 `settings.json` inside Electron's `userData` folder, written atomically and sanitized on read.
+
+## Notebooks
+
+Open notebooks are sessions in the main process (`electron/main/notebook-service.ts`): it reads and
+writes the `.inkfold` archive (`notebook-archive.ts`, atomic writes in `atomic-write.ts`) and keeps
+each notebook's path and source PDFs. The renderer's `stores/notebook.ts` holds the editable board,
+tracks the save state and autosaves; it sends only the board back when saving. The recent list is
+`recents.json` in `userData` (`recents.ts`). The format is described in
+[file-format.md](file-format.md).
 
 ## Renderer
 
