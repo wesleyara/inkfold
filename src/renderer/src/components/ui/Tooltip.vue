@@ -1,0 +1,76 @@
+<script setup lang="ts">
+import { TooltipArrow, TooltipContent, TooltipPortal, TooltipRoot, TooltipTrigger } from 'reka-ui'
+import Kbd from './Kbd.vue'
+
+withDefaults(
+  defineProps<{
+    content: string
+    /** Optional platform-neutral shortcut shown in mono next to the text. */
+    shortcut?: string
+    side?: 'top' | 'right' | 'bottom' | 'left'
+    disabled?: boolean
+  }>(),
+  { side: 'bottom' },
+)
+</script>
+
+<template>
+  <TooltipRoot :disabled="disabled">
+    <TooltipTrigger as-child>
+      <slot />
+    </TooltipTrigger>
+    <TooltipPortal>
+      <TooltipContent :side="side" :side-offset="6" class="tooltip">
+        <span>{{ content }}</span>
+        <Kbd v-if="shortcut" :shortcut="shortcut" inverted />
+        <TooltipArrow class="tooltip__arrow" :width="10" :height="5" />
+      </TooltipContent>
+    </TooltipPortal>
+  </TooltipRoot>
+</template>
+
+<style>
+/* Unscoped: the content is teleported out of this component. */
+.tooltip {
+  z-index: var(--z-tooltip);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 18rem;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--gray-900);
+  color: #f1f3f6;
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
+  line-height: var(--leading-tight);
+  box-shadow: var(--shadow-md);
+  user-select: none;
+  animation: tooltip-in var(--duration-fast) var(--ease-out);
+}
+
+.dark .tooltip {
+  background: var(--gray-100);
+  color: var(--gray-900);
+}
+
+.dark .tooltip .kbd .kbd__key {
+  border-color: rgb(16 20 28 / 0.16);
+  background: rgb(16 20 28 / 0.06);
+}
+
+.tooltip__arrow {
+  fill: var(--gray-900);
+}
+
+.dark .tooltip__arrow {
+  fill: var(--gray-100);
+}
+
+@keyframes tooltip-in {
+  from {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+}
+</style>

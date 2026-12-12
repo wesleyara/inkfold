@@ -1,0 +1,242 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { PenLine, Eraser, Highlighter } from 'lucide-vue-next'
+import { TooltipProvider } from 'reka-ui'
+import { describe, expect, it } from 'vitest'
+import { defineComponent, h, nextTick, ref, type Component } from 'vue'
+import Button from './Button.vue'
+import ColorSwatch from './ColorSwatch.vue'
+import ColorSwatchGroup from './ColorSwatchGroup.vue'
+import IconButton from './IconButton.vue'
+import Input from './Input.vue'
+import Kbd from './Kbd.vue'
+import Slider from './Slider.vue'
+import ToolGroup from './ToolGroup.vue'
+import Toolbar from './Toolbar.vue'
+
+/** Mounts `render` inside the providers the app installs at the root. */
+function mountInApp(render: () => ReturnType<typeof h>) {
+  return mount(
+    defineComponent({ setup: () => () => h(TooltipProvider, null, { default: render }) }),
+    { attachTo: document.body },
+  )
+}
+
+describe('Button', () => {
+  it('emits clicks and defaults to type="button"', async () => {
+    const wrapper = mount(Button, { slots: { default: 'Save' } })
+    expect(wrapper.attributes('type')).toBe('button')
+    await wrapper.trigger('click')
+    expect(wrapper.emitted('click')).toHaveLength(1)
+  })
+
+  it('is disabled and busy while loading', () => {
+    const wrapper = mount(Button, { props: { loading: true }, slots: { default: 'Export' } })
+    expect(wrapper.attributes('disabled')).toBeDefined()
+    expect(wrapper.attributes('aria-busy')).toBe('true')
+    expect(wrapper.find('.btn__spinner').exists()).toBe(true)
+  })
+
+  it('applies variant and size classes', () => {
+    const wrapper = mount(Button, { props: { variant: 'danger', size: 'sm' } })
+    expect(wrapper.classes()).toEqual(expect.arrayContaining(['btn--danger', 'btn--sm']))
+  })
+})
+
+describe('Kbd', () => {
+  it('renders one key per part with an accessible label', () => {
+    const wrapper = mount(Kbd, { props: { shortcut: 'Mod+Shift+Z', platform: 'other' } })
+    expect(wrapper.findAll('.kbd__key').map((k) => k.text())).toEqual(['Ctrl', 'Shift', 'Z'])
+    expect(wrapper.attributes('aria-label')).toBe('Ctrl+Shift+Z')
+  })
+})
+
+describe('IconButton', () => {
+  it('uses the label as accessible name and reflects pressed state', () => {
+    const wrapper = mountInApp(() =>
+      h(IconButton, { label: 'Undo', pressed: true }, () => h(PenLine)),
+    )
+    const button = wrapper.get('button')
+    expect(button.attributes('aria-label')).toBe('Undo')
+    expect(button.attributes('aria-pressed')).toBe('true')
+    wrapper.unmount()
+  })
+
+  it('forwards click listeners and attributes to the button', async () => {
+    let clicks = 0
+    const wrapper = mountInApp(() =>
+      h(IconButton, { label: 'Theme', 'data-testid': 'theme', onClick: () => clicks++ }, () =>
+        h(PenLine),
+      ),
+    )
+    const button = wrapper.get('[data-testid="theme"]')
+    expect(button.element.tagName).toBe('BUTTON')
+    await button.trigger('click')
+    expect(clicks).toBe(1)
+    wrapper.unmount()
+  })
+
+  it('omits aria-pressed when not a toggle', () => {
+    const wrapper = mountInApp(() => h(IconButton, { label: 'Undo' }, () => h(PenLine)))
+    expect(wrapper.get('button').attributes('aria-pressed')).toBeUndefined()
+    wrapper.unmount()
+  })
+})
+
+describe('ColorSwatch', () => {
+  it('shows a readable check mark only when selected', () => {
+    const light = mount(ColorSwatch, {
+      props: { color: '#ffe066', label: 'Yellow', selected: true },
+    })
+    expect(light.find('.swatch__check').attributes('style')).toContain('color: #10141c')
+    expect(light.attributes('aria-label')).toBe('Yellow')
+
+    const dark = mount(ColorSwatch, {
+      props: { color: '#1d2330', label: 'Graphite', selected: true },
+    })
+    expect(dark.find('.swatch__check').attributes('style')).toContain('color: #ffffff')
+
+    const idle = mount(ColorSwatch, { props: { color: '#1d2330', label: 'Graphite' } })
+    expect(idle.find('.swatch__check').exists()).toBe(false)
+  })
+})
+
+describe('ColorSwatchGroup', () => {
+  const options = [
+    { color: '#1d2330', label: 'Graphite' },
+    { color: '#2c55c9', label: 'Cobalt' },
+  ]
+
+  it('selects a color on click and never deselects the current one', async () => {
+    const value = ref('#1d2330')
+    const wrapper = mount(
+      defineComponent({
+        setup: () => () =>
+          h(ColorSwatchGroup, {
+            options,
+            label: 'Ink color',
+            modelValue: value.value,
+            'onUpdate:modelValue': (v: string) => (value.value = v),
+          }),
+      }),
+    )
+    const [graphite, cobalt] = wrapper.findAll('button')
+    await cobalt!.trigger('click')
+    expect(value.value).toBe('#2c55c9')
+
+    await cobalt!.trigger('click')
+    expect(value.value).toBe('#2c55c9')
+    await nextTick()
+    expect(cobalt!.attributes('data-selected')).toBeDefined()
+    expect(graphite!.attributes('data-selected')).toBeUndefined()
+  })
+})
+
+describe('ToolGroup', () => {
+  type Tool = 'pen' | 'highlighter' | 'eraser'
+  const items: { value: Tool; label: string; icon: Component; shortcut?: string }[] = [
+    { value: 'pen', label: 'Pen', icon: PenLine, shortcut: 'P' },
+    { value: 'highlighter', label: 'Highlighter', icon: Highlighter },
+    { value: 'eraser', label: 'Eraser', icon: Eraser },
+  ]
+
+  it('keeps exactly one tool active', async () => {
+    const tool = ref<Tool>('pen')
+    const wrapper = mountInApp(() =>
+      h(Toolbar, { label: 'Tools' }, () =>
+        h(ToolGroup, {
+          items,
+          modelValue: tool.value,
+          'onUpdate:modelValue': (v: string) => (tool.value = v as Tool),
+        }),
+      ),
+    )
+    const buttons = wrapper.findAll('[aria-label="Highlighter"], [aria-label="Pen"]')
+    const pen = wrapper.get('[aria-label="Pen"]')
+    const highlighter = wrapper.get('[aria-label="Highlighter"]')
+    expect(buttons).toHaveLength(2)
+
+    await highlighter.trigger('click')
+    expect(tool.value).toBe('highlighter')
+
+    // Clicking the active tool again must not clear the selection.
+    await highlighter.trigger('click')
+    expect(tool.value).toBe('highlighter')
+    await nextTick()
+    expect(highlighter.attributes('aria-pressed')).toBe('true')
+    expect(pen.attributes('aria-pressed')).toBe('false')
+    wrapper.unmount()
+  })
+
+  it('exposes the toolbar with its accessible name', () => {
+    const wrapper = mountInApp(() =>
+      h(Toolbar, { label: 'Drawing tools' }, () =>
+        h(ToolGroup, { items, modelValue: 'pen' as Tool }),
+      ),
+    )
+    const toolbar = wrapper.get('[role="toolbar"]')
+    expect(toolbar.attributes('aria-label')).toBe('Drawing tools')
+    wrapper.unmount()
+  })
+})
+
+describe('Slider', () => {
+  it('shows the formatted value and exposes it as aria-valuetext', async () => {
+    const wrapper = mount(Slider, {
+      attachTo: document.body,
+      props: {
+        label: 'Stroke width',
+        modelValue: 2.5,
+        min: 0.5,
+        max: 12,
+        step: 0.5,
+        showValue: true,
+        formatValue: (v: number) => `${v.toFixed(1)} pt`,
+      },
+    })
+    await flushPromises()
+    expect(wrapper.get('output').text()).toBe('2.5 pt')
+    const thumb = wrapper.get('[role="slider"]')
+    expect(thumb.attributes('aria-label')).toBe('Stroke width')
+    expect(thumb.attributes('aria-valuetext')).toBe('2.5 pt')
+    expect(thumb.attributes('aria-valuenow')).toBe('2.5')
+    wrapper.unmount()
+  })
+
+  it('emits a single number when moved with the keyboard', async () => {
+    const wrapper = mount(Slider, {
+      attachTo: document.body,
+      props: { label: 'Opacity', modelValue: 40, step: 5 },
+    })
+    await flushPromises()
+    await wrapper.get('[role="slider"]').trigger('keydown', { key: 'ArrowRight' })
+    expect(wrapper.emitted('update:modelValue')?.[0]).toEqual([45])
+    wrapper.unmount()
+  })
+})
+
+describe('Input', () => {
+  it('links label, input and hint', () => {
+    const wrapper = mount(Input, { props: { label: 'Title', hint: 'Shown in recents' } })
+    const input = wrapper.get('input')
+    const id = input.attributes('id')!
+    expect(wrapper.get('label').attributes('for')).toBe(id)
+    expect(input.attributes('aria-describedby')).toBe(`${id}-message`)
+    expect(input.attributes('aria-invalid')).toBeUndefined()
+  })
+
+  it('marks the field invalid and shows the error instead of the hint', () => {
+    const wrapper = mount(Input, {
+      props: { label: 'Range', hint: 'e.g. 3-12', error: 'Invalid range' },
+    })
+    expect(wrapper.get('input').attributes('aria-invalid')).toBe('true')
+    expect(wrapper.get('.field__message').text()).toBe('Invalid range')
+  })
+
+  it('uses aria-label when there is no visible label', async () => {
+    const wrapper = mount(Input, { props: { ariaLabel: 'Search' } })
+    const input = wrapper.get('input')
+    expect(input.attributes('aria-label')).toBe('Search')
+    await input.setValue('contract')
+    expect(wrapper.emitted('update:modelValue')?.[0]).toEqual(['contract'])
+  })
+})

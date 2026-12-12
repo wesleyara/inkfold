@@ -1,0 +1,94 @@
+/* Shared look for DropdownMenu and ContextMenu (content is teleported, so global). */
+
+.ui-menu {
+  z-index: var(--z-popover);
+  min-width: 12rem;
+  padding: var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: calc(var(--radius) + 2px);
+  background: var(--color-bg-elevated);
+  color: var(--color-text);
+  box-shadow: var(--shadow-lg);
+  font-family: var(--font-ui);
+  font-size: var(--text-md);
+  animation: ui-menu-in var(--duration-fast) var(--ease-out);
+  transform-origin: var(
+    --reka-dropdown-menu-content-transform-origin,
+    var(--reka-context-menu-content-transform-origin)
+  );
+}
+
+.ui-menu__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--control-md);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  outline: none;
+  cursor: default;
+  user-select: none;
+}
+
+.ui-menu__item .lucide {
+  width: var(--icon-md);
+  height: var(--icon-md);
+  color: var(--color-text-muted);
+}
+
+.ui-menu__item:focus-visible {
+  /* The highlight background is the focus indicator inside menus. */
+  outline: none;
+}
+
+.ui-menu__item[data-highlighted] {
+  background: var(--color-bg-hover);
+}
+
+.ui-menu__item[data-disabled] {
+  color: var(--color-text-disabled);
+}
+
+.ui-menu__item[data-disabled] .lucide {
+  color: inherit;
+}
+
+.ui-menu__item--danger {
+  color: var(--color-error);
+}
+
+.ui-menu__item--danger .lucide {
+  color: inherit;
+}
+
+.ui-menu__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-menu__item .kbd {
+  margin-left: var(--space-4);
+}
+
+.ui-menu .ui-menu__item .kbd .kbd__key {
+  border: 0;
+  background: transparent;
+  min-width: 0;
+  padding: 0 1px;
+}
+
+.ui-menu__separator {
+  height: 1px;
+  margin: var(--space-1) calc(var(--space-1) * -1);
+  background: var(--color-border);
+}
+
+@keyframes ui-menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
