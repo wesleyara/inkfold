@@ -42,7 +42,7 @@ export const IPC_CHANNELS = [
 ] as const satisfies readonly IpcChannel[]
 
 /** API exposed to the renderer as `window.api` via contextBridge. */
-export interface PdfBoardApi {
+export interface InkfoldApi {
   openFileDialog(options?: OpenFileOptions): Promise<string | null>
   saveFileDialog(options?: SaveFileOptions): Promise<string | null>
   readFile(path: string): Promise<Uint8Array>
