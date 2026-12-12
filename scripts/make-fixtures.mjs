@@ -1,0 +1,47 @@
+// Generates the sample PDFs in tests/fixtures/ with pdf-lib.
+// They contain only generated text and shapes, no third-party content.
+import { mkdir, writeFile } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import { PDFDocument, StandardFonts, rgb } from 'pdf-lib'
+
+const outDir = resolve(import.meta.dirname, '../tests/fixtures')
+
+const FIXTURES = [
+  { file: 'sample-a.pdf', title: 'Sample A', pages: 3, size: [595.28, 841.89] }, // A4
+  { file: 'sample-b.pdf', title: 'Sample B', pages: 2, size: [612, 792] }, // Letter
+  { file: 'sample-c.pdf', title: 'Sample C', pages: 5, size: [595.28, 841.89] },
+]
+
+async function build({ title, pages, size }) {
+  const doc = await PDFDocument.create()
+  doc.setTitle(title)
+  doc.setCreationDate(new Date('2026-01-01T00:00:00Z'))
+  doc.setModificationDate(new Date('2026-01-01T00:00:00Z'))
+  const font = await doc.embedFont(StandardFonts.Helvetica)
+  for (let i = 1; i <= pages; i++) {
+    const page = doc.addPage(size)
+    const { width, height } = page.getSize()
+    page.drawText(`${title} - page ${i} of ${pages}`, {
+      x: 56,
+      y: height - 96,
+      size: 22,
+      font,
+      color: rgb(0.1, 0.1, 0.12),
+    })
+    page.drawRectangle({
+      x: 56,
+      y: height - 400,
+      width: width - 112,
+      height: 240,
+      borderColor: rgb(0.17, 0.33, 0.79),
+      borderWidth: 1.5,
+    })
+  }
+  return doc.save()
+}
+
+await mkdir(outDir, { recursive: true })
+for (const spec of FIXTURES) {
+  await writeFile(resolve(outDir, spec.file), await build(spec))
+  console.log(`wrote tests/fixtures/${spec.file} (${spec.pages} pages)`)
+}
