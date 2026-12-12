@@ -1,6 +1,6 @@
 {
   "app": {
-    "name": "pdf-board",
+    "name": "Inkfold",
     "tagline": "使用数位板批注 PDF 并整理成笔记本。"
   },
   "common": {

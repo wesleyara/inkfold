@@ -6,6 +6,7 @@
 import { FilePlus2, FolderOpen } from 'lucide-vue-next'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui'
+import BrandMark from './BrandMark.vue'
 import LanguageMenu from './LanguageMenu.vue'
 
 const { t } = useI18n()
@@ -14,7 +15,7 @@ const { t } = useI18n()
 <template>
   <div class="home">
     <header class="home__bar">
-      <span class="home__brand">{{ t('app.name') }}</span>
+      <span class="home__brand"><BrandMark />{{ t('app.name') }}</span>
       <LanguageMenu />
     </header>
     <main class="home__main">
@@ -53,6 +54,9 @@ const { t } = useI18n()
 }
 
 .home__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
   font-family: var(--font-display);
   font-size: var(--text-base);
   font-weight: var(--weight-semibold);
