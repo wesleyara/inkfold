@@ -42,6 +42,18 @@ export function registerIpcHandlers(): void {
     return result.canceled ? null : (result.filePath ?? null)
   })
 
+  handle('dialog:open-pdfs', async () => {
+    const win = parent()
+    const params = {
+      filters: [{ name: 'PDF', extensions: ['pdf'] }],
+      properties: ['openFile' as const, 'multiSelections' as const],
+    }
+    const result = win
+      ? await dialog.showOpenDialog(win, params)
+      : await dialog.showOpenDialog(params)
+    return result.canceled ? [] : result.filePaths
+  })
+
   handle('file:read', async (path) => new Uint8Array(await readFile(path)))
   handle('file:write', async (path, data) => {
     await writeFile(path, data)
@@ -90,6 +102,7 @@ export function registerIpcHandlers(): void {
   })
 
   handle('notebook:close', (id) => notebooks.close(id))
+  handle('notebook:add-source', (id, bytes) => notebooks.addSource(id, bytes))
 
   handle('recents:list', () => recents.list())
   handle('recents:remove', (path) => recents.remove(path))

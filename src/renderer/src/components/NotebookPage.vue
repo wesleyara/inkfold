@@ -3,11 +3,12 @@
  * Open notebook screen. For now a shell with the file actions and save status; the page viewer
  * and editing tools land in their own cards.
  */
-import { ArrowLeft, Save } from 'lucide-vue-next'
-import { computed } from 'vue'
+import { ArrowLeft, FilePlus2, Save } from 'lucide-vue-next'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Button, IconButton } from '@/components/ui'
 import { useNotebookStore } from '@/stores/notebook'
+import ImportPdfDialog, { type IncomingPdf } from './ImportPdfDialog.vue'
 import LanguageMenu from './LanguageMenu.vue'
 
 const { t } = useI18n()
@@ -23,13 +24,67 @@ const STATUS_KEYS = {
   error: 'notebook.statusError',
 } as const
 
+const importOpen = ref(false)
+const incoming = ref<IncomingPdf[]>([])
+/** Files are being dragged over the window. */
+const dragging = ref(false)
+let dragDepth = 0
+
+/** Opens the import dialog (if needed) with these PDFs. Set `open` first: it watches `incoming`. */
+function handOver(files: IncomingPdf[]): void {
+  importOpen.value = true
+  incoming.value = files
+}
+
+async function readPath(path: string): Promise<IncomingPdf> {
+  const name = path.split(/[\\/]/).pop() ?? path
+  // An unreadable file becomes an empty PDF, which the dialog reports like any invalid one.
+  return { name, bytes: await window.api.readFile(path).catch(() => new Uint8Array()) }
+}
+
+async function pickPdfs(): Promise<void> {
+  const paths = await window.api.openPdfsDialog()
+  if (paths.length > 0) handOver(await Promise.all(paths.map(readPath)))
+}
+
+const hasFiles = (event: DragEvent): boolean => event.dataTransfer?.types.includes('Files') ?? false
+
+function onDragEnter(event: DragEvent): void {
+  if (!hasFiles(event)) return
+  dragDepth += 1
+  dragging.value = true
+}
+
+function onDragLeave(): void {
+  dragDepth = Math.max(0, dragDepth - 1)
+  if (dragDepth === 0) dragging.value = false
+}
+
+async function onDrop(event: DragEvent): Promise<void> {
+  dragDepth = 0
+  dragging.value = false
+  const files = Array.from(event.dataTransfer?.files ?? [])
+  if (files.length === 0) return
+  handOver(
+    await Promise.all(
+      files.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) })),
+    ),
+  )
+}
+
 const saveOptions = (): { defaultName: string } => ({
   defaultName: t('notebook.defaultFileName'),
 })
 </script>
 
 <template>
-  <div class="notebook">
+  <div
+    class="notebook"
+    @dragenter="onDragEnter"
+    @dragover.prevent
+    @dragleave="onDragLeave"
+    @drop.prevent="onDrop"
+  >
     <header class="notebook__bar">
       <IconButton :label="t('notebook.close')" @click="notebook.close(saveOptions())">
         <ArrowLeft />
@@ -44,6 +99,10 @@ const saveOptions = (): { defaultName: string } => ({
         {{ t(STATUS_KEYS[notebook.saveState]) }}
       </span>
       <div class="notebook__actions">
+        <Button size="sm" variant="ghost" @click="pickPdfs">
+          <template #icon><FilePlus2 aria-hidden="true" /></template>
+          {{ t('import.action') }}
+        </Button>
         <Button
           size="sm"
           :loading="notebook.saveState === 'saving'"
@@ -73,11 +132,16 @@ const saveOptions = (): { defaultName: string } => ({
       </p>
       <p v-if="pageCount === 0" class="notebook__empty">{{ t('notebook.noPages') }}</p>
     </main>
+
+    <ImportPdfDialog v-model:open="importOpen" :incoming="incoming" @pick="pickPdfs" />
+
+    <div v-if="dragging" class="notebook__drop" aria-hidden="true">{{ t('import.dropHint') }}</div>
   </div>
 </template>
 
 <style scoped>
 .notebook {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -134,6 +198,21 @@ const saveOptions = (): { defaultName: string } => ({
   gap: var(--space-2);
   background: var(--color-canvas);
   color: var(--color-text-muted);
+}
+
+.notebook__drop {
+  position: absolute;
+  inset: var(--space-2);
+  z-index: var(--z-popover);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed var(--color-accent);
+  border-radius: var(--radius);
+  background: var(--color-accent-subtle);
+  color: var(--color-accent);
+  font-size: var(--text-lg);
+  pointer-events: none;
 }
 
 .notebook__count {

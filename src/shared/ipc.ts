@@ -59,6 +59,8 @@ export interface RecentNotebook {
 export interface IpcInvokeMap {
   'dialog:open-file': { args: [options?: OpenFileOptions]; result: string | null }
   'dialog:save-file': { args: [options?: SaveFileOptions]; result: string | null }
+  /** Lets the user pick one or more PDFs; an empty list when cancelled. */
+  'dialog:open-pdfs': { args: []; result: string[] }
   'file:read': { args: [path: string]; result: Uint8Array }
   'file:write': { args: [path: string, data: Uint8Array]; result: void }
   'settings:get-locale': { args: []; result: LocaleInfo }
@@ -72,6 +74,8 @@ export interface IpcInvokeMap {
     result: SaveNotebookResult | null
   }
   'notebook:close': { args: [id: string]; result: void }
+  /** Copies PDF bytes into an open notebook (dedup by hash) and returns their SHA-256 hash. */
+  'notebook:add-source': { args: [id: string, bytes: Uint8Array]; result: string }
   'recents:list': { args: []; result: RecentNotebook[] }
   'recents:remove': { args: [path: string]; result: void }
   'recents:set-thumbnail': { args: [path: string, dataUrl: string]; result: void }
@@ -82,6 +86,7 @@ export type IpcChannel = keyof IpcInvokeMap
 export const IPC_CHANNELS = [
   'dialog:open-file',
   'dialog:save-file',
+  'dialog:open-pdfs',
   'file:read',
   'file:write',
   'settings:get-locale',
@@ -90,6 +95,7 @@ export const IPC_CHANNELS = [
   'notebook:open',
   'notebook:save',
   'notebook:close',
+  'notebook:add-source',
   'recents:list',
   'recents:remove',
   'recents:set-thumbnail',
@@ -99,6 +105,7 @@ export const IPC_CHANNELS = [
 export interface InkfoldApi {
   openFileDialog(options?: OpenFileOptions): Promise<string | null>
   saveFileDialog(options?: SaveFileOptions): Promise<string | null>
+  openPdfsDialog(): Promise<string[]>
   readFile(path: string): Promise<Uint8Array>
   writeFile(path: string, data: Uint8Array): Promise<void>
   getLocaleInfo(): Promise<LocaleInfo>
@@ -111,6 +118,7 @@ export interface InkfoldApi {
     options?: SaveNotebookOptions,
   ): Promise<SaveNotebookResult | null>
   closeNotebook(id: string): Promise<void>
+  addNotebookSource(id: string, bytes: Uint8Array): Promise<string>
   listRecents(): Promise<RecentNotebook[]>
   removeRecent(path: string): Promise<void>
   setRecentThumbnail(path: string, dataUrl: string): Promise<void>

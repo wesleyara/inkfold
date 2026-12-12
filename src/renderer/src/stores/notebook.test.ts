@@ -19,7 +19,13 @@ function blankPage(id: string): Board['pages'][number] {
 
 let api: {
   [
-    K in 'createNotebook' | 'openNotebook' | 'saveNotebook' | 'closeNotebook' | 'setRecentThumbnail'
+    K in
+      | 'createNotebook'
+      | 'openNotebook'
+      | 'saveNotebook'
+      | 'closeNotebook'
+      | 'setRecentThumbnail'
+      | 'addNotebookSource'
   ]: ReturnType<typeof vi.fn>
 }
 
@@ -35,6 +41,9 @@ beforeEach(() => {
     })),
     closeNotebook: vi.fn(async () => {}),
     setRecentThumbnail: vi.fn(async () => {}),
+    addNotebookSource: vi.fn(async (_id: string, bytes: Uint8Array) =>
+      `${bytes[0]}`.padEnd(64, '0'),
+    ),
   }
   window.api = api as unknown as InkfoldApi
 })
@@ -178,5 +187,44 @@ describe('notebook store', () => {
     await store.create()
     expect(await store.close()).toBe(true)
     expect(api.saveNotebook).not.toHaveBeenCalled()
+  })
+
+  it('imports picked pages after the current page and marks the notebook as changed', async () => {
+    const store = useNotebookStore()
+    await store.open('/file.inkfold')
+    store.board!.pages.push(blankPage('p1'), blankPage('p2'))
+    store.currentPageIndex = 0
+    const bytes = new Uint8Array([7, 1, 2])
+    const first = await store.importPdfPages(
+      [
+        { name: 'a.pdf', bytes, pageCount: 4, pages: [2, 4] },
+        { name: 'skipped.pdf', bytes: new Uint8Array([9]), pageCount: 1, pages: [] },
+      ],
+      'after',
+    )
+    expect(first).toBe(1)
+    expect(api.addNotebookSource).toHaveBeenCalledTimes(1)
+    expect(store.board!.pages.map((p) => (p.type === 'pdf' ? p.sourcePage : p.id))).toEqual([
+      'p1',
+      2,
+      4,
+      'p2',
+    ])
+    expect(store.board!.sources).toHaveLength(1)
+    expect(store.sources[store.board!.sources[0]!.hash]).toBe(bytes)
+    expect(store.currentPageIndex).toBe(1)
+    expect(store.saveState).toBe('dirty')
+  })
+
+  it('imports nothing when no pages are selected', async () => {
+    const store = useNotebookStore()
+    await store.create()
+    const result = await store.importPdfPages(
+      [{ name: 'a.pdf', bytes: new Uint8Array([1]), pageCount: 1, pages: [] }],
+      'end',
+    )
+    expect(result).toBeNull()
+    expect(api.addNotebookSource).not.toHaveBeenCalled()
+    expect(store.saveState).toBe('saved')
   })
 })

@@ -26,9 +26,9 @@ areas, so channels, arguments and results are type-checked end to end:
 - In the main process, `handle(channel, handler)` in `electron/main/ipc.ts` registers handlers
   with the right types.
 
-Current channels: `dialog:open-file`, `dialog:save-file`, `file:read`, `file:write`,
+Current channels: `dialog:open-file`, `dialog:save-file`, `dialog:open-pdfs`, `file:read`, `file:write`,
 `settings:get-locale`, `settings:set-locale`, `notebook:create`, `notebook:open`, `notebook:save`,
-`notebook:close`, `recents:list`, `recents:remove` and `recents:set-thumbnail`. To add one, extend `IpcInvokeMap` and
+`notebook:close`, `notebook:add-source`, `recents:list`, `recents:remove` and `recents:set-thumbnail`. To add one, extend `IpcInvokeMap` and
 `IPC_CHANNELS`, implement the handler in `ipc.ts`, and expose it in the preload and `InkfoldApi`.
 
 User settings (currently the chosen language) are stored by `electron/main/settings.ts` in

@@ -16,7 +16,7 @@ import {
   type NotebookErrorCode,
 } from '@shared/notebook'
 import { writeFileAtomic } from './atomic-write'
-import { decodeNotebook, encodeNotebook } from './notebook-archive'
+import { decodeNotebook, encodeNotebook, sha256 } from './notebook-archive'
 
 interface Session {
   path: string | null
@@ -93,9 +93,16 @@ export function createNotebookService(deps: NotebookServiceDeps = {}) {
       sessions.delete(id)
     },
 
-    /** Adds PDF bytes to a session (used by PDF import). */
-    addSource(id: string, hash: string, bytes: Uint8Array): void {
-      sessions.get(id)?.sources.set(hash, bytes)
+    /**
+     * Copies PDF bytes into a session (used by PDF import) and returns their SHA-256 hash, the
+     * key the board's source uses. Adding the same PDF twice keeps one copy.
+     */
+    addSource(id: string, bytes: Uint8Array): string {
+      const session = sessions.get(id)
+      if (!session) throw new Error(`Unknown notebook ${id}`)
+      const hash = sha256(bytes)
+      if (!session.sources.has(hash)) session.sources.set(hash, new Uint8Array(bytes))
+      return hash
     },
   }
 }

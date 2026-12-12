@@ -44,7 +44,7 @@ describe('notebook service', () => {
     const service = createNotebookService({ onUsed })
     const created = service.create()
     expect(created.path).toBeNull()
-    service.addSource(created.id, hash, pdf)
+    expect(service.addSource(created.id, pdf)).toBe(hash)
 
     const file = join(dir, 'physics.inkfold')
     expect(await service.save(created.id, boardWithPdf(), file)).toEqual({ ok: true, path: file })
@@ -65,7 +65,7 @@ describe('notebook service', () => {
     const file = join(dir, 'a.inkfold')
     writeFileSync(file, '')
     const first = service.create()
-    service.addSource(first.id, hash, pdf)
+    service.addSource(first.id, pdf)
     await service.save(first.id, boardWithPdf(), file)
 
     const opened = await service.open(file)
@@ -77,6 +77,20 @@ describe('notebook service', () => {
     if (!again.ok) throw new Error(again.error)
     expect(again.notebook.board.preferences).toEqual({ zoom: 2 })
     expect(again.notebook.sources[hash]).toEqual(pdf)
+  })
+
+  it('imports a PDF once and rejects an unknown notebook', async () => {
+    const service = createNotebookService()
+    const { id } = service.create()
+    expect(service.addSource(id, pdf)).toBe(hash)
+    expect(service.addSource(id, pdf.slice())).toBe(hash)
+    expect(() => service.addSource('nope', pdf)).toThrow('Unknown notebook')
+
+    const file = join(dir, 'imported.inkfold')
+    expect((await service.save(id, boardWithPdf(), file)).ok).toBe(true)
+    const reopened = await service.open(file)
+    if (!reopened.ok) throw new Error(reopened.error)
+    expect(Object.keys(reopened.notebook.sources)).toEqual([hash])
   })
 
   it('runs saves of one notebook in call order', async () => {
