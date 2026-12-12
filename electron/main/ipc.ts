@@ -1,6 +1,9 @@
 import { readFile, writeFile } from 'node:fs/promises'
-import { BrowserWindow, dialog, ipcMain } from 'electron'
+import { join } from 'node:path'
+import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import type { IpcChannel, IpcInvokeMap } from '@shared/ipc'
+import { isAppLocale } from '@shared/locales'
+import { createSettingsStore } from './settings'
 
 type Handler<C extends IpcChannel> = (
   ...args: IpcInvokeMap[C]['args']
@@ -11,6 +14,8 @@ function handle<C extends IpcChannel>(channel: C, handler: Handler<C>): void {
 }
 
 export function registerIpcHandlers(): void {
+  const settings = createSettingsStore(join(app.getPath('userData'), 'settings.json'))
+
   const parent = (): BrowserWindow | undefined => BrowserWindow.getFocusedWindow() ?? undefined
 
   handle('dialog:open-file', async (options) => {
@@ -33,5 +38,14 @@ export function registerIpcHandlers(): void {
   handle('file:read', async (path) => new Uint8Array(await readFile(path)))
   handle('file:write', async (path, data) => {
     await writeFile(path, data)
+  })
+
+  handle('settings:get-locale', async () => ({
+    system: app.getLocale(),
+    preferred: (await settings.get()).locale,
+  }))
+  handle('settings:set-locale', async (locale) => {
+    if (locale !== null && !isAppLocale(locale)) throw new Error(`Unsupported locale: ${locale}`)
+    await settings.update({ locale })
   })
 }

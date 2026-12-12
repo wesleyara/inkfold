@@ -1,0 +1,25 @@
+{
+  "app": {
+    "name": "pdf-board",
+    "tagline": "Annotez des PDF et composez des cahiers avec votre tablette graphique."
+  },
+  "common": {
+    "cancel": "Annuler",
+    "close": "Fermer",
+    "save": "Enregistrer",
+    "delete": "Supprimer",
+    "ok": "OK",
+    "undo": "Annuler l’action",
+    "redo": "Rétablir"
+  },
+  "home": {
+    "newNotebook": "Nouveau cahier",
+    "openNotebook": "Ouvrir un cahier",
+    "recent": "Cahiers récents",
+    "empty": "Aucun cahier pour l’instant. Importez un PDF pour commencer."
+  },
+  "settings": {
+    "language": "Langue",
+    "followSystem": "Langue du système ({language})"
+  }
+}

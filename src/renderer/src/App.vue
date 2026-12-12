@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { TooltipProvider } from 'reka-ui'
 import { defineAsyncComponent, onBeforeUnmount, ref } from 'vue'
+import HomePage from './components/HomePage.vue'
 import { useTheme } from './composables/useTheme'
-import { useAppStore } from './stores/app'
 
-const app = useAppStore()
 useTheme()
 
 // Dev-only design system catalog at #/catalog; tree-shaken from production builds.
@@ -22,10 +21,6 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', onHashChange))
 <template>
   <TooltipProvider :delay-duration="500" :skip-delay-duration="200">
     <component :is="CatalogPage" v-if="CatalogPage && hash === '#/catalog'" />
-    <main v-else>
-      <h1>pdf-board</h1>
-      <p>Clicks: {{ app.count }}</p>
-      <button type="button" @click="app.increment()">Increment</button>
-    </main>
+    <HomePage v-else />
   </TooltipProvider>
 </template>
