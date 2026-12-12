@@ -1,0 +1,25 @@
+{
+  "app": {
+    "name": "pdf-board",
+    "tagline": "Annotate PDFs and build notebooks with your pen tablet."
+  },
+  "common": {
+    "cancel": "Cancel",
+    "close": "Close",
+    "save": "Save",
+    "delete": "Delete",
+    "ok": "OK",
+    "undo": "Undo",
+    "redo": "Redo"
+  },
+  "home": {
+    "newNotebook": "New notebook",
+    "openNotebook": "Open notebook",
+    "recent": "Recent notebooks",
+    "empty": "No notebooks yet. Import a PDF to get started."
+  },
+  "settings": {
+    "language": "Language",
+    "followSystem": "System default ({language})"
+  }
+}

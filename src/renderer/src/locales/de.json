@@ -1,0 +1,25 @@
+{
+  "app": {
+    "name": "pdf-board",
+    "tagline": "PDFs annotieren und Notizbücher mit dem Grafiktablett zusammenstellen."
+  },
+  "common": {
+    "cancel": "Abbrechen",
+    "close": "Schließen",
+    "save": "Speichern",
+    "delete": "Löschen",
+    "ok": "OK",
+    "undo": "Rückgängig",
+    "redo": "Wiederholen"
+  },
+  "home": {
+    "newNotebook": "Neues Notizbuch",
+    "openNotebook": "Notizbuch öffnen",
+    "recent": "Zuletzt verwendet",
+    "empty": "Noch keine Notizbücher. Importieren Sie ein PDF, um zu beginnen."
+  },
+  "settings": {
+    "language": "Sprache",
+    "followSystem": "Systemstandard ({language})"
+  }
+}

@@ -13,6 +13,8 @@ const api: PdfBoardApi = {
   saveFileDialog: (options) => invoke('dialog:save-file', options),
   readFile: (path) => invoke('file:read', path),
   writeFile: (path, data) => invoke('file:write', path, data),
+  getLocaleInfo: () => invoke('settings:get-locale'),
+  setLocale: (locale) => invoke('settings:set-locale', locale),
 }
 
 contextBridge.exposeInMainWorld('api', api)

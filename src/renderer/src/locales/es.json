@@ -1,0 +1,25 @@
+{
+  "app": {
+    "name": "pdf-board",
+    "tagline": "Anota PDFs y arma cuadernos con tu tableta gráfica."
+  },
+  "common": {
+    "cancel": "Cancelar",
+    "close": "Cerrar",
+    "save": "Guardar",
+    "delete": "Eliminar",
+    "ok": "Aceptar",
+    "undo": "Deshacer",
+    "redo": "Rehacer"
+  },
+  "home": {
+    "newNotebook": "Nuevo cuaderno",
+    "openNotebook": "Abrir cuaderno",
+    "recent": "Cuadernos recientes",
+    "empty": "Aún no hay cuadernos. Importa un PDF para empezar."
+  },
+  "settings": {
+    "language": "Idioma",
+    "followSystem": "Predeterminado del sistema ({language})"
+  }
+}
