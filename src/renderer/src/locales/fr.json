@@ -10,16 +10,42 @@
     "delete": "Supprimer",
     "ok": "OK",
     "undo": "Annuler l’action",
-    "redo": "Rétablir"
+    "redo": "Rétablir",
+    "dismiss": "Ignorer"
   },
   "home": {
     "newNotebook": "Nouveau cahier",
     "openNotebook": "Ouvrir un cahier",
     "recent": "Cahiers récents",
-    "empty": "Aucun cahier pour l’instant. Importez un PDF pour commencer."
+    "empty": "Aucun carnet récent. Créez-en un ou ouvrez un fichier .inkfold.",
+    "removeRecent": "Retirer {name} de la liste",
+    "openedAt": "Ouvert le {date}",
+    "missing": "Fichier introuvable",
+    "removeFromList": "Retirer de la liste"
   },
   "settings": {
     "language": "Langue",
     "followSystem": "Langue du système ({language})"
+  },
+  "notebook": {
+    "untitled": "Carnet sans titre",
+    "defaultFileName": "Sans titre",
+    "save": "Enregistrer",
+    "saveAs": "Enregistrer sous…",
+    "close": "Fermer le carnet",
+    "statusSaved": "Toutes les modifications sont enregistrées",
+    "statusDirty": "Modifications non enregistrées",
+    "statusSaving": "Enregistrement…",
+    "statusError": "Échec de l'enregistrement",
+    "pageCount": "Aucune page | 1 page | {count} pages",
+    "noPages": "Ce carnet n'a pas encore de pages."
+  },
+  "errors": {
+    "openTitle": "Impossible d'ouvrir le carnet",
+    "notFound": "Le fichier a été déplacé ou supprimé.",
+    "unreadable": "Impossible de lire le fichier. Vérifiez que vous avez le droit de l'ouvrir.",
+    "corrupt": "Ce fichier est endommagé ou n'est pas un carnet Inkfold.",
+    "newerVersion": "Ce carnet a été créé avec une version plus récente d'Inkfold. Mettez l'application à jour pour l'ouvrir.",
+    "saveFailed": "Impossible d'enregistrer le carnet : {message}"
   }
 }

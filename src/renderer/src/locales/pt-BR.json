@@ -10,16 +10,42 @@
     "delete": "Excluir",
     "ok": "OK",
     "undo": "Desfazer",
-    "redo": "Refazer"
+    "redo": "Refazer",
+    "dismiss": "Dispensar"
   },
   "home": {
     "newNotebook": "Novo caderno",
     "openNotebook": "Abrir caderno",
     "recent": "Cadernos recentes",
-    "empty": "Nenhum caderno ainda. Importe um PDF para começar."
+    "empty": "Nenhum caderno recente. Crie um ou abra um arquivo .inkfold.",
+    "removeRecent": "Remover {name} da lista",
+    "openedAt": "Aberto em {date}",
+    "missing": "Arquivo não encontrado",
+    "removeFromList": "Remover da lista"
   },
   "settings": {
     "language": "Idioma",
     "followSystem": "Padrão do sistema ({language})"
+  },
+  "notebook": {
+    "untitled": "Caderno sem título",
+    "defaultFileName": "Sem título",
+    "save": "Salvar",
+    "saveAs": "Salvar como…",
+    "close": "Fechar caderno",
+    "statusSaved": "Todas as alterações salvas",
+    "statusDirty": "Alterações não salvas",
+    "statusSaving": "Salvando…",
+    "statusError": "Não foi possível salvar",
+    "pageCount": "Nenhuma página | 1 página | {count} páginas",
+    "noPages": "Este caderno ainda não tem páginas."
+  },
+  "errors": {
+    "openTitle": "Não foi possível abrir o caderno",
+    "notFound": "O arquivo foi movido ou excluído.",
+    "unreadable": "Não foi possível ler o arquivo. Verifique se você tem permissão para abri-lo.",
+    "corrupt": "Este arquivo está danificado ou não é um caderno do Inkfold.",
+    "newerVersion": "Este caderno foi criado com uma versão mais nova do Inkfold. Atualize o app para abri-lo.",
+    "saveFailed": "Não foi possível salvar o caderno: {message}"
   }
 }

@@ -1,15 +1,32 @@
 <script setup lang="ts">
-/**
- * Placeholder start screen until the recent-notebooks screen (F1) lands.
- * Every string goes through vue-i18n.
- */
+/** Start screen: new / open actions and the recent notebooks list. */
 import { FilePlus2, FolderOpen } from 'lucide-vue-next'
+import { computed, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Button } from '@/components/ui'
+import { useNotebookStore } from '@/stores/notebook'
+import { useRecentsStore } from '@/stores/recents'
 import BrandMark from './BrandMark.vue'
 import LanguageMenu from './LanguageMenu.vue'
+import OpenErrorAlert from './OpenErrorAlert.vue'
+import RecentNotebookCard from './RecentNotebookCard.vue'
 
 const { t } = useI18n()
+const notebook = useNotebookStore()
+const recents = useRecentsStore()
+
+const showEmpty = computed(() => recents.loaded && recents.items.length === 0)
+
+onMounted(() => void recents.refresh())
+
+async function openRecent(path: string): Promise<void> {
+  if (!(await notebook.open(path))) await recents.refresh()
+}
+
+async function removeFromList(path: string): Promise<void> {
+  if (notebook.openError?.path === path) notebook.clearOpenError()
+  await recents.remove(path)
+}
 </script>
 
 <template>
@@ -22,16 +39,34 @@ const { t } = useI18n()
       <h1 class="home__title">{{ t('home.recent') }}</h1>
       <p class="home__tagline">{{ t('app.tagline') }}</p>
       <div class="home__actions">
-        <Button variant="primary">
+        <Button variant="primary" @click="notebook.create()">
           <template #icon><FilePlus2 aria-hidden="true" /></template>
           {{ t('home.newNotebook') }}
         </Button>
-        <Button>
+        <Button @click="notebook.open()">
           <template #icon><FolderOpen aria-hidden="true" /></template>
           {{ t('home.openNotebook') }}
         </Button>
       </div>
-      <p class="home__empty">{{ t('home.empty') }}</p>
+
+      <OpenErrorAlert
+        v-if="notebook.openError"
+        class="home__alert"
+        :error="notebook.openError"
+        @dismiss="notebook.clearOpenError()"
+        @remove="removeFromList"
+      />
+
+      <ul v-if="recents.items.length" class="home__recents" :aria-label="t('home.recent')">
+        <li v-for="item in recents.items" :key="item.path">
+          <RecentNotebookCard
+            :item="item"
+            @open="openRecent(item.path)"
+            @remove="removeFromList(item.path)"
+          />
+        </li>
+      </ul>
+      <p v-else-if="showEmpty" class="home__empty">{{ t('home.empty') }}</p>
     </main>
   </div>
 </template>
@@ -65,9 +100,10 @@ const { t } = useI18n()
 
 .home__main {
   width: 100%;
-  max-width: 56rem;
+  max-width: 64rem;
   margin: 0 auto;
   padding: var(--space-10) var(--space-8);
+  overflow: auto;
 }
 
 .home__title {
@@ -84,6 +120,19 @@ const { t } = useI18n()
   display: flex;
   gap: var(--space-2);
   margin-top: var(--space-6);
+}
+
+.home__alert {
+  margin-top: var(--space-6);
+}
+
+.home__recents {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: var(--space-4);
+  margin: var(--space-8) 0 0;
+  padding: 0;
+  list-style: none;
 }
 
 .home__empty {

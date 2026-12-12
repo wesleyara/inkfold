@@ -10,16 +10,42 @@
     "delete": "Löschen",
     "ok": "OK",
     "undo": "Rückgängig",
-    "redo": "Wiederholen"
+    "redo": "Wiederholen",
+    "dismiss": "Schließen"
   },
   "home": {
     "newNotebook": "Neues Notizbuch",
     "openNotebook": "Notizbuch öffnen",
     "recent": "Zuletzt verwendet",
-    "empty": "Noch keine Notizbücher. Importieren Sie ein PDF, um zu beginnen."
+    "empty": "Keine zuletzt verwendeten Notizbücher. Erstelle eines oder öffne eine .inkfold-Datei.",
+    "removeRecent": "{name} aus der Liste entfernen",
+    "openedAt": "Geöffnet am {date}",
+    "missing": "Datei nicht gefunden",
+    "removeFromList": "Aus der Liste entfernen"
   },
   "settings": {
     "language": "Sprache",
     "followSystem": "Systemstandard ({language})"
+  },
+  "notebook": {
+    "untitled": "Unbenanntes Notizbuch",
+    "defaultFileName": "Unbenannt",
+    "save": "Speichern",
+    "saveAs": "Speichern unter…",
+    "close": "Notizbuch schließen",
+    "statusSaved": "Alle Änderungen gespeichert",
+    "statusDirty": "Ungespeicherte Änderungen",
+    "statusSaving": "Wird gespeichert…",
+    "statusError": "Speichern fehlgeschlagen",
+    "pageCount": "Keine Seiten | 1 Seite | {count} Seiten",
+    "noPages": "Dieses Notizbuch hat noch keine Seiten."
+  },
+  "errors": {
+    "openTitle": "Notizbuch konnte nicht geöffnet werden",
+    "notFound": "Die Datei wurde verschoben oder gelöscht.",
+    "unreadable": "Die Datei konnte nicht gelesen werden. Prüfe, ob du sie öffnen darfst.",
+    "corrupt": "Diese Datei ist beschädigt oder kein Inkfold-Notizbuch.",
+    "newerVersion": "Dieses Notizbuch wurde mit einer neueren Inkfold-Version erstellt. Aktualisiere die App, um es zu öffnen.",
+    "saveFailed": "Notizbuch konnte nicht gespeichert werden: {message}"
   }
 }
