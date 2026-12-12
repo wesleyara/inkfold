@@ -30,6 +30,9 @@ export default tseslint.config(
     rules: { 'vue/one-component-per-file': 'off' },
   },
   { files: ['src/renderer/**'], languageOptions: { globals: globals.browser } },
-  { files: ['electron/**', '*.config.*'], languageOptions: { globals: globals.node } },
+  {
+    files: ['electron/**', 'scripts/**', 'tests/**', '*.config.*'],
+    languageOptions: { globals: globals.node },
+  },
   prettier,
 )
