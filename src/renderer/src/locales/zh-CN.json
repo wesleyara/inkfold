@@ -10,16 +10,42 @@
     "delete": "删除",
     "ok": "确定",
     "undo": "撤销",
-    "redo": "重做"
+    "redo": "重做",
+    "dismiss": "忽略"
   },
   "home": {
     "newNotebook": "新建笔记本",
     "openNotebook": "打开笔记本",
     "recent": "最近的笔记本",
-    "empty": "还没有笔记本。导入一个 PDF 开始吧。"
+    "empty": "没有最近的笔记本。新建一个或打开 .inkfold 文件。",
+    "removeRecent": "从列表中移除 {name}",
+    "openedAt": "打开于 {date}",
+    "missing": "找不到文件",
+    "removeFromList": "从列表中移除"
   },
   "settings": {
     "language": "语言",
     "followSystem": "跟随系统（{language}）"
+  },
+  "notebook": {
+    "untitled": "未命名笔记本",
+    "defaultFileName": "未命名",
+    "save": "保存",
+    "saveAs": "另存为…",
+    "close": "关闭笔记本",
+    "statusSaved": "所有更改已保存",
+    "statusDirty": "有未保存的更改",
+    "statusSaving": "正在保存…",
+    "statusError": "无法保存",
+    "pageCount": "没有页面 | 1 页 | {count} 页",
+    "noPages": "此笔记本还没有页面。"
+  },
+  "errors": {
+    "openTitle": "无法打开笔记本",
+    "notFound": "文件已被移动或删除。",
+    "unreadable": "无法读取文件。请检查你是否有权限打开它。",
+    "corrupt": "此文件已损坏，或不是 Inkfold 笔记本。",
+    "newerVersion": "此笔记本由更新版本的 Inkfold 创建。请更新应用后再打开。",
+    "saveFailed": "无法保存笔记本：{message}"
   }
 }

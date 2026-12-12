@@ -10,16 +10,42 @@
     "delete": "Eliminar",
     "ok": "Aceptar",
     "undo": "Deshacer",
-    "redo": "Rehacer"
+    "redo": "Rehacer",
+    "dismiss": "Descartar"
   },
   "home": {
     "newNotebook": "Nuevo cuaderno",
     "openNotebook": "Abrir cuaderno",
     "recent": "Cuadernos recientes",
-    "empty": "Aún no hay cuadernos. Importa un PDF para empezar."
+    "empty": "No hay cuadernos recientes. Crea uno o abre un archivo .inkfold.",
+    "removeRecent": "Quitar {name} de la lista",
+    "openedAt": "Abierto el {date}",
+    "missing": "Archivo no encontrado",
+    "removeFromList": "Quitar de la lista"
   },
   "settings": {
     "language": "Idioma",
     "followSystem": "Predeterminado del sistema ({language})"
+  },
+  "notebook": {
+    "untitled": "Cuaderno sin título",
+    "defaultFileName": "Sin título",
+    "save": "Guardar",
+    "saveAs": "Guardar como…",
+    "close": "Cerrar cuaderno",
+    "statusSaved": "Todos los cambios guardados",
+    "statusDirty": "Cambios sin guardar",
+    "statusSaving": "Guardando…",
+    "statusError": "No se pudo guardar",
+    "pageCount": "Sin páginas | 1 página | {count} páginas",
+    "noPages": "Este cuaderno todavía no tiene páginas."
+  },
+  "errors": {
+    "openTitle": "No se pudo abrir el cuaderno",
+    "notFound": "El archivo se movió o se eliminó.",
+    "unreadable": "No se pudo leer el archivo. Comprueba que tienes permiso para abrirlo.",
+    "corrupt": "Este archivo está dañado o no es un cuaderno de Inkfold.",
+    "newerVersion": "Este cuaderno se creó con una versión más reciente de Inkfold. Actualiza la aplicación para abrirlo.",
+    "saveFailed": "No se pudo guardar el cuaderno: {message}"
   }
 }

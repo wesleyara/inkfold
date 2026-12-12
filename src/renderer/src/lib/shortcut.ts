@@ -67,3 +67,23 @@ export function formatShortcut(shortcut: string, platform: Platform = detectPlat
 export function shortcutLabel(shortcut: string, platform: Platform = detectPlatform()): string {
   return formatShortcut(shortcut, platform).join(platform === 'mac' ? '' : '+')
 }
+
+/** Whether a keydown event is exactly `shortcut` (e.g. `Mod+Shift+S`); extra modifiers do not match. */
+export function matchesShortcut(
+  event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'>,
+  shortcut: string,
+  platform: Platform = detectPlatform(),
+): boolean {
+  const parts = shortcut.split('+').map((p) => p.trim().toLowerCase())
+  const key = parts.pop()
+  const wants = new Set(
+    parts.map((p) => (p === 'mod' ? (platform === 'mac' ? 'meta' : 'ctrl') : p)),
+  )
+  return (
+    event.key.toLowerCase() === key &&
+    event.ctrlKey === wants.has('ctrl') &&
+    event.metaKey === wants.has('meta') &&
+    event.shiftKey === wants.has('shift') &&
+    event.altKey === wants.has('alt')
+  )
+}

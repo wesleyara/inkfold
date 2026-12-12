@@ -95,3 +95,9 @@ e2e spec. See the `testing` skill.
 
 - **Foundation (F0):** scaffold, design system and catalog, i18n (7 locales, language menu),
   quality hooks, test base, CI and release pipeline, Claude context (this file and skills).
+- **`.inkfold` files (F1):** schema v1 + migrations in `src/shared/notebook.ts`; zip read/write,
+  atomic save and open-notebook sessions in `electron/main/` (`notebook-*.ts`, `atomic-write.ts`,
+  `recents.ts`); `stores/notebook.ts` (save state, 1.5 s autosave once a file exists);
+  start screen with recent notebooks (thumbnail via pdf.js in `lib/thumbnail.ts`); notebook screen
+  shell (`NotebookPage.vue`). Shortcuts Mod+N/O/S/Shift+S in `App.vue`. E2E tests stub native
+  dialogs with `app.evaluate`.

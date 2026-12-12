@@ -10,16 +10,42 @@
     "delete": "Delete",
     "ok": "OK",
     "undo": "Undo",
-    "redo": "Redo"
+    "redo": "Redo",
+    "dismiss": "Dismiss"
   },
   "home": {
     "newNotebook": "New notebook",
     "openNotebook": "Open notebook",
     "recent": "Recent notebooks",
-    "empty": "No notebooks yet. Import a PDF to get started."
+    "empty": "No recent notebooks. Create one or open an .inkfold file.",
+    "removeRecent": "Remove {name} from the list",
+    "openedAt": "Opened {date}",
+    "missing": "File not found",
+    "removeFromList": "Remove from list"
   },
   "settings": {
     "language": "Language",
     "followSystem": "System default ({language})"
+  },
+  "notebook": {
+    "untitled": "Untitled notebook",
+    "defaultFileName": "Untitled",
+    "save": "Save",
+    "saveAs": "Save as…",
+    "close": "Close notebook",
+    "statusSaved": "All changes saved",
+    "statusDirty": "Unsaved changes",
+    "statusSaving": "Saving…",
+    "statusError": "Could not save",
+    "pageCount": "No pages | 1 page | {count} pages",
+    "noPages": "This notebook has no pages yet."
+  },
+  "errors": {
+    "openTitle": "Could not open the notebook",
+    "notFound": "The file was moved or deleted.",
+    "unreadable": "The file could not be read. Check that you have permission to open it.",
+    "corrupt": "This file is damaged or is not an Inkfold notebook.",
+    "newerVersion": "This notebook was made with a newer version of Inkfold. Update the app to open it.",
+    "saveFailed": "Could not save the notebook: {message}"
   }
 }

@@ -10,16 +10,42 @@
     "delete": "Elimina",
     "ok": "OK",
     "undo": "Annulla azione",
-    "redo": "Ripeti"
+    "redo": "Ripeti",
+    "dismiss": "Ignora"
   },
   "home": {
     "newNotebook": "Nuovo quaderno",
     "openNotebook": "Apri quaderno",
     "recent": "Quaderni recenti",
-    "empty": "Nessun quaderno. Importa un PDF per iniziare."
+    "empty": "Nessun quaderno recente. Creane uno o apri un file .inkfold.",
+    "removeRecent": "Rimuovi {name} dall'elenco",
+    "openedAt": "Aperto il {date}",
+    "missing": "File non trovato",
+    "removeFromList": "Rimuovi dall'elenco"
   },
   "settings": {
     "language": "Lingua",
     "followSystem": "Predefinita di sistema ({language})"
+  },
+  "notebook": {
+    "untitled": "Quaderno senza titolo",
+    "defaultFileName": "Senza titolo",
+    "save": "Salva",
+    "saveAs": "Salva con nome…",
+    "close": "Chiudi quaderno",
+    "statusSaved": "Tutte le modifiche salvate",
+    "statusDirty": "Modifiche non salvate",
+    "statusSaving": "Salvataggio…",
+    "statusError": "Impossibile salvare",
+    "pageCount": "Nessuna pagina | 1 pagina | {count} pagine",
+    "noPages": "Questo quaderno non ha ancora pagine."
+  },
+  "errors": {
+    "openTitle": "Impossibile aprire il quaderno",
+    "notFound": "Il file è stato spostato o eliminato.",
+    "unreadable": "Impossibile leggere il file. Verifica di avere il permesso di aprirlo.",
+    "corrupt": "Questo file è danneggiato o non è un quaderno di Inkfold.",
+    "newerVersion": "Questo quaderno è stato creato con una versione più recente di Inkfold. Aggiorna l'app per aprirlo.",
+    "saveFailed": "Impossibile salvare il quaderno: {message}"
   }
 }

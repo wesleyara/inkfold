@@ -15,6 +15,13 @@ const api: InkfoldApi = {
   writeFile: (path, data) => invoke('file:write', path, data),
   getLocaleInfo: () => invoke('settings:get-locale'),
   setLocale: (locale) => invoke('settings:set-locale', locale),
+  createNotebook: () => invoke('notebook:create'),
+  openNotebook: (path) => invoke('notebook:open', path),
+  saveNotebook: (id, board, options) => invoke('notebook:save', id, board, options),
+  closeNotebook: (id) => invoke('notebook:close', id),
+  listRecents: () => invoke('recents:list'),
+  removeRecent: (path) => invoke('recents:remove', path),
+  setRecentThumbnail: (path, dataUrl) => invoke('recents:set-thumbnail', path, dataUrl),
 }
 
 contextBridge.exposeInMainWorld('api', api)
