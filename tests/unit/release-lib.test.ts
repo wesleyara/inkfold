@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   bumpVersion,
+  mergeSections,
   changelogFromCommits,
   changelogNotes,
   rollChangelog,
@@ -68,6 +69,23 @@ describe('changelog', () => {
       '### Added\n- Something new.',
     )
     expect(changelogNotes(CHANGELOG, '9.9.9')).toBeNull()
+  })
+})
+
+describe('mergeSections', () => {
+  it('merges sections with the same title and drops repeated lines', () => {
+    expect(
+      mergeSections('### Added\n- a\n\n### Fixed\n- b', '### Added\n- a\n- c\n\n### Changed\n- d'),
+    ).toBe('### Added\n- a\n- c\n\n### Fixed\n- b\n\n### Changed\n- d')
+  })
+
+  it('keeps text before the first heading and ignores empty bodies', () => {
+    expect(mergeSections('Intro.', '', '### Added\n- a')).toBe('Intro.\n\n### Added\n- a')
+  })
+
+  it('rolls manual and generated entries into one section per title', () => {
+    const rolled = rollChangelog(CHANGELOG, '0.2.0', '2026-02-02', '### Added\n- from commit')
+    expect(changelogNotes(rolled, '0.2.0')).toBe('### Added\n- Something new.\n- from commit')
   })
 })
 

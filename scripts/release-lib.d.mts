@@ -8,3 +8,4 @@ export function rollChangelog(
   generated?: string,
 ): string
 export function changelogNotes(changelog: string, version: string): string | null
+export function mergeSections(...bodies: string[]): string
