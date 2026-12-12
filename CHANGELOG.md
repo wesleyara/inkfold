@@ -3,3 +3,21 @@
 All notable changes to Inkfold. The project follows [semantic versioning](https://semver.org).
 
 ## [Unreleased]
+
+## [0.1.1] - 2026-12-12
+
+### Added
+
+- add Inkfold brand: logo mark, app icon and favicon
+- add i18n with 7 locales and persisted language choice
+- add design system tokens, fonts and base components
+- scaffold Electron + Vue + Vite + TypeScript app
+
+### Fixed
+
+- **release:** merge changelog sections with the same title
+- put the clicklocal MCP server path on one line
+
+### Changed
+
+- rename every pdf-board reference to Inkfold
