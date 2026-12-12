@@ -1,0 +1,34 @@
+appId: dev.inkfold.app
+productName: Inkfold
+copyright: Copyright © Inkfold contributors
+directories:
+  buildResources: resources
+  output: dist
+files:
+  - out/**
+  - package.json
+asar: true
+fileAssociations:
+  - ext: inkfold
+    name: Inkfold notebook
+    description: Inkfold notebook
+    role: Editor
+    icon: icon
+linux:
+  target: [AppImage, deb]
+  category: Office
+  maintainer: Inkfold contributors
+  artifactName: ${productName}-${version}-linux-${arch}.${ext}
+  icon: icon.png
+  mimeTypes: [application/x-inkfold]
+deb:
+  packageName: inkfold
+win:
+  target: [{ target: nsis, arch: [x64] }]
+  icon: icon.png
+  artifactName: ${productName}-${version}-setup.${ext}
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  perMachine: false
+publish: null

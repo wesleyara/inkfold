@@ -20,7 +20,13 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "fixtures": "node scripts/make-fixtures.mjs",
-    "prepare": "husky"
+    "prepare": "husky",
+    "dist": "pnpm build && electron-builder",
+    "dist:linux": "pnpm build && electron-builder --linux",
+    "dist:win": "pnpm build && electron-builder --win",
+    "release:patch": "node scripts/release.mjs patch",
+    "release:minor": "node scripts/release.mjs minor",
+    "release:major": "node scripts/release.mjs major"
   },
   "dependencies": {
     "@fontsource/archivo": "^5.3.1",
@@ -44,6 +50,7 @@
     "@vitejs/plugin-vue": "^6.1.1",
     "@vue/test-utils": "^2.6.0",
     "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
     "eslint": "^10.16.0",
     "eslint-config-prettier": "^10.2.0",

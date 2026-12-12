@@ -21,6 +21,10 @@ Versions follow [Semantic Versioning](https://semver.org). Release notes follow
 
 The installers register the `.inkfold` file type.
 
-> The release script, the workflows and the installer configuration are added in the CI and release
-> milestone of the foundation phase. This page describes the intended flow and will be kept in
-> sync with them.
+## Commands
+
+```bash
+pnpm release:patch   # or release:minor / release:major; add --dry-run to preview
+pnpm dist:linux      # local AppImage and .deb in dist/
+pnpm dist:win        # NSIS installer (on Windows)
+```
