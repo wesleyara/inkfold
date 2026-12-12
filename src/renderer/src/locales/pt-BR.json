@@ -1,0 +1,25 @@
+{
+  "app": {
+    "name": "Inkfold",
+    "tagline": "Anote PDFs e monte cadernos com sua mesa digitalizadora."
+  },
+  "common": {
+    "cancel": "Cancelar",
+    "close": "Fechar",
+    "save": "Salvar",
+    "delete": "Excluir",
+    "ok": "OK",
+    "undo": "Desfazer",
+    "redo": "Refazer"
+  },
+  "home": {
+    "newNotebook": "Novo caderno",
+    "openNotebook": "Abrir caderno",
+    "recent": "Cadernos recentes",
+    "empty": "Nenhum caderno ainda. Importe um PDF para começar."
+  },
+  "settings": {
+    "language": "Idioma",
+    "followSystem": "Padrão do sistema ({language})"
+  }
+}

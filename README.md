@@ -1,0 +1,85 @@
+<p align="center">
+  <img src="resources/icon.svg" alt="Inkfold" width="96" height="96" />
+</p>
+
+<h1 align="center">Inkfold</h1>
+
+<p align="center">
+  Annotate PDFs and build notebooks with your pen tablet.
+</p>
+
+<p align="center">
+  <a href="https://github.com/wesleyara/inkfold/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/wesleyara/inkfold/actions/workflows/ci.yml/badge.svg" /></a>
+  <a href="https://github.com/wesleyara/inkfold/releases"><img alt="Release" src="https://img.shields.io/github/v/release/wesleyara/inkfold?include_prereleases" /></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg" /></a>
+</p>
+
+> **Status:** early development. The foundation (design system, i18n, tooling) is in place; the
+> editor itself is being built. Screenshots will land here once the first editor milestone ships.
+
+<!-- TODO: replace with a screenshot or GIF of the editor when F1 lands. -->
+
+Inkfold is an open source desktop app (Electron + Vue) for people who study or work with PDFs and
+write with a pen tablet. Build a notebook from pages of several PDFs, add blank pages for scratch
+work, write on top with pressure-sensitive ink, and export the result as a regular PDF.
+
+## Features
+
+Planned for the first releases (see the [roadmap](#roadmap)):
+
+- Notebooks that mix pages from several PDFs and blank pages (plain, ruled, grid, dotted, graph)
+- Pressure-sensitive pen, translucent highlighter and eraser, with unlimited undo and redo
+- Continuous or single-page view, zoom, pan and a thumbnail panel
+- Reorder, duplicate, delete and rotate pages at any time
+- A self-contained `.inkfold` notebook file with autosave
+- Export to PDF with vector strokes
+- Light and dark themes
+- Seven languages: English, Português (Brasil), Español, Italiano, Français, Deutsch, 简体中文
+
+## Download
+
+Installers (AppImage and `.deb` for Linux, `.exe` for Windows) will be published on the
+[Releases](https://github.com/wesleyara/inkfold/releases) page.
+
+## Using a pen tablet
+
+Inkfold reads the browser Pointer Events API, so any tablet your operating system exposes as a
+pointer device works, including tablets without a screen (Wacom, XP-Pen, Huion and similar).
+Pen pressure, tilt, the side button and the eraser tip are available to the app. On Linux, make
+sure the tablet driver (`libwacom`, `xf86-input-wacom`, OpenTabletDriver or the vendor driver) is
+installed and the device is recognised by the system.
+
+## Build from source
+
+Requirements: Node.js 24 or newer (see [`.nvmrc`](.nvmrc)) and [pnpm](https://pnpm.io).
+
+```bash
+git clone https://github.com/wesleyara/inkfold.git
+cd inkfold
+pnpm install
+pnpm dev
+```
+
+Other scripts: `pnpm build`, `pnpm lint`, `pnpm typecheck`, `pnpm test` and `pnpm test:e2e`. See
+[docs/development.md](docs/development.md) for details.
+
+## Stack
+
+Electron, Vue 3 with TypeScript and Vite (electron-vite), Pinia, reka-ui, vue-i18n, pdf.js,
+pdf-lib and perfect-freehand. Tests use Vitest and Playwright.
+
+## Roadmap
+
+- **F0 Foundation:** scaffold, design system, i18n, quality tooling, tests, CI and release
+- **F1 MVP:** notebook file, import pages from PDFs, blank pages, viewer, ink, preferences, export
+- **F2:** lasso selection, shapes and text, cropping regions, Markdown blocks
+- **F3:** page tags, per-page timer, text search, side-by-side panes, PNG export
+
+## Contributing
+
+Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) and the
+[Code of Conduct](CODE_OF_CONDUCT.md) first. For security issues, see [SECURITY.md](SECURITY.md).
+
+## License
+
+[MIT](LICENSE)

@@ -1,0 +1,25 @@
+{
+  "app": {
+    "name": "Inkfold",
+    "tagline": "Annota PDF e crea quaderni con la tua tavoletta grafica."
+  },
+  "common": {
+    "cancel": "Annulla",
+    "close": "Chiudi",
+    "save": "Salva",
+    "delete": "Elimina",
+    "ok": "OK",
+    "undo": "Annulla azione",
+    "redo": "Ripeti"
+  },
+  "home": {
+    "newNotebook": "Nuovo quaderno",
+    "openNotebook": "Apri quaderno",
+    "recent": "Quaderni recenti",
+    "empty": "Nessun quaderno. Importa un PDF per iniziare."
+  },
+  "settings": {
+    "language": "Lingua",
+    "followSystem": "Predefinita di sistema ({language})"
+  }
+}
