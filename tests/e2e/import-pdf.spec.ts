@@ -1,7 +1,9 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
+import { strFromU8, unzipSync } from 'fflate'
 import { fixture, launchApp, type LaunchedApp } from './app'
 
 let launched: LaunchedApp
@@ -76,4 +78,101 @@ test('a file that is not a PDF shows a clear error and imports nothing', async (
   await expect(dialog.getByRole('alert')).toContainText('broken.pdf is not a valid PDF')
   await expect(window.getByRole('button', { name: /^Import \d+ page/ })).toHaveCount(0)
   await expect(window.getByRole('button', { name: 'Import pages' })).toBeDisabled()
+})
+
+test('a password protected PDF says so, and the other PDFs still import', async () => {
+  const { window } = launched
+  await window.getByRole('button', { name: 'New notebook' }).click()
+  await stubOpen([fixture('locked.pdf'), fixture('sample-b.pdf')])
+  await window.getByRole('button', { name: 'Import PDF' }).click()
+  const dialog = window.getByTestId('import-dialog')
+  await expect(dialog.getByRole('alert')).toContainText('locked.pdf is protected by a password')
+  await dialog.getByRole('button', { name: 'Page 2' }).click()
+  await window.getByRole('button', { name: 'Import 1 page' }).click()
+  await expect(window.getByTestId('page-count')).toHaveText('1 page')
+})
+
+/** Dispatches the drag events a file manager would, carrying real `File` objects. */
+async function dropFiles(window: LaunchedApp['window'], names: string[]): Promise<void> {
+  const files = names.map((name) => ({
+    name,
+    bytes: [...readFileSync(fixture(name))],
+  }))
+  await window.evaluate((files) => {
+    const transfer = new DataTransfer()
+    for (const f of files) {
+      transfer.items.add(new File([new Uint8Array(f.bytes)], f.name, { type: 'application/pdf' }))
+    }
+    const target = document.querySelector('.notebook')!
+    for (const type of ['dragenter', 'dragover', 'drop']) {
+      target.dispatchEvent(
+        new DragEvent(type, { dataTransfer: transfer, bubbles: true, cancelable: true }),
+      )
+    }
+  }, files)
+}
+
+test('dropping PDFs on the window opens the dialog with them, and more can be added', async () => {
+  const { window } = launched
+  await window.getByRole('button', { name: 'New notebook' }).click()
+
+  await dropFiles(window, ['sample-a.pdf'])
+  const dialog = window.getByTestId('import-dialog')
+  await expect(dialog.getByRole('button', { name: /^Page \d$/ })).toHaveCount(3)
+
+  // a second drop while the dialog is open adds to the list
+  await dropFiles(window, ['sample-b.pdf'])
+  await expect(dialog.getByRole('button', { name: 'sample-b.pdf', exact: true })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Page 1' }).click()
+  await window.getByRole('button', { name: 'Import 1 page' }).click()
+  await expect(window.getByTestId('page-count')).toHaveText('1 page')
+})
+
+test('a file dropped on the start screen does not navigate the window', async () => {
+  const { window } = launched
+  const before = window.url()
+  const prevented = await window.evaluate(() => {
+    const event = new DragEvent('drop', { bubbles: true, cancelable: true })
+    document.body.dispatchEvent(event)
+    return event.defaultPrevented
+  })
+  expect(prevented).toBe(true)
+  expect(window.url()).toBe(before)
+})
+
+test('the saved notebook holds the PDF once, even when imported twice', async () => {
+  const { window, app } = launched
+  await window.getByRole('button', { name: 'New notebook' }).click()
+  for (const pages of ['1', '3']) {
+    await stubOpen([fixture('sample-a.pdf')])
+    await window.getByRole('button', { name: 'Import PDF' }).click()
+    const dialog = window.getByTestId('import-dialog')
+    await dialog.getByLabel('Pages', { exact: true }).fill(pages)
+    await window.getByRole('button', { name: 'Import 1 page' }).click()
+    await expect(dialog).toHaveCount(0)
+  }
+  await expect(window.getByTestId('page-count')).toHaveText('2 pages')
+
+  const target = join(dir, 'Imported.inkfold')
+  await app.evaluate(({ dialog }, target) => {
+    dialog.showSaveDialog = (async () => ({ canceled: false, filePath: target })) as never
+  }, target)
+  await window.keyboard.press('Control+S')
+  await expect(window.getByTestId('save-status')).toHaveText('All changes saved')
+
+  const pdf = new Uint8Array(readFileSync(fixture('sample-a.pdf')))
+  const hash = createHash('sha256').update(pdf).digest('hex')
+  const files = unzipSync(new Uint8Array(readFileSync(target)))
+  expect(Object.keys(files).filter((f) => f.startsWith('sources/'))).toEqual([
+    `sources/${hash}.pdf`,
+  ])
+  expect(files[`sources/${hash}.pdf`]).toEqual(pdf)
+  const board = JSON.parse(strFromU8(files['board.json']!))
+  expect(board.sources).toEqual([
+    { id: expect.any(String), hash, name: 'sample-a.pdf', pageCount: 3 },
+  ])
+  expect(board.pages.map((p: { sourcePage: number }) => p.sourcePage)).toEqual([1, 3])
+  expect(new Set(board.pages.map((p: { source: string }) => p.source))).toEqual(
+    new Set([board.sources[0].id]),
+  )
 })
