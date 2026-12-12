@@ -2,13 +2,20 @@ import { join } from 'node:path'
 import { app, BrowserWindow, shell } from 'electron'
 import { registerIpcHandlers } from './ipc'
 
+/** The icon lives next to the app (extraResources) once packaged, and in the repo's resources/ folder in dev. */
+function appIconPath(): string {
+  return app.isPackaged
+    ? join(process.resourcesPath, 'icon.png')
+    : join(__dirname, '../../resources/icon.png')
+}
+
 function createWindow(): void {
   const win = new BrowserWindow({
     width: 1280,
     height: 800,
     show: false,
     // Window and taskbar icon on Windows/Linux; macOS takes the bundle icon.
-    icon: join(__dirname, '../../resources/icon.png'),
+    icon: appIconPath(),
     webPreferences: {
       preload: join(__dirname, '../preload/index.cjs'),
       contextIsolation: true,

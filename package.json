@@ -4,6 +4,7 @@
   "version": "0.1.1",
   "private": true,
   "description": "Annotate PDFs and build notebooks with your pen tablet.",
+  "desktopName": "inkfold.desktop",
   "type": "module",
   "main": "out/main/index.js",
   "packageManager": "pnpm@12.18.0",
