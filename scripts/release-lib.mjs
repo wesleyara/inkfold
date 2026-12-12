@@ -61,12 +61,41 @@ export function changelogFromCommits(subjects) {
 }
 
 /**
+ * Joins changelog bodies into one, merging `### Title` sections that share a title (first occurrence keeps its
+ * position, repeated lines are dropped). Text before the first heading is kept at the top.
+ */
+export function mergeSections(...bodies) {
+  const preamble = []
+  const sections = new Map()
+  for (const body of bodies) {
+    let current = null
+    for (const line of body.trim().split('\n')) {
+      const heading = /^###\s+(.+?)\s*$/.exec(line)
+      if (heading) {
+        current = heading[1]
+        if (!sections.has(current)) sections.set(current, [])
+      } else if (current === null) {
+        if (line.trim() && !preamble.includes(line)) preamble.push(line)
+      } else if (line.trim() && !sections.get(current).includes(line)) {
+        sections.get(current).push(line)
+      }
+    }
+  }
+  return [
+    preamble.join('\n'),
+    ...[...sections].map(([title, lines]) => `### ${title}\n${lines.join('\n')}`),
+  ]
+    .filter(Boolean)
+    .join('\n\n')
+}
+
+/**
  * Moves the Unreleased entries, plus `generated` ones (see changelogFromCommits), under `## [version] - date`
  * and leaves an empty Unreleased section. Throws when there is nothing to release.
  */
 export function rollChangelog(changelog, version, date, generated = '') {
   const manual = unreleasedBody(changelog)
-  const body = [manual, generated.trim()].filter(Boolean).join('\n\n')
+  const body = mergeSections(manual, generated)
   if (!body) {
     throw new Error(
       'Nothing to release: no entries under "## [Unreleased]" and no feat/fix commits since the last tag',
