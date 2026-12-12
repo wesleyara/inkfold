@@ -1,0 +1,161 @@
+/*
+ * pdf-board design tokens.
+ *
+ * Structure: cool neutrals + a single cobalt "ink" accent. Every text/background
+ * pair below is checked for WCAG AA by `tokens.test.ts`; keep that test green when
+ * changing a value. Components must use the semantic tokens (--color-*), never the
+ * raw scale (--gray-*, --cobalt-*).
+ */
+
+:root {
+  /* ---------- Raw scale ---------- */
+  --gray-0: #ffffff;
+  --gray-50: #f4f5f7;
+  --gray-100: #eceef1;
+  --gray-200: #dce0e5;
+  --gray-300: #c1c7cf;
+  --gray-400: #848d9a;
+  --gray-500: #5a6370;
+  --gray-600: #4a5260;
+  --gray-700: #353c49;
+  --gray-800: #232935;
+  --gray-850: #1d2330;
+  --gray-900: #181d27;
+  --gray-950: #10141c;
+
+  --cobalt-300: #a9bef8;
+  --cobalt-400: #8ea8f5;
+  --cobalt-600: #2c55c9;
+  --cobalt-700: #2347ae;
+
+  /* ---------- Typography ---------- */
+  --font-display: 'Archivo', 'IBM Plex Sans', system-ui, sans-serif;
+  --font-ui: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', monospace;
+
+  --text-xs: 0.6875rem; /* 11px: kbd, captions */
+  --text-sm: 0.75rem; /* 12px: dense UI, tooltips */
+  --text-md: 0.8125rem; /* 13px: default UI */
+  --text-base: 0.875rem; /* 14px: body, inputs */
+  --text-lg: 1rem; /* 16px: section titles */
+  --text-xl: 1.25rem; /* 20px: dialog titles */
+  --text-2xl: 1.625rem; /* 26px: page titles */
+  --text-3xl: 2.125rem; /* 34px: hero */
+
+  --leading-tight: 1.2;
+  --leading-normal: 1.45;
+  --tracking-display: -0.015em;
+
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  /* ---------- Spacing (4px grid) ---------- */
+  --space-0: 0;
+  --space-0-5: 0.125rem;
+  --space-1: 0.25rem;
+  --space-1-5: 0.375rem;
+  --space-2: 0.5rem;
+  --space-2-5: 0.625rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+
+  /* ---------- Shape ---------- */
+  --radius: 6px;
+  --radius-sm: 4px;
+  --radius-full: 999px;
+
+  --control-sm: 1.5rem; /* 24px */
+  --control-md: 1.875rem; /* 30px */
+  --control-lg: 2.25rem; /* 36px */
+
+  --icon-stroke: 1.5;
+  --icon-sm: 14px;
+  --icon-md: 16px;
+  --icon-lg: 18px;
+
+  --duration-fast: 90ms;
+  --duration-normal: 160ms;
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  --z-popover: 50;
+  --z-dialog: 60;
+  --z-tooltip: 70;
+
+  /* ---------- Semantic colors: light ---------- */
+  color-scheme: light;
+  --color-bg: var(--gray-50);
+  --color-bg-elevated: var(--gray-0);
+  --color-bg-muted: var(--gray-100);
+  --color-bg-hover: color-mix(in srgb, var(--gray-850) 6%, transparent);
+  --color-bg-active: color-mix(in srgb, var(--gray-850) 11%, transparent);
+  --color-canvas: var(--gray-200); /* area behind pages */
+
+  --color-border: var(--gray-200);
+  --color-border-strong: var(--gray-400); /* controls: 3:1 against bg */
+
+  --color-text: var(--gray-850);
+  --color-text-muted: var(--gray-500);
+  --color-text-disabled: var(--gray-400);
+
+  --color-accent: var(--cobalt-600);
+  --color-accent-hover: var(--cobalt-700);
+  --color-accent-fg: var(--gray-0);
+  --color-accent-subtle: color-mix(in srgb, var(--cobalt-600) 11%, transparent);
+
+  --color-success: #1f7a3a;
+  --color-warning: #835800;
+  --color-error: #b3261e;
+  --color-error-hover: #96201a;
+  --color-error-fg: var(--gray-0);
+
+  --color-focus: var(--cobalt-600);
+  --color-overlay: rgb(16 20 28 / 0.42);
+
+  --shadow-sm: 0 1px 2px rgb(16 20 28 / 0.06);
+  --shadow-md: 0 1px 2px rgb(16 20 28 / 0.06), 0 4px 12px rgb(16 20 28 / 0.08);
+  --shadow-lg: 0 2px 4px rgb(16 20 28 / 0.06), 0 12px 32px rgb(16 20 28 / 0.14);
+  --shadow-page: 0 0 0 1px rgb(16 20 28 / 0.06), 0 2px 8px rgb(16 20 28 / 0.08);
+}
+
+.dark {
+  color-scheme: dark;
+  --color-bg: var(--gray-950);
+  --color-bg-elevated: var(--gray-900);
+  --color-bg-muted: var(--gray-800);
+  --color-bg-hover: color-mix(in srgb, #ffffff 6%, transparent);
+  --color-bg-active: color-mix(in srgb, #ffffff 11%, transparent);
+  --color-canvas: #0b0e14;
+
+  --color-border: var(--gray-700);
+  --color-border-strong: #6b7482;
+
+  --color-text: #e7eaee;
+  --color-text-muted: #9aa3af;
+  --color-text-disabled: #6b7482;
+
+  --color-accent: var(--cobalt-400);
+  --color-accent-hover: var(--cobalt-300);
+  --color-accent-fg: var(--gray-950);
+  --color-accent-subtle: color-mix(in srgb, var(--cobalt-400) 16%, transparent);
+
+  --color-success: #6cc17f;
+  --color-warning: #e3b341;
+  --color-error: #f29a94;
+  --color-error-hover: #f6b7b2;
+  --color-error-fg: var(--gray-950);
+
+  --color-focus: var(--cobalt-400);
+  --color-overlay: rgb(0 0 0 / 0.56);
+
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-md: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 12px rgb(0 0 0 / 0.32);
+  --shadow-lg: 0 0 0 1px rgb(255 255 255 / 0.05), 0 12px 32px rgb(0 0 0 / 0.5);
+  --shadow-page: 0 0 0 1px rgb(0 0 0 / 0.4), 0 2px 8px rgb(0 0 0 / 0.4);
+}
