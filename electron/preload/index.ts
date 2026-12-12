@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { IpcChannel, IpcInvokeMap, PdfBoardApi } from '@shared/ipc'
+import type { IpcChannel, IpcInvokeMap, InkfoldApi } from '@shared/ipc'
 
 function invoke<C extends IpcChannel>(
   channel: C,
@@ -8,7 +8,7 @@ function invoke<C extends IpcChannel>(
   return ipcRenderer.invoke(channel, ...args) as Promise<IpcInvokeMap[C]['result']>
 }
 
-const api: PdfBoardApi = {
+const api: InkfoldApi = {
   openFileDialog: (options) => invoke('dialog:open-file', options),
   saveFileDialog: (options) => invoke('dialog:save-file', options),
   readFile: (path) => invoke('file:read', path),

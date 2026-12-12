@@ -113,7 +113,7 @@ const tokens = [
   <div class="catalog">
     <header class="catalog__header">
       <div>
-        <h1>pdf-board design system</h1>
+        <h1>Inkfold design system</h1>
         <p class="catalog__lead">Tokens and base components. Dev-only page.</p>
       </div>
       <IconButton

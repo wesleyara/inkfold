@@ -1,8 +1,9 @@
 {
-  "name": "pdf-board",
+  "name": "inkfold",
+  "productName": "Inkfold",
   "version": "0.1.0",
   "private": true,
-  "description": "Desktop PDF annotation board",
+  "description": "Annotate PDFs and build notebooks with your pen tablet.",
   "type": "module",
   "main": "out/main/index.js",
   "packageManager": "pnpm@12.18.0",

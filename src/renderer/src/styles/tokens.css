@@ -1,5 +1,5 @@
 /*
- * pdf-board design tokens.
+ * Inkfold design tokens.
  *
  * Structure: cool neutrals + a single cobalt "ink" accent. Every text/background
  * pair below is checked for WCAG AA by `tokens.test.ts`; keep that test green when

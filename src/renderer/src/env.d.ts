@@ -1,8 +1,8 @@
 /// <reference types="vite/client" />
-import type { PdfBoardApi } from '@shared/ipc'
+import type { InkfoldApi } from '@shared/ipc'
 
 declare global {
   interface Window {
-    api: PdfBoardApi
+    api: InkfoldApi
   }
 }

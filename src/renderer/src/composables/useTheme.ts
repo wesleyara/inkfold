@@ -2,7 +2,7 @@ import { computed, ref, watch } from 'vue'
 
 export type ThemePreference = 'light' | 'dark' | 'system'
 
-const STORAGE_KEY = 'pdf-board:theme'
+const STORAGE_KEY = 'inkfold:theme'
 
 function readStored(): ThemePreference {
   const value = globalThis.localStorage?.getItem(STORAGE_KEY)

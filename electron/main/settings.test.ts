@@ -9,7 +9,7 @@ let dir: string
 let file: string
 
 beforeEach(async () => {
-  dir = await mkdtemp(join(tmpdir(), 'pdf-board-settings-'))
+  dir = await mkdtemp(join(tmpdir(), 'inkfold-settings-'))
   file = join(dir, 'nested', 'settings.json')
 })
 
