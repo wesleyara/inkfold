@@ -101,3 +101,9 @@ e2e spec. See the `testing` skill.
   start screen with recent notebooks (thumbnail via pdf.js in `lib/thumbnail.ts`); notebook screen
   shell (`NotebookPage.vue`). Shortcuts Mod+N/O/S/Shift+S in `App.vue`. E2E tests stub native
   dialogs with `app.evaluate`.
+- **Import PDF pages (F1):** `ImportPdfDialog.vue` (+ `PdfPageThumb.vue`): pick 1+ PDFs (button or
+  drag and drop on `NotebookPage.vue`), choose pages by thumbnail click / shift-click or a range
+  like `3, 7-9` (`src/shared/page-range.ts`), insert at the end or before/after the current page.
+  `lib/pdf.ts` wraps pdf.js (password / invalid errors); `lib/import-pages.ts` adds sources (dedup
+  by hash) and pages; `notebookStore.importPdfPages` calls IPC `notebook:add-source`, which copies
+  the bytes into the main-process session. IPC `dialog:open-pdfs` shows the multi-select picker.

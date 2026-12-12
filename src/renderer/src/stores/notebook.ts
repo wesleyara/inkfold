@@ -10,6 +10,7 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import type { InkfoldApi, NotebookHandle, SaveNotebookOptions } from '@shared/ipc'
 import { notebookName, type Board, type NotebookErrorCode } from '@shared/notebook'
 import { createDebounced } from '@/lib/debounce'
+import { addPdfPages, type InsertPosition, type PdfPageSelection } from '@/lib/import-pages'
 import { renderThumbnail, thumbnailKey } from '@/lib/thumbnail'
 
 /** Quiet time after the last change before an autosave. */
@@ -25,13 +26,26 @@ export interface OpenError {
 
 type NotebookApi = Pick<
   InkfoldApi,
-  'createNotebook' | 'openNotebook' | 'saveNotebook' | 'closeNotebook' | 'setRecentThumbnail'
+  | 'createNotebook'
+  | 'openNotebook'
+  | 'saveNotebook'
+  | 'closeNotebook'
+  | 'setRecentThumbnail'
+  | 'addNotebookSource'
 >
 
 const api = (): NotebookApi => window.api
 
 /** JSON copy: drops Vue proxies so the board can cross the IPC boundary. */
 const snapshot = (board: Board): Board => JSON.parse(JSON.stringify(board)) as Board
+
+/** A PDF picked in the import dialog, with the pages to add (1-based, in insertion order). */
+export interface PdfImport {
+  name: string
+  bytes: Uint8Array
+  pageCount: number
+  pages: number[]
+}
 
 export const useNotebookStore = defineStore('notebook', () => {
   const id = ref<string | null>(null)
@@ -41,6 +55,8 @@ export const useNotebookStore = defineStore('notebook', () => {
   const saveState = ref<SaveState>('saved')
   const saveError = ref<string | null>(null)
   const openError = ref<OpenError | null>(null)
+  /** Index of the page the user is on; imports go before or after it. */
+  const currentPageIndex = ref(0)
 
   /** Bumped on every board change; tells a finished save whether newer edits are pending. */
   let revision = 0
@@ -72,6 +88,7 @@ export const useNotebookStore = defineStore('notebook', () => {
     sources.value = handle.sources
     board.value = handle.board
     loading = false
+    currentPageIndex.value = 0
     saveState.value = 'saved'
     saveError.value = null
     openError.value = null
@@ -181,6 +198,31 @@ export const useNotebookStore = defineStore('notebook', () => {
     return true
   }
 
+  /**
+   * Copies the picked PDFs into the notebook and inserts the chosen pages. Returns the index of
+   * the first new page, or `null` if nothing was added. A PDF that is already in the notebook
+   * (same content) is stored once.
+   */
+  async function importPdfPages(
+    imports: PdfImport[],
+    position: InsertPosition,
+  ): Promise<number | null> {
+    if (!id.value || !board.value) return null
+    const selections: PdfPageSelection[] = []
+    const added: Record<string, Uint8Array> = {}
+    for (const file of imports) {
+      if (file.pages.length === 0) continue
+      const hash = await api().addNotebookSource(id.value, file.bytes)
+      added[hash] = file.bytes
+      selections.push({ hash, name: file.name, pageCount: file.pageCount, pages: file.pages })
+    }
+    if (!board.value) return null
+    sources.value = { ...added, ...sources.value }
+    const index = addPdfPages(board.value, selections, position, currentPageIndex.value)
+    if (index !== null) currentPageIndex.value = index
+    return index
+  }
+
   function clearOpenError(): void {
     openError.value = null
   }
@@ -195,10 +237,12 @@ export const useNotebookStore = defineStore('notebook', () => {
     openError,
     isOpen,
     name,
+    currentPageIndex,
     create,
     open,
     save,
     close,
+    importPdfPages,
     clearOpenError,
     /** Writes pending autosave changes now (e.g. before the window closes). */
     flush: () => autosave.flush(),

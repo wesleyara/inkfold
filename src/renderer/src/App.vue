@@ -36,10 +36,17 @@ function onKeydown(event: KeyboardEvent): void {
   void match[1]()
 }
 
+/** A file dropped outside a drop target would make the window navigate to it. */
+const blockDrop = (event: DragEvent): void => event.preventDefault()
+
 window.addEventListener('hashchange', onHashChange)
+window.addEventListener('dragover', blockDrop)
+window.addEventListener('drop', blockDrop)
 window.addEventListener('keydown', onKeydown)
 onBeforeUnmount(() => {
   window.removeEventListener('hashchange', onHashChange)
+  window.removeEventListener('dragover', blockDrop)
+  window.removeEventListener('drop', blockDrop)
   window.removeEventListener('keydown', onKeydown)
 })
 </script>

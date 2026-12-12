@@ -1,5 +1,9 @@
 // Generates the sample PDFs in tests/fixtures/ with pdf-lib.
 // They contain only generated text and shapes, no third-party content.
+// tests/fixtures/locked.pdf (password "secret") is not made here: pdf-lib cannot encrypt. It was
+// made from sample-b.pdf with Ghostscript:
+//   gs -q -dNOPAUSE -dBATCH -sDEVICE=pdfwrite -sOwnerPassword=owner -sUserPassword=secret \
+//      -dEncryptionR=3 -dKeyLength=128 -sOutputFile=tests/fixtures/locked.pdf tests/fixtures/sample-b.pdf
 import { mkdir, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib'
