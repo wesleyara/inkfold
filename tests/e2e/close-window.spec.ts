@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator } from '@playwright/test'
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
 import { launchApp, type LaunchedApp } from './app'
 
@@ -29,6 +29,15 @@ const closeWindow = (): Promise<void> =>
   launched.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close())
 
 const quit = (): Promise<void> => launched.app.evaluate(({ app }) => void app.quit())
+
+/**
+ * Clicks a button that makes the app exit. The window can be destroyed before Playwright finishes
+ * the click, which then fails with "page closed"; the exit is what shows that the click worked.
+ */
+async function clickAndExit(button: Locator): Promise<void> {
+  const closed = launched.app.waitForEvent('close')
+  await Promise.all([closed, button.click().catch(() => {})])
+}
 
 async function openNotebook(path: string): Promise<void> {
   await launched.app.evaluate(({ dialog }, path) => {
@@ -76,7 +85,7 @@ for (const [how, trigger] of [
 }
 
 test('an unsaved new notebook asks first, and Cancel keeps the window', async () => {
-  const { window, app } = launched
+  const { window } = launched
   await newNotebookWithPage()
   const dialog = window.getByRole('dialog', { name: 'Save changes before closing?' })
 
@@ -92,9 +101,7 @@ test('an unsaved new notebook asks first, and Cancel keeps the window', async ()
   await expect(dialog).toBeHidden()
 
   await closeWindow()
-  const closed = app.waitForEvent('close')
-  await dialog.getByRole('button', { name: "Don't save" }).click()
-  await closed
+  await clickAndExit(dialog.getByRole('button', { name: "Don't save" }))
 })
 
 test('Save in the dialog writes the new notebook and then closes', async () => {
@@ -105,12 +112,11 @@ test('Save in the dialog writes the new notebook and then closes', async () => {
   }, path)
   await newNotebookWithPage()
   await closeWindow()
-  const closed = app.waitForEvent('close')
-  await window
-    .getByRole('dialog', { name: 'Save changes before closing?' })
-    .getByRole('button', { name: 'Save', exact: true })
-    .click()
-  await closed
+  await clickAndExit(
+    window
+      .getByRole('dialog', { name: 'Save changes before closing?' })
+      .getByRole('button', { name: 'Save', exact: true }),
+  )
   expect(savedPages(path)).toHaveLength(1)
 })
 
