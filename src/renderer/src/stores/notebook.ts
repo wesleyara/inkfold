@@ -175,23 +175,71 @@ export const useNotebookStore = defineStore('notebook', () => {
     })
   }
 
-  async function create(): Promise<void> {
-    await closeSession()
-    load(await api().createNotebook())
+  // -------------------------------------------------------------------------------------------
+  // Leaving the open notebook
+
+  /** Asks the user about changes that cannot be saved silently; resolves false to keep them. */
+  let askUnsaved: () => Promise<boolean> = async () => false
+  /** A new, open or close command is running. */
+  let leaving = false
+  /** The window is closing, so there is no point in switching notebooks anymore. */
+  let windowClosing = false
+
+  /** Sets the dialog that asks about unsaved changes. Without one, they are always kept. */
+  function setUnsavedPrompt(ask: () => Promise<boolean>): void {
+    askUnsaved = ask
   }
 
-  /** Opens `filePath`, or asks for a file. Returns false if cancelled or failed (see `openError`). */
-  async function open(filePath?: string): Promise<boolean> {
-    const result = await api().openNotebook(filePath)
-    if (!result) return false
-    if (!result.ok) {
-      openError.value = { code: result.error, path: result.path }
-      return false
+  /** Saves what it can and asks about the rest. Resolves false if the notebook must stay. */
+  async function canLeave(): Promise<boolean> {
+    return (await flush().catch(() => false)) || askUnsaved()
+  }
+
+  async function confirmWindowClose(): Promise<boolean> {
+    windowClosing = true
+    windowClosing = await canLeave()
+    return windowClosing
+  }
+
+  /** Runs `replace`, which drops the open notebook, unless the user keeps it. One at a time. */
+  async function leaveFor(replace: () => Promise<boolean>): Promise<boolean> {
+    if (leaving) return false
+    leaving = true
+    try {
+      if (!(await canLeave()) || windowClosing) return false
+      return await replace()
+    } finally {
+      leaving = false
     }
-    await closeSession()
-    load(result.notebook)
-    refreshThumbnail()
-    return true
+  }
+
+  /** Starts a new notebook. Resolves false if the open one was kept. */
+  function create(): Promise<boolean> {
+    return leaveFor(async () => {
+      await closeSession()
+      load(await api().createNotebook())
+      return true
+    })
+  }
+
+  /**
+   * Opens `filePath`, or asks for a file. Returns false if cancelled, failed (see `openError`) or
+   * the open notebook was kept.
+   */
+  function open(filePath?: string): Promise<boolean> {
+    // Asked before reading the file, so a pending save of the same file is not read stale.
+    return leaveFor(async () => {
+      const result = await api().openNotebook(filePath)
+      if (!result) return false
+      if (!result.ok) {
+        openError.value = { code: result.error, path: result.path }
+        return false
+      }
+      await closeSession()
+      load(result.notebook)
+      refreshThumbnail()
+      return true
+    })
   }
 
   /**
@@ -233,14 +281,15 @@ export const useNotebookStore = defineStore('notebook', () => {
   }
 
   /**
-   * Closes the notebook, saving pending changes first. A never-saved notebook with changes asks
-   * where to save it; if that is cancelled (or the save fails) it stays open and this returns false.
+   * Closes the notebook, saving pending changes first. Changes that cannot be saved silently are
+   * asked about; resolves false if the notebook stays open.
    */
-  async function close(options: SaveNotebookOptions = {}): Promise<boolean> {
+  async function close(): Promise<boolean> {
     if (!id.value) return true
-    if (saveState.value !== 'saved' && !(await save(options))) return false
-    await closeSession()
-    return true
+    return leaveFor(async () => {
+      await closeSession()
+      return true
+    })
   }
 
   // -------------------------------------------------------------------------------------------
@@ -512,5 +561,7 @@ export const useNotebookStore = defineStore('notebook', () => {
     clearOpenError,
     flush,
     discardPending,
+    setUnsavedPrompt,
+    confirmWindowClose,
   }
 })

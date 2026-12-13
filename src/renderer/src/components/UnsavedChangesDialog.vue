@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** Asks what to do with unsaved changes when the window is closing. */
+/** Asks what to do with unsaved changes before the notebook or the window is closed. */
 import { useI18n } from 'vue-i18n'
 import { Button, Dialog } from '@/components/ui'
 import { useNotebookStore } from '@/stores/notebook'

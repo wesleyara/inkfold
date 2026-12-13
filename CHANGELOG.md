@@ -14,6 +14,8 @@ All notable changes to Inkfold. The project follows [semantic versioning](https:
 - load the inlined UI fonts blocked by the Content Security Policy
 - stop packaging pdf.js and its unused native canvas in the installers
 - save pending changes, or ask about unsaved ones, when closing the window or quitting
+- keep unsaved changes when creating, opening or closing a notebook, and block reloads that would
+  drop them
 
 ## [0.1.1] - 2026-12-12
 

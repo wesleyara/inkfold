@@ -138,10 +138,13 @@ e2e spec. See the `testing` skill.
   Alt+Up/Down, Delete, Mod+A. Global in `App.vue` (not in text fields): Mod+Z, Mod+Shift+Z / Mod+Y,
   Mod+D, Mod+] / Mod+[ (rotate; Mod+R would hit the default menu's reload). Undo/redo buttons in the
   notebook header. Deleted pages keep their source listed in `board.json` so undo works.
-- **Saving on close (F1):** closing the window or quitting asks the renderer first
-  (`app:before-close` / `app:close-reply`, `electron/main/close-guard.ts`,
-  `composables/useCloseGuard.ts`). `notebookStore.flush()` writes pending changes and waits for saves
-  in progress; a never-saved notebook with changes (or a failed save) opens
-  `UnsavedChangesDialog.vue`. A renderer that does not acknowledge within 5 s is closed anyway. E2E
-  tests destroy the windows on teardown to skip the dialog. See
+- **Unsaved changes (F1):** closing the window, quitting, and New / Open / Close notebook all go
+  through `notebookStore.flush()`, which writes pending changes and waits for saves in progress;
+  what cannot be saved silently (never-saved notebook, failed save) opens `UnsavedChangesDialog.vue`
+  (`composables/useUnsavedGuard.ts`, registered with the store by `setUnsavedPrompt`; with no prompt
+  the notebook is kept). Only one switch runs at a time, and a window close takes over a pending
+  one. `beforeunload` blocks reloading with unsaved changes. For the window, the main process asks
+  first (`app:before-close` / `app:close-reply`, `electron/main/close-guard.ts`); a renderer that
+  does not acknowledge within 5 s is closed anyway. E2E tests destroy the windows on teardown to
+  skip the dialog. See
   [docs/architecture.md](docs/architecture.md#closing-the-window).

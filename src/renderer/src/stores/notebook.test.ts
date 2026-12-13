@@ -163,8 +163,7 @@ describe('notebook store', () => {
     expect(api.saveNotebook).toHaveBeenCalledTimes(1)
   })
 
-  it('stays open when closing a changed new notebook and the save is cancelled', async () => {
-    api.saveNotebook.mockResolvedValueOnce(null)
+  it('stays open when closing a changed new notebook and the user keeps it', async () => {
     const store = useNotebookStore()
     await store.create()
     store.board!.pages.push(blankPage('p1'))
