@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { degrees, PDFDocument, PDFName } from 'pdf-lib'
+import { degrees, PDFDocument, PDFName, type PDFRef } from 'pdf-lib'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CURRENT_SCHEMA_VERSION, type Board, type NotebookPage } from '@shared/notebook'
 import { compactSources, type CompactionCache } from './compact-sources'
@@ -152,13 +152,16 @@ describe('compactSources', () => {
     expect(warn).toHaveBeenCalledTimes(2)
   })
 
-  it('keeps the whole PDF when it hides layers by default', async () => {
+  it.each([
+    ['a list of hidden layers', (layer: PDFRef) => ({ OFF: [layer] })],
+    ['a hidden base state', () => ({ BaseState: 'OFF', ON: [] })],
+  ])('keeps the whole PDF when it hides layers by %s', async (_, config) => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     const document = await PDFDocument.load(fixture('sample-a.pdf'))
     const layer = document.context.register(document.context.obj({ Type: 'OCG' }))
     document.catalog.set(
       PDFName.of('OCProperties'),
-      document.context.obj({ OCGs: [layer], D: { OFF: [layer] } }),
+      document.context.obj({ OCGs: [layer], D: config(layer) }),
     )
     const bytes = await document.save()
     const { board, sources } = boardOf({ bytes, pageCount: 3, sourcePages: [1] })

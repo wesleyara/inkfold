@@ -32,6 +32,9 @@ function dependsOnCatalog(document: PDFDocument): boolean {
     ?.lookupMaybe(PDFName.of('D'), PDFDict)
   const hidden = layers?.lookupMaybe(PDFName.of('OFF'), PDFArray)
   if (hidden && hidden.size() > 0) return true
+  // `BaseState /OFF` hides every layer that is not listed as on.
+  const baseState = layers?.get(PDFName.of('BaseState'))
+  if (baseState && baseState !== PDFName.of('ON')) return true
   const form = catalog.lookupMaybe(PDFName.of('AcroForm'), PDFDict)
   return form?.lookupMaybe(PDFName.of('NeedAppearances'), PDFBool) === PDFBool.True
 }
