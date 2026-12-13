@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- AppStream metadata read by software centers. `scripts/before-pack.mjs` fills in the releases
+     from CHANGELOG.md. -->
+<component type="desktop-application">
+  <id>dev.inkfold.app</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Inkfold</name>
+  <summary>Annotate PDFs and build notebooks with a pen tablet</summary>
+  <developer id="dev.inkfold">
+    <name>Inkfold contributors</name>
+  </developer>
+  <description>
+    <p>
+      Inkfold is for people who study or work with PDFs and write with a pen tablet. Build a
+      notebook from the pages of several PDFs, add blank pages for scratch work, and write on top
+      with pressure sensitive ink.
+    </p>
+    <ul>
+      <li>Pen, highlighter and eraser, with unlimited undo and redo</li>
+      <li>Reorder, duplicate, delete and rotate pages at any time</li>
+      <li>Plain, lined, grid, dotted and millimeter blank pages</li>
+      <li>One notebook file with autosave, and export to a regular PDF</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">inkfold.desktop</launchable>
+  <url type="homepage">https://github.com/wesleyara/inkfold</url>
+  <url type="bugtracker">https://github.com/wesleyara/inkfold/issues</url>
+  <url type="vcs-browser">https://github.com/wesleyara/inkfold</url>
+  <categories>
+    <category>Office</category>
+  </categories>
+  <provides>
+    <binary>inkfold</binary>
+    <mediatype>application/x-inkfold</mediatype>
+  </provides>
+  <content_rating type="oars-1.1" />
+  <releases>
+    <!-- releases -->
+  </releases>
+</component>

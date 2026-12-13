@@ -8,6 +8,9 @@ const pkg = JSON.parse(
 ) as {
   dependencies: Record<string, string>
   devDependencies: Record<string, string>
+  license: string
+  author: { name: string; email: string }
+  homepage: string
 }
 
 describe('packaging', () => {
@@ -33,5 +36,20 @@ describe('packaging', () => {
     for (const [, source] of config.matchAll(/- (resources\/\S+?)=/g)) {
       expect(existsSync(resolve(import.meta.dirname, '../..', source!)), source).toBe(true)
     }
+  })
+
+  it('declares the license and the metadata the installers show', () => {
+    const read = (file: string): string =>
+      readFileSync(resolve(import.meta.dirname, '../..', file), 'utf8')
+    expect(pkg.license).toBe('MIT')
+    // Becomes the .deb maintainer and the Windows publisher.
+    expect(pkg.author.name).toBeTruthy()
+    expect(pkg.author.email).toContain('@')
+    expect(pkg.homepage).toMatch(/^https:/)
+    expect(read('LICENSE')).toContain('MIT License')
+    expect(read('electron-builder.yml')).toContain('license: LICENSE')
+    expect(read('resources/linux/dev.inkfold.app.metainfo.xml')).toContain(
+      '<project_license>MIT</project_license>',
+    )
   })
 })
