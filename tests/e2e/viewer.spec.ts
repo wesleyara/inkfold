@@ -245,3 +245,44 @@ test('single page mode shows one page at a time; Space+drag pans', async () => {
   await expect.poll(() => window.getByTestId('viewer-page').count()).toBeGreaterThan(1)
   await expect(window.getByTestId('page-position')).toHaveText('3 / 3')
 })
+
+test('trackpad and two-finger pinches zoom as much as the fingers move', async () => {
+  const { window } = launched
+  await importPages('sample-a.pdf', '1-3', 3)
+  await expect(renderedPage(window, 0)).toHaveCount(1)
+  const cdp = await window.context().newCDPSession(window)
+  const box = (await viewer(window).boundingBox())!
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+  const resetTo100 = async () => {
+    await window.getByTestId('zoom-menu').click()
+    await window.getByRole('menuitem', { name: '100%' }).click()
+    await expect(viewer(window)).toHaveAttribute('data-zoom', '1.0000')
+  }
+
+  // a trackpad pinch reaches the page as Ctrl+wheel events with fractional deltas
+  await resetTo100()
+  await cdp.send('Input.synthesizePinchGesture', {
+    x,
+    y,
+    scaleFactor: 1.5,
+    relativeSpeed: 400,
+    gestureSourceType: 'mouse',
+  })
+  await expect.poll(() => zoomOf(window)).toBeCloseTo(1.5, 1)
+
+  // two fingers moving from 120 px to 180 px apart
+  await resetTo100()
+  const fingers = (half: number) => [
+    { x: x - half, y, id: 1 },
+    { x: x + half, y, id: 2 },
+  ]
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: fingers(60) })
+  for (let half = 65; half <= 90; half += 5) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: fingers(half) })
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await expect.poll(() => zoomOf(window)).toBeCloseTo(1.5, 2)
+
+  // only the pages zoomed, never the window
+  expect(await window.evaluate(() => globalThis.visualViewport?.scale)).toBe(1)
+})

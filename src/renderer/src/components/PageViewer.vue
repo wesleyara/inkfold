@@ -40,6 +40,7 @@ import {
   scrollForAnchor,
   stepZoom,
   visibleRange,
+  wheelZoomFactor,
   ZOOM_PRESETS,
   type ViewerLayout,
 } from '@/lib/viewer-layout'
@@ -256,7 +257,7 @@ function onWheel(event: WheelEvent): void {
   if (event.ctrlKey || event.metaKey) {
     // Ctrl+wheel, and trackpad pinch (which Chromium reports as Ctrl+wheel).
     event.preventDefault()
-    zoomTo(clampZoom(zoom.value * Math.exp(-deltaY * 0.002)), viewPoint(event))
+    zoomTo(clampZoom(zoom.value * wheelZoomFactor(deltaY)), viewPoint(event))
     return
   }
   if (viewer.mode !== 'single' || deltaY === 0) return
