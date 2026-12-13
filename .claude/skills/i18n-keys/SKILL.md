@@ -14,7 +14,7 @@ Locales: `en` (source and fallback), `pt-BR`, `es`, `it`, `fr`, `de`, `zh-CN`, i
 3. Use `t('area.key')` (or `t('area.key', { name })`) in components; never hard-code text, not even
    `aria-label` or `title`. Use `common.*` for generic words (cancel, save...).
 4. Plurals use vue-i18n pipe syntax; keep every form in all locales.
-5. Run `pnpm test`: `src/shared/locales.test.ts` fails on missing or unknown keys, empty messages
+5. Run `pnpm test`: `src/renderer/src/i18n/i18n.test.ts` fails on missing or unknown keys, empty messages
    and lost placeholders.
 
 Adding a new language also means updating `src/shared/locales.ts` and `docs/i18n.md`. zh-CN uses

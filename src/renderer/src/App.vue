@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 import HomePage from './components/HomePage.vue'
 import NotebookPage from './components/NotebookPage.vue'
 import UnsavedChangesDialog from './components/UnsavedChangesDialog.vue'
-import { useCloseGuard } from './composables/useCloseGuard'
+import { useUnsavedGuard } from './composables/useUnsavedGuard'
 import { useTheme } from './composables/useTheme'
 import { matchesShortcut } from './lib/shortcut'
 import { useNotebookStore } from './stores/notebook'
@@ -13,7 +13,7 @@ import { useNotebookStore } from './stores/notebook'
 useTheme()
 const { t } = useI18n()
 const notebook = useNotebookStore()
-const { prompting, saving, save: saveAndClose, discard, cancel: keepOpen } = useCloseGuard()
+const { prompting, saving, save: saveAndClose, discard, cancel: keepOpen } = useUnsavedGuard()
 
 // Dev-only design system catalog at #/catalog; tree-shaken from production builds.
 const CatalogPage = import.meta.env.DEV

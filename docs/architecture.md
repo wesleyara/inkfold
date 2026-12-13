@@ -41,13 +41,18 @@ Electron's event object to the page.
 Closing the window or quitting is held until the renderer has dealt with unsaved changes:
 
 1. `electron/main/close-guard.ts` prevents the `close` and sends `app:before-close` with a request id.
-2. The renderer (`composables/useCloseGuard.ts`) answers `wait` at once. If it does not within 5 s
+2. The renderer (`composables/useUnsavedGuard.ts`) answers `wait` at once. If it does not within 5 s
    (hung or crashed), the window is destroyed. After `wait` there is no time limit; closing again
    asks again and restarts the 5 s.
 3. It writes pending changes (`notebookStore.flush()`). Changes that cannot be saved silently (a
    never-saved notebook, or a failed save) open a Save / Don't save / Cancel dialog.
 4. It answers `close` or `cancel`. When the app was quitting, main calls `app.quit()` again, since
    preventing a `close` cancels the quit.
+
+New, Open and Close notebook use the same flush and dialog inside the renderer (`create`, `open`
+and `close` in `stores/notebook.ts`), one at a time; a window close requested while one of them is
+asking takes over. Reloading the page is blocked by `beforeunload` while there are unsaved changes
+(the guarded close destroys the window, so it is not affected).
 
 User settings (currently the chosen language) are stored by `electron/main/settings.ts` in
 `settings.json` inside Electron's `userData` folder, written atomically and sanitized on read.

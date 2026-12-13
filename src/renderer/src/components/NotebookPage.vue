@@ -110,7 +110,7 @@ const saveOptions = (): { defaultName: string } => ({
     @drop.prevent="onDrop"
   >
     <header class="notebook__bar">
-      <IconButton :label="t('notebook.close')" @click="notebook.close(saveOptions())">
+      <IconButton :label="t('notebook.close')" @click="notebook.close()">
         <ArrowLeft />
       </IconButton>
       <IconButton
