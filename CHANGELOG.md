@@ -15,6 +15,8 @@ All notable changes to Inkfold. The project follows [semantic versioning](https:
 - add preferences: theme, inverted pages in the dark theme, language, what the pen, its side button
   and eraser end, the mouse and touch do, and the list of keyboard shortcuts
 - store only the PDF pages a notebook uses in its file, leaving out PDFs with no page left
+- open `.inkfold` files from the system (double click), and register their file type and document
+  icon (`.deb` and Windows)
 
 ### Fixed
 
