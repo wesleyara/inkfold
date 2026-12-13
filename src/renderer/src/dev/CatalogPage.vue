@@ -40,6 +40,7 @@ import {
   Popover,
   Slider,
   Select,
+  SizePresetGroup,
   Tabs,
   Toggle,
   ToolGroup,
@@ -53,10 +54,29 @@ const { theme, toggle } = useTheme()
 
 type Tool = 'pen' | 'highlighter' | 'eraser' | 'lasso' | 'shape' | 'text'
 const tool = ref<Tool>('pen')
+const size = ref(16)
+const sizes = [
+  { value: 8, label: 'Fine' },
+  { value: 16, label: 'Medium' },
+  { value: 32, label: 'Bold' },
+]
 const tools = [
   { value: 'pen' as const, label: 'Pen', icon: PenLine, shortcut: 'P' },
   { value: 'highlighter' as const, label: 'Highlighter', icon: Highlighter, shortcut: 'H' },
-  { value: 'eraser' as const, label: 'Eraser', icon: Eraser, shortcut: 'E' },
+  {
+    value: 'eraser' as const,
+    label: 'Eraser',
+    icon: Eraser,
+    shortcut: 'E',
+    variants: {
+      label: 'Eraser type',
+      selected: 'area',
+      options: [
+        { value: 'area', label: 'Standard eraser', icon: Eraser },
+        { value: 'stroke', label: 'Stroke eraser', icon: Eraser },
+      ],
+    },
+  },
   { value: 'lasso' as const, label: 'Lasso', icon: Lasso, shortcut: 'L' },
   { value: 'shape' as const, label: 'Shapes', icon: Shapes, shortcut: 'S' },
   { value: 'text' as const, label: 'Text', icon: Type, shortcut: 'T' },
@@ -194,6 +214,8 @@ const tokens = [
       <div class="row">
         <Toolbar label="Drawing tools">
           <ToolGroup v-model="tool" :items="tools" />
+          <ToolSeparator />
+          <SizePresetGroup v-model="size" :options="sizes" label="Size" :max="60" />
           <ToolSeparator />
           <IconButton label="Undo" shortcut="Mod+Z"><Undo2 /></IconButton>
           <IconButton label="Redo" shortcut="Mod+Shift+Z"><Redo2 /></IconButton>

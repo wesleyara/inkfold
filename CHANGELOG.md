@@ -17,6 +17,8 @@ All notable changes to Inkfold. The project follows [semantic versioning](https:
 - store only the PDF pages a notebook uses in its file, leaving out PDFs with no page left
 - open `.inkfold` files from the system (double click), and register their file type and document
   icon (`.deb` and Windows)
+- pick between the standard and the stroke eraser on the toolbar (Shift+E), with the eraser size at
+  hand; the standard one is now the default
 
 ### Fixed
 

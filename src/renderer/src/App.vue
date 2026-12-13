@@ -68,6 +68,7 @@ function onKeydown(event: KeyboardEvent): void {
           [SHORTCUTS.pen, () => (ink.tool = 'pen')],
           [SHORTCUTS.highlighter, () => (ink.tool = 'highlighter')],
           [SHORTCUTS.eraser, () => (ink.tool = 'eraser')],
+          [SHORTCUTS.eraserType, () => ink.toggleEraserMode()],
         ] satisfies [string, () => unknown][])
       : []),
   ]

@@ -2,6 +2,7 @@
 import { ToolbarToggleGroup, ToolbarToggleItem } from 'reka-ui'
 import type { Component } from 'vue'
 import Tooltip from './Tooltip.vue'
+import ToolVariantItem from './ToolVariantItem.vue'
 
 export interface ToolItem<V extends string = string> {
   value: V
@@ -9,6 +10,15 @@ export interface ToolItem<V extends string = string> {
   icon: Component
   shortcut?: string
   disabled?: boolean
+  /** Kinds of this tool, picked from a panel on the button itself. */
+  variants?: ToolVariants
+}
+
+export interface ToolVariants {
+  /** Accessible name of the panel. */
+  label: string
+  selected: string
+  options: { value: string; label: string; icon: Component; shortcut?: string }[]
 }
 
 defineProps<{
@@ -18,6 +28,8 @@ defineProps<{
 
 /** Exactly one tool is always active: deselecting the current one is ignored. */
 const model = defineModel<T>({ required: true })
+
+defineEmits<{ variant: [tool: T, variant: string] }>()
 
 function onUpdate(value: unknown): void {
   if (typeof value === 'string' && value) model.value = value as T
@@ -31,22 +43,27 @@ function onUpdate(value: unknown): void {
     :model-value="model"
     @update:model-value="onUpdate"
   >
-    <Tooltip
-      v-for="item in items"
-      :key="item.value"
-      :content="item.label"
-      :shortcut="item.shortcut"
-      :side="tooltipSide"
-    >
-      <ToolbarToggleItem
-        :value="item.value"
-        :disabled="item.disabled"
-        :aria-label="item.label"
-        class="tool-group__item"
-      >
-        <component :is="item.icon" aria-hidden="true" />
-      </ToolbarToggleItem>
-    </Tooltip>
+    <template v-for="item in items" :key="item.value">
+      <ToolVariantItem
+        v-if="item.variants"
+        :item="item"
+        :variants="item.variants"
+        :active="model === item.value"
+        :tooltip-side="tooltipSide"
+        @activate="model = item.value"
+        @select="$emit('variant', item.value, $event)"
+      />
+      <Tooltip v-else :content="item.label" :shortcut="item.shortcut" :side="tooltipSide">
+        <ToolbarToggleItem
+          :value="item.value"
+          :disabled="item.disabled"
+          :aria-label="item.label"
+          class="tool-group__item"
+        >
+          <component :is="item.icon" aria-hidden="true" />
+        </ToolbarToggleItem>
+      </Tooltip>
+    </template>
   </ToolbarToggleGroup>
 </template>
 
@@ -62,6 +79,7 @@ function onUpdate(value: unknown): void {
 }
 
 .tool-group__item {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;

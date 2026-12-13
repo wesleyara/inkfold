@@ -139,7 +139,11 @@ e2e spec. See the `testing` skill.
   the live stroke; which inputs draw or erase comes from the preferences (see below), and pans,
   the middle button and Space+drag stay with the viewer. Pressure comes from any
   non-touch pointer (a mouse reports 0.5), unless turned off. `InkToolbar.vue` (floating, top) and `stores/ink.ts` (tool, colors, widths, eraser
-  mode, pressure toggle; localStorage, not the notebook). Shortcuts P / H / E; "Pan" (hand)
+  type and size, pressure toggle; localStorage, not the notebook). There are two erasers, picked on
+  the eraser button itself (click it again, hold it or use the side button: `ToolVariantItem.vue`
+  in `components/ui/`): the standard one (`area`, default) removes what passes under the circle, the
+  stroke one (`stroke`) whole strokes; with either active the toolbar shows the size presets.
+  Shortcuts P / H / E, Shift+E switches the eraser type; "Pan" (hand)
   drags instead of drawing. Committed ink is drawn by `PageCanvas.vue` (highlighter canvas under the
   pen, CSS blend) and `drawInk` for thumbnails. Stroke objects are immutable and `markRaw`ed, so the
   store's deep watcher never walks their points; `addStroke` / `eraseStrokes` are the edits.

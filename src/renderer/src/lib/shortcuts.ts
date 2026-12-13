@@ -20,6 +20,7 @@ export const SHORTCUTS = {
   pen: 'P',
   highlighter: 'H',
   eraser: 'E',
+  eraserType: 'Shift+E',
 } as const
 
 export interface ShortcutEntry {
@@ -53,7 +54,12 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
   },
   {
     id: 'tools',
-    items: [entry('pen', S.pen), entry('highlighter', S.highlighter), entry('eraser', S.eraser)],
+    items: [
+      entry('pen', S.pen),
+      entry('highlighter', S.highlighter),
+      entry('eraser', S.eraser),
+      entry('eraserType', S.eraserType),
+    ],
   },
   {
     id: 'view',
