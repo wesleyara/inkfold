@@ -6,7 +6,7 @@
  */
 
 import { defineStore } from 'pinia'
-import { computed, ref, shallowRef, toRaw, watch } from 'vue'
+import { computed, markRaw, ref, shallowRef, toRaw, watch } from 'vue'
 import type { InkfoldApi, NotebookHandle, SaveNotebookOptions } from '@shared/ipc'
 import {
   notebookName,
@@ -15,7 +15,9 @@ import {
   type NotebookObject,
   type NotebookPage,
   type NotebookSource,
+  type StrokeObject,
 } from '@shared/notebook'
+import { replaceStrokes } from '@shared/ink'
 import type { PageSize, PageTemplate } from '@shared/page-template'
 import {
   addBlankPage,
@@ -125,6 +127,8 @@ export const useNotebookStore = defineStore('notebook', () => {
     id.value = handle.id
     path.value = handle.path
     sources.value = handle.sources
+    // Objects are replaced, never mutated: raw ones keep the deep watcher off every stroke point.
+    handle.board.objects = handle.board.objects.map((object) => markRaw(object))
     board.value = handle.board
     loading = false
     currentPageIndex.value = 0
@@ -398,6 +402,7 @@ export const useNotebookStore = defineStore('notebook', () => {
   function duplicatePages(ids: readonly string[]): void {
     record('Duplicate pages', (current) => {
       focusPages(current, pageOps.duplicatePages(current, ids))
+      current.objects = current.objects.map((object) => markRaw(toRaw(object)))
     })
   }
 
@@ -414,6 +419,41 @@ export const useNotebookStore = defineStore('notebook', () => {
   /** Turns pages 90° clockwise (`90`) or counter-clockwise (`-90`); annotations turn with them. */
   function rotatePages(ids: readonly string[], delta: 90 | -90): void {
     record('Rotate pages', (current) => pageOps.rotatePages(current, ids, delta))
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Ink
+
+  /**
+   * Adds a finished stroke. Its undo entry holds only the stroke (not a copy of the lists, like
+   * `record`), since a session has thousands of them.
+   */
+  function addStroke(stroke: StrokeObject): void {
+    const current = board.value
+    if (!current?.pages.some((p) => p.id === stroke.page)) return
+    const added = markRaw(stroke)
+    const append = (): void => {
+      if (board.value) board.value.objects = [...board.value.objects, added]
+    }
+    append()
+    history.push({
+      label: 'Draw',
+      undo: () => {
+        if (!board.value) return
+        board.value.objects = board.value.objects.filter((o) => toRaw(o) !== added)
+      },
+      redo: append,
+    })
+    historyVersion.value += 1
+  }
+
+  /** Applies one eraser gesture: each stroke id gives way to what is left of it. */
+  function eraseStrokes(replaced: ReadonlyMap<string, readonly StrokeObject[]>): void {
+    if (replaced.size === 0) return
+    record('Erase', (current) => {
+      for (const pieces of replaced.values()) pieces.forEach((piece) => markRaw(piece))
+      current.objects = replaceStrokes(current.objects, replaced)
+    })
   }
 
   /**
@@ -555,6 +595,8 @@ export const useNotebookStore = defineStore('notebook', () => {
     save,
     close,
     importPdfPages,
+    addStroke,
+    eraseStrokes,
     blankPageOptions,
     insertBlankPage,
     addBlankPageQuick,

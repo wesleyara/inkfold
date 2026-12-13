@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { InkfoldApi, NotebookHandle } from '@shared/ipc'
-import { createEmptyBoard, type Board } from '@shared/notebook'
+import { createEmptyBoard, type Board, type StrokeObject } from '@shared/notebook'
 import { AUTOSAVE_DELAY_MS, useNotebookStore } from './notebook'
 
 vi.mock('@/lib/thumbnail', () => ({
@@ -429,6 +429,87 @@ describe('notebook store', () => {
       expect(store.canUndo).toBe(false)
       expect(store.selection).toEqual([])
       expect(store.undo()).toBe(false)
+    })
+  })
+
+  describe('ink', () => {
+    const stroke = (id: string, page = 'a'): StrokeObject => ({
+      id,
+      type: 'stroke',
+      page,
+      tool: 'pen',
+      color: '#000000',
+      width: 1,
+      points: [[0, 0, 0.5]],
+    })
+    async function withPage() {
+      const store = useNotebookStore()
+      await store.open('/file.inkfold')
+      store.board!.pages.push(blankPage('a'))
+      return store
+    }
+    const strokeIds = (store: ReturnType<typeof useNotebookStore>) =>
+      store.board!.objects.map((o) => o.id)
+
+    it('undoes and redoes strokes one at a time, without a limit', async () => {
+      const store = await withPage()
+      for (let i = 0; i < 250; i += 1) store.addStroke(stroke(`s${i}`))
+      expect(strokeIds(store)).toHaveLength(250)
+      while (store.canUndo) store.undo()
+      expect(strokeIds(store)).toEqual([])
+      store.redo()
+      store.redo()
+      expect(strokeIds(store)).toEqual(['s0', 's1'])
+    })
+
+    it('ignores a stroke on a page that is gone', async () => {
+      const store = await withPage()
+      store.addStroke(stroke('s', 'deleted'))
+      expect(strokeIds(store)).toEqual([])
+      expect(store.canUndo).toBe(false)
+    })
+
+    it('records an eraser gesture as one step', async () => {
+      const store = await withPage()
+      store.addStroke(stroke('s1'))
+      store.addStroke(stroke('s2'))
+      store.addStroke(stroke('s3'))
+      store.eraseStrokes(
+        new Map([
+          ['s1', []],
+          ['s2', [stroke('piece')]],
+        ]),
+      )
+      expect(strokeIds(store)).toEqual(['piece', 's3'])
+      store.undo()
+      expect(strokeIds(store)).toEqual(['s1', 's2', 's3'])
+      store.redo()
+      expect(strokeIds(store)).toEqual(['piece', 's3'])
+    })
+
+    it('keeps draw and page edits in one history', async () => {
+      const store = await withPage()
+      store.addStroke(stroke('s1'))
+      store.deletePages(['a'])
+      store.undo()
+      expect(strokeIds(store)).toEqual(['s1'])
+      store.undo()
+      expect(strokeIds(store)).toEqual([])
+      store.redo()
+      store.redo()
+      expect(store.board!.pages).toEqual([])
+      expect(strokeIds(store)).toEqual([])
+    })
+
+    it('autosaves a new stroke', async () => {
+      const store = await withPage()
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS)
+      api.saveNotebook.mockClear()
+      store.addStroke(stroke('s1'))
+      expect(store.saveState).toBe('dirty')
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS)
+      const [, sent] = api.saveNotebook.mock.calls[0] as [string, Board]
+      expect(sent.objects.map((o) => o.id)).toEqual(['s1'])
     })
   })
 })

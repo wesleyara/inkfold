@@ -1,10 +1,10 @@
 /**
  * Small image of a notebook's first page for the recent-notebooks screen: the PDF page (or the
- * template of a blank page) with the page's strokes drawn on top as simple lines.
+ * template of a blank page) with the page's ink on top.
  */
 
 import { isStroke, type Board, type NotebookPage, type StrokeObject } from '@shared/notebook'
-import { drawStrokes, pageTransform, rotatedSize } from './page-canvas'
+import { drawInk, pageTransform, rotatedSize } from './page-canvas'
 import { drawPageTemplate } from './page-template-canvas'
 
 /** Thumbnail width in CSS pixels (the image is rendered at 2x). */
@@ -78,10 +78,11 @@ export async function renderThumbnail(
   if (page.type === 'blank') {
     drawPageTemplate(ctx, page.size, scale, page.template, page.background, page.spacing)
   }
-  drawStrokes(
+  drawInk(
     ctx,
     board.objects.filter((o): o is StrokeObject => o.page === page.id && isStroke(o)),
     scale,
+    page.type === 'blank' ? page.background : undefined,
   )
   ctx.restore()
   return canvas.toDataURL('image/png')

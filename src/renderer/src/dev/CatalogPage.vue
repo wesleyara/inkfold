@@ -36,6 +36,7 @@ import {
   IconButton,
   Input,
   Kbd,
+  Popover,
   Slider,
   Tabs,
   Toggle,
@@ -263,6 +264,12 @@ const tokens = [
     <section class="section">
       <h2>Menus, tooltip and dialog</h2>
       <div class="row">
+        <Popover label="Popover example">
+          <template #trigger>
+            <Button>Open popover</Button>
+          </template>
+          <p>A small panel of settings anchored to its button.</p>
+        </Popover>
         <DropdownMenu>
           <template #trigger>
             <Button>

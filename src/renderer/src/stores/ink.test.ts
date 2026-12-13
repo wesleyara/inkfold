@@ -1,0 +1,48 @@
+import { createPinia, setActivePinia } from 'pinia'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { nextTick } from 'vue'
+import { DEFAULT_INK_PREFERENCES, INK_STORAGE_KEY, parseInkPreferences, useInkStore } from './ink'
+
+beforeEach(() => {
+  localStorage.clear()
+  setActivePinia(createPinia())
+})
+
+describe('parseInkPreferences', () => {
+  it('falls back to the defaults for missing or invalid values', () => {
+    expect(parseInkPreferences(null)).toEqual(DEFAULT_INK_PREFERENCES)
+    expect(
+      parseInkPreferences({ tool: 'brush', pen: { color: 'red', width: 'big' }, pressure: 1 }),
+    ).toEqual(DEFAULT_INK_PREFERENCES)
+  })
+
+  it('keeps valid values, with widths inside their range', () => {
+    const parsed = parseInkPreferences({
+      tool: 'eraser',
+      pen: { color: '#AABBCC', width: 99 },
+      eraserMode: 'area',
+      eraserSize: 0,
+      pressure: false,
+    })
+    expect(parsed).toMatchObject({
+      tool: 'eraser',
+      pen: { color: '#aabbcc', width: 12 },
+      eraserMode: 'area',
+      eraserSize: 4,
+      pressure: false,
+    })
+  })
+})
+
+describe('ink store', () => {
+  it('remembers the tool setup', async () => {
+    const ink = useInkStore()
+    ink.tool = 'highlighter'
+    ink.highlighter.color = '#9cd3ff'
+    await nextTick()
+    expect(JSON.parse(localStorage.getItem(INK_STORAGE_KEY)!)).toMatchObject({
+      tool: 'highlighter',
+      highlighter: { color: '#9cd3ff', width: 14 },
+    })
+  })
+})
