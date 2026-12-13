@@ -6,7 +6,7 @@
 //      -dEncryptionR=3 -dKeyLength=128 -sOutputFile=tests/fixtures/locked.pdf tests/fixtures/sample-b.pdf
 import { mkdir, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import { PDFDocument, StandardFonts, rgb } from 'pdf-lib'
+import { PDFDocument, StandardFonts, degrees, rgb } from 'pdf-lib'
 
 const outDir = resolve(import.meta.dirname, '../tests/fixtures')
 
@@ -46,7 +46,23 @@ async function build({ title, pages, size }) {
   return doc.save()
 }
 
+/** A sideways scan: `/Rotate 90` and a crop box that does not start at the origin. */
+async function buildRotated() {
+  const doc = await PDFDocument.create()
+  doc.setTitle('Rotated')
+  doc.setCreationDate(new Date('2026-01-01T00:00:00Z'))
+  doc.setModificationDate(new Date('2026-01-01T00:00:00Z'))
+  const font = await doc.embedFont(StandardFonts.Helvetica)
+  const page = doc.addPage([700, 900])
+  page.setCropBox(50, 30, 595, 842)
+  page.setRotation(degrees(90))
+  page.drawText('Rotated page', { x: 120, y: 120, size: 22, font, rotate: degrees(90) })
+  return doc.save()
+}
+
 await mkdir(outDir, { recursive: true })
+await writeFile(resolve(outDir, 'rotated.pdf'), await buildRotated())
+console.log('wrote tests/fixtures/rotated.pdf (1 page)')
 for (const spec of FIXTURES) {
   await writeFile(resolve(outDir, spec.file), await build(spec))
   console.log(`wrote tests/fixtures/${spec.file} (${spec.pages} pages)`)

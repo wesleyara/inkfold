@@ -42,6 +42,29 @@ export function strokeOutline(stroke: Pick<StrokeObject, 'tool' | 'width' | 'poi
   }) as unknown as Point[]
 }
 
+/** A smoothed outline: starts at `start`; each curve is a quadratic through `control` to `end`. */
+export interface OutlinePath {
+  start: Point
+  curves: { control: Point; end: Point }[]
+}
+
+const middle = (a: Point, b: Point): Point => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+
+/**
+ * The closed path that fills an outline, smoothing through the middle of each edge; `null` for an
+ * outline too small to have an area. Screen and PDF export both fill this path.
+ */
+export function outlinePath(outline: readonly Point[]): OutlinePath | null {
+  if (outline.length < 3) return null
+  return {
+    start: middle(outline[outline.length - 1]!, outline[0]!),
+    curves: outline.map((control, i) => ({
+      control,
+      end: middle(control, outline[(i + 1) % outline.length]!),
+    })),
+  }
+}
+
 /**
  * How highlighter ink combines with what is under it, so the text stays readable: it darkens
  * light paper and lightens dark paper.

@@ -1,10 +1,11 @@
-import { readFile, writeFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import type { CloseReply, IpcChannel, IpcInvokeMap } from '@shared/ipc'
 import { isAppLocale } from '@shared/locales'
 import { NOTEBOOK_EXTENSION } from '@shared/notebook'
 import { sanitizePreferences } from '@shared/preferences'
+import { writeFileAtomic } from './atomic-write'
 import { createNotebookService } from './notebook-service'
 import { createRecentsStore } from './recents'
 import { createSettingsStore } from './settings'
@@ -63,7 +64,7 @@ export function registerIpcHandlers({ onCloseReply }: IpcHandlerDeps): void {
 
   handle('file:read', async (path) => new Uint8Array(await readFile(path)))
   handle('file:write', async (path, data) => {
-    await writeFile(path, data)
+    await writeFileAtomic(path, data)
   })
 
   handle('settings:get-locale', async () => ({

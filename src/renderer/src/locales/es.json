@@ -67,6 +67,22 @@
     "errorInvalid": "{name} no es un PDF válido o está dañado.",
     "failed": "No se pudieron importar las páginas. Inténtalo de nuevo."
   },
+  "export": {
+    "action": "Exportar PDF",
+    "title": "Exportar como PDF",
+    "pages": "Páginas",
+    "scope_all": "Todas las páginas",
+    "scope_range": "Un intervalo de páginas",
+    "annotations": "Incluir anotaciones",
+    "confirm": "Exportar | Exportar 1 página | Exportar {count} páginas",
+    "progress": "Preparando la página {current} de {total}…",
+    "saving": "Escribiendo el archivo…",
+    "done": "Exportado a {path}",
+    "rangeOutOfRange": "“{part}” está fuera de este cuaderno, que tiene {count} páginas.",
+    "errorProtected": "{name} está protegido contra cambios. Inkfold todavía no puede exportar páginas de PDF protegidos.",
+    "errorSource": "No se pudo leer {name}, así que el cuaderno no se exportó.",
+    "failed": "No se pudo exportar el PDF: {message}"
+  },
   "blank": {
     "action": "Página en blanco",
     "addAnother": "Añadir otra página",

@@ -67,6 +67,22 @@
     "errorInvalid": "{name} n’est pas un PDF valide ou il est endommagé.",
     "failed": "Impossible d’importer les pages. Réessayez."
   },
+  "export": {
+    "action": "Exporter en PDF",
+    "title": "Exporter au format PDF",
+    "pages": "Pages",
+    "scope_all": "Toutes les pages",
+    "scope_range": "Un intervalle de pages",
+    "annotations": "Inclure les annotations",
+    "confirm": "Exporter | Exporter 1 page | Exporter {count} pages",
+    "progress": "Préparation de la page {current} sur {total}…",
+    "saving": "Écriture du fichier…",
+    "done": "Exporté vers {path}",
+    "rangeOutOfRange": "« {part} » est hors de ce carnet, qui compte {count} pages.",
+    "errorProtected": "{name} est protégé contre les modifications. Inkfold ne peut pas encore exporter les pages de PDF protégés.",
+    "errorSource": "Impossible de lire {name}, le carnet n’a donc pas été exporté.",
+    "failed": "Impossible d’exporter le PDF : {message}"
+  },
   "blank": {
     "action": "Page blanche",
     "addAnother": "Ajouter une autre page",

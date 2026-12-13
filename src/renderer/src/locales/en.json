@@ -67,6 +67,22 @@
     "errorInvalid": "{name} is not a valid PDF, or it is damaged.",
     "failed": "Could not import the pages. Try again."
   },
+  "export": {
+    "action": "Export PDF",
+    "title": "Export as PDF",
+    "pages": "Pages",
+    "scope_all": "All pages",
+    "scope_range": "A range of pages",
+    "annotations": "Include annotations",
+    "confirm": "Export | Export 1 page | Export {count} pages",
+    "progress": "Preparing page {current} of {total}…",
+    "saving": "Writing the file…",
+    "done": "Exported to {path}",
+    "rangeOutOfRange": "“{part}” is outside this notebook, which has {count} pages.",
+    "errorProtected": "{name} is protected against changes. Inkfold cannot export pages from protected PDFs yet.",
+    "errorSource": "Could not read {name}, so the notebook was not exported.",
+    "failed": "Could not export the PDF: {message}"
+  },
   "blank": {
     "action": "Blank page",
     "addAnother": "Add another page",

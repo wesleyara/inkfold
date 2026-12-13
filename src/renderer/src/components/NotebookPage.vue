@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   FilePlus,
   FilePlus2,
+  FileOutput,
   PanelLeft,
   Redo2,
   Save,
@@ -27,6 +28,7 @@ import { provideViewerContext } from '@/composables/useViewerContext'
 import { useNotebookStore } from '@/stores/notebook'
 import { useViewerStore } from '@/stores/viewer'
 import AddBlankPageDialog from './AddBlankPageDialog.vue'
+import ExportPdfDialog from './ExportPdfDialog.vue'
 import ImportPdfDialog, { type IncomingPdf } from './ImportPdfDialog.vue'
 import PageViewer from './PageViewer.vue'
 import PreferencesButton from './PreferencesButton.vue'
@@ -49,6 +51,7 @@ const STATUS_KEYS = {
 
 const blankOpen = ref(false)
 const importOpen = ref(false)
+const exportOpen = ref(false)
 const incoming = ref<IncomingPdf[]>([])
 /** Files are being dragged over the window. */
 const dragging = ref(false)
@@ -178,6 +181,10 @@ const saveOptions = (): { defaultName: string } => ({
           <template #icon><FilePlus2 aria-hidden="true" /></template>
           {{ t('import.action') }}
         </Button>
+        <Button size="sm" variant="ghost" :disabled="pageCount === 0" @click="exportOpen = true">
+          <template #icon><FileOutput aria-hidden="true" /></template>
+          {{ t('export.action') }}
+        </Button>
         <Button
           size="sm"
           :loading="notebook.saveState === 'saving'"
@@ -210,6 +217,7 @@ const saveOptions = (): { defaultName: string } => ({
     </div>
 
     <AddBlankPageDialog v-model:open="blankOpen" />
+    <ExportPdfDialog v-model:open="exportOpen" />
     <ImportPdfDialog v-model:open="importOpen" :incoming="incoming" @pick="pickPdfs" />
 
     <div v-if="dragging" class="notebook__drop" aria-hidden="true">{{ t('import.dropHint') }}</div>

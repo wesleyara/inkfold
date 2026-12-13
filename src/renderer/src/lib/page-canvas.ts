@@ -5,7 +5,7 @@
  */
 
 import { toRaw } from 'vue'
-import { highlighterBlend, strokeOutline, type Point } from '@shared/ink'
+import { highlighterBlend, outlinePath, strokeOutline, type Point } from '@shared/ink'
 import type { PageRotation, StrokeObject } from '@shared/notebook'
 import type { PageSize } from '@shared/page-template'
 
@@ -83,20 +83,14 @@ export function fillOutline(
   color: string,
   scale: number,
 ): void {
-  if (outline.length < 3) return
-  const last = outline[outline.length - 1]!
+  const path = outlinePath(outline)
+  if (!path) return
   ctx.fillStyle = color
   ctx.beginPath()
-  ctx.moveTo(((last[0] + outline[0]![0]) / 2) * scale, ((last[1] + outline[0]![1]) / 2) * scale)
-  outline.forEach(([x, y], i) => {
-    const next = outline[(i + 1) % outline.length]!
-    ctx.quadraticCurveTo(
-      x * scale,
-      y * scale,
-      ((x + next[0]) / 2) * scale,
-      ((y + next[1]) / 2) * scale,
-    )
-  })
+  ctx.moveTo(path.start[0] * scale, path.start[1] * scale)
+  for (const { control, end } of path.curves) {
+    ctx.quadraticCurveTo(control[0] * scale, control[1] * scale, end[0] * scale, end[1] * scale)
+  }
   ctx.closePath()
   ctx.fill()
 }

@@ -67,6 +67,22 @@
     "errorInvalid": "{name} 不是有效的 PDF，或已损坏。",
     "failed": "无法导入页面，请重试。"
   },
+  "export": {
+    "action": "导出 PDF",
+    "title": "导出为 PDF",
+    "pages": "页面",
+    "scope_all": "所有页面",
+    "scope_range": "指定页面范围",
+    "annotations": "包含批注",
+    "confirm": "导出 | 导出 1 页 | 导出 {count} 页",
+    "progress": "正在准备第 {current} 页，共 {total} 页…",
+    "saving": "正在写入文件…",
+    "done": "已导出到 {path}",
+    "rangeOutOfRange": "“{part}”超出了此笔记本的范围，笔记本共有 {count} 页。",
+    "errorProtected": "{name} 受保护，不允许修改。Inkfold 暂时无法导出受保护 PDF 的页面。",
+    "errorSource": "无法读取 {name}，笔记本未导出。",
+    "failed": "无法导出 PDF：{message}"
+  },
   "blank": {
     "action": "空白页",
     "addAnother": "再添加一页",

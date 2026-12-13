@@ -1,0 +1,307 @@
+/**
+ * Builds the exported PDF of a notebook: the pages in notebook order, copied from their sources
+ * (or generated for blank pages), with the ink drawn on top as vector paths.
+ */
+
+import {
+  appendBezierCurve,
+  closePath,
+  concatTransformationMatrix,
+  degrees,
+  fill,
+  moveTo,
+  PDFArray,
+  PDFDocument,
+  PDFName,
+  popGraphicsState,
+  pushGraphicsState,
+  setFillingRgbColor,
+  setGraphicsState,
+  type PDFOperator,
+  type PDFPage,
+} from 'pdf-lib'
+import { highlighterBlend, outlinePath, strokeOutline, type Point } from './ink'
+import { isStroke, type Board, type NotebookPage, type StrokeObject } from './notebook'
+import { parseHex } from './page-template'
+import { drawTemplateOnPdfPage } from './page-template-pdf'
+
+export interface ExportOptions {
+  /** 1-based positions in the notebook, or `null` for every page. */
+  pages: number[] | null
+  /** False leaves the ink out: only the assembled pages. */
+  annotations: boolean
+}
+
+export type ExportProgress =
+  { stage: 'pages'; done: number; total: number } | { stage: 'saving'; total: number }
+
+export interface ExportInput {
+  board: Board
+  /** Source PDF bytes keyed by SHA-256 hash. */
+  sources: Record<string, Uint8Array>
+  options: ExportOptions
+  onProgress?: (progress: ExportProgress) => void
+  signal?: AbortSignal
+}
+
+/**
+ * - `protected`: a source PDF is encrypted (owner password), so its pages cannot be copied.
+ * - `source`: a source PDF is missing or cannot be read.
+ * - `empty`: no page was selected.
+ */
+export type ExportErrorCode = 'protected' | 'source' | 'empty'
+
+export class ExportError extends Error {
+  constructor(
+    readonly code: ExportErrorCode,
+    /** File name of the source at fault, when there is one. */
+    readonly source = '',
+  ) {
+    super(`Export failed: ${code} ${source}`.trim())
+    this.name = 'ExportError'
+  }
+}
+
+export interface Box {
+  x0: number
+  y0: number
+  x1: number
+  y1: number
+}
+
+export type Matrix = [a: number, b: number, c: number, d: number, e: number, f: number]
+
+/**
+ * Maps ink coordinates to PDF user space. Ink lives in the page as a viewer shows it before the
+ * user's rotation: origin top left, y down, clipped to `box` and turned by the page's own
+ * `/Rotate`. `unit` is the page's UserUnit.
+ */
+export function inkMatrix(box: Box, rotate: number, unit = 1): Matrix {
+  const k = 1 / unit
+  switch (((rotate % 360) + 360) % 360) {
+    case 90:
+      return [0, k, k, 0, box.x0, box.y0]
+    case 180:
+      return [-k, 0, 0, k, box.x1, box.y0]
+    case 270:
+      return [0, -k, -k, 0, box.x1, box.y1]
+    default:
+      return [k, 0, 0, -k, box.x0, box.y1]
+  }
+}
+
+interface Rect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+const toBox = ({ x, y, width, height }: Rect): Box => ({
+  x0: Math.min(x, x + width),
+  y0: Math.min(y, y + height),
+  x1: Math.max(x, x + width),
+  y1: Math.max(y, y + height),
+})
+
+/** What viewers show of a page: the crop box inside the media box. */
+export function visibleBox(media: Rect, crop: Rect): Box {
+  const m = toBox(media)
+  const c = toBox(crop)
+  const box = {
+    x0: Math.max(m.x0, c.x0),
+    y0: Math.max(m.y0, c.y0),
+    x1: Math.min(m.x1, c.x1),
+    y1: Math.min(m.y1, c.y1),
+  }
+  return box.x1 > box.x0 && box.y1 > box.y0 ? box : m
+}
+
+const rightAngle = (angle: number): number => (angle % 90 === 0 ? ((angle % 360) + 360) % 360 : 0)
+
+/** Lets the UI paint and a cancel click arrive between two pages. */
+const yieldToUi = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))
+
+/** Fill operators of one stroke, in ink coordinates. */
+function strokeOperators(outline: readonly Point[]): PDFOperator[] {
+  const path = outlinePath(outline)
+  if (!path) return []
+  let [x, y] = path.start
+  const operators = [moveTo(x, y)]
+  for (const { control, end } of path.curves) {
+    // PDF has only cubic curves: the same quadratic, with its two control points.
+    operators.push(
+      appendBezierCurve(
+        x + (2 / 3) * (control[0] - x),
+        y + (2 / 3) * (control[1] - y),
+        end[0] + (2 / 3) * (control[0] - end[0]),
+        end[1] + (2 / 3) * (control[1] - end[1]),
+        end[0],
+        end[1],
+      ),
+    )
+    ;[x, y] = end
+  }
+  operators.push(closePath(), fill())
+  return operators
+}
+
+/** Draws the ink of one page: highlighters first, blended with the paper, then the pen. */
+function drawInkOnPdfPage(
+  page: PDFPage,
+  strokes: readonly StrokeObject[],
+  matrix: Matrix,
+  paper?: string,
+): void {
+  const context = page.doc.context
+  const states = new Map<string, PDFName>()
+  /** Opacity and blend mode, shared by the strokes of the page that use the same ones. */
+  const state = (alpha: number, blend: string): PDFName => {
+    const key = `${alpha}:${blend}`
+    let name = states.get(key)
+    if (!name) {
+      name = page.node.newExtGState('Ink', context.obj({ Type: 'ExtGState', ca: alpha, BM: blend }))
+      states.set(key, name)
+    }
+    return name
+  }
+
+  const blend = highlighterBlend(paper) === 'screen' ? 'Screen' : 'Multiply'
+  const ordered = [
+    ...strokes.filter((s) => s.tool === 'highlighter'),
+    ...strokes.filter((s) => s.tool === 'pen'),
+  ]
+  const operators = [pushGraphicsState(), concatTransformationMatrix(...matrix)]
+  for (const stroke of ordered) {
+    const path = strokeOperators(strokeOutline(stroke))
+    if (path.length === 0) continue
+    const [r, g, b] = parseHex(stroke.color.slice(0, 7)) ?? [0, 0, 0]
+    const alpha = stroke.color.length === 9 ? parseInt(stroke.color.slice(7), 16) / 255 : 1
+    operators.push(pushGraphicsState())
+    if (stroke.tool === 'highlighter') operators.push(setGraphicsState(state(alpha, blend)))
+    else if (alpha < 1) operators.push(setGraphicsState(state(alpha, 'Normal')))
+    operators.push(setFillingRgbColor(r / 255, g / 255, b / 255), ...path, popGraphicsState())
+  }
+  operators.push(popGraphicsState())
+  page.pushOperators(...operators)
+}
+
+/**
+ * Gives a copied page its own content list. Copies of the same source page share it, so drawing on
+ * one would otherwise show on the others.
+ */
+function detachContents(page: PDFPage): void {
+  const contents = page.node.Contents()
+  if (contents instanceof PDFArray) {
+    page.node.set(PDFName.of('Contents'), page.doc.context.obj(contents.asArray()))
+  }
+}
+
+async function loadSource(bytes: Uint8Array, name: string): Promise<PDFDocument> {
+  let document: PDFDocument
+  try {
+    // Loaded even if encrypted, to tell that case apart: pdf-lib cannot decrypt, so copying
+    // would write unreadable pages.
+    document = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false })
+  } catch {
+    throw new ExportError('source', name)
+  }
+  if (document.isEncrypted) throw new ExportError('protected', name)
+  return document
+}
+
+/**
+ * Copies the PDF pages among `pages` into `target`, one call per source so that fonts and images
+ * shared between pages are stored once. Returns them by their index in `pages`.
+ */
+async function copySourcePages(
+  target: PDFDocument,
+  pages: readonly NotebookPage[],
+  { board, sources, signal }: ExportInput,
+): Promise<Map<number, PDFPage>> {
+  const copied = new Map<number, PDFPage>()
+  for (const source of board.sources) {
+    const wanted = pages.flatMap((page, index) =>
+      page.type === 'pdf' && page.source === source.id
+        ? [{ index, sourceIndex: page.sourcePage - 1 }]
+        : [],
+    )
+    if (wanted.length === 0) continue
+    const bytes = sources[source.hash]
+    if (!bytes) throw new ExportError('source', source.name)
+    const document = await loadSource(bytes, source.name)
+    signal?.throwIfAborted()
+    let result: PDFPage[]
+    try {
+      result = await target.copyPages(
+        document,
+        wanted.map((w) => w.sourceIndex),
+      )
+    } catch {
+      throw new ExportError('source', source.name)
+    }
+    result.forEach((page, i) => copied.set(wanted[i]!.index, page))
+    await yieldToUi()
+    signal?.throwIfAborted()
+  }
+  return copied
+}
+
+/**
+ * The exported PDF. Rejects with an `ExportError`, or with the signal's reason when aborted.
+ */
+export async function exportPdf(input: ExportInput): Promise<Uint8Array> {
+  const { board, options, onProgress, signal } = input
+  signal?.throwIfAborted()
+  const pages = options.pages
+    ? options.pages.flatMap((number) => board.pages[number - 1] ?? [])
+    : board.pages
+  if (pages.length === 0) throw new ExportError('empty')
+
+  const strokes = new Map<string, StrokeObject[]>()
+  if (options.annotations) {
+    for (const object of board.objects) {
+      if (!isStroke(object)) continue
+      const list = strokes.get(object.page)
+      if (list) list.push(object)
+      else strokes.set(object.page, [object])
+    }
+  }
+
+  const target = await PDFDocument.create()
+  onProgress?.({ stage: 'pages', done: 0, total: pages.length })
+  const copied = await copySourcePages(target, pages, input)
+
+  for (const [index, page] of pages.entries()) {
+    const output = copied.get(index)
+    const ink = strokes.get(page.id)
+    if (page.type === 'blank') {
+      const added = target.addPage([...page.size])
+      drawTemplateOnPdfPage(added, page.size, page.template, page.background, page.spacing)
+      const [width, height] = page.size
+      const box = { x0: 0, y0: 0, x1: width, y1: height }
+      if (ink) drawInkOnPdfPage(added, ink, inkMatrix(box, 0), page.background)
+      added.setRotation(degrees(page.rotation))
+    } else {
+      if (!output) throw new ExportError('source')
+      target.addPage(output)
+      const rotate = rightAngle(output.getRotation().angle)
+      if (ink) {
+        const box = visibleBox(output.getMediaBox(), output.getCropBox())
+        const unit = Number(output.node.lookup(PDFName.of('UserUnit'))?.toString() ?? 1) || 1
+        detachContents(output)
+        drawInkOnPdfPage(output, ink, inkMatrix(box, rotate, unit))
+      }
+      output.setRotation(degrees((rotate + page.rotation) % 360))
+    }
+    onProgress?.({ stage: 'pages', done: index + 1, total: pages.length })
+    await yieldToUi()
+    signal?.throwIfAborted()
+  }
+
+  onProgress?.({ stage: 'saving', total: pages.length })
+  await yieldToUi()
+  const bytes = await target.save()
+  signal?.throwIfAborted()
+  return bytes
+}
