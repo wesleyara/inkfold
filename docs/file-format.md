@@ -14,9 +14,32 @@ notebook.inkfold
     └── <hash>.pdf          # each imported PDF, copied in, stored uncompressed
 ```
 
-Source PDFs are copied into the archive and named by the SHA-256 of their bytes (lowercase hex), so
-a notebook keeps working when the original files move or disappear, and the same PDF imported twice
-is stored once. Only sources listed in `board.json` are written.
+Source PDFs are copied into the archive and named by the SHA-256 of the stored bytes (lowercase
+hex), so a notebook keeps working when the original files move or disappear. Only sources listed in
+`board.json` are written, and the same hash is never listed twice.
+
+### Only the used pages are stored
+
+On every save the main process writes each source with just the pages some notebook page uses:
+
+- a source no page uses is left out of `board.json` and of the archive;
+- a source with every page used is written byte for byte;
+- otherwise a new PDF holds the used pages, in the original order. `hash` and `pageCount` describe
+  this new PDF, and `sourcePage` refers to it (renumbered from 1). `name` stays the original file's
+  name. Source and page ids do not change.
+
+This happens only in the file. While the notebook is open, the app keeps the whole PDFs, so undo can
+bring pages back and the next save includes them again. After reopening, the compacted PDF is the
+source: importing more pages of the original file adds a second source (sources that end up with
+identical bytes are merged, so their pages share one id).
+
+Limits:
+
+- Copying pages drops bookmarks and links between pages, which Inkfold does not use.
+- Resources shared by many pages (a large font, for example) are kept whole.
+- A PDF is stored whole when its pages cannot be copied safely (encrypted, damaged, layers hidden by
+  default, or form fields drawn by the viewer).
+- A notebook saved by an older build is compacted on its next save with changes.
 
 ## `board.json`
 
@@ -113,7 +136,7 @@ of these codes:
 - **Autosave:** once a notebook has a file, changes are saved 1.5 s after the last edit. A new
   notebook is only written when the user saves it (Save / Save as, `Ctrl+S` / `Ctrl+Shift+S`).
 - The main process keeps each open notebook's source PDFs, so autosave sends only `board.json`
-  over IPC.
+  over IPC. The compacted PDFs are cached until the set of used pages changes.
 
 ## Recent notebooks
 

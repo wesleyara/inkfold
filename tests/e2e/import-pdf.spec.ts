@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { strFromU8, unzipSync } from 'fflate'
+import { PDFDocument } from 'pdf-lib'
 import { fixture, launchApp, type LaunchedApp } from './app'
 
 let launched: LaunchedApp
@@ -160,18 +161,19 @@ test('the saved notebook holds the PDF once, even when imported twice', async ()
   await window.keyboard.press('Control+S')
   await expect(window.getByTestId('save-status')).toHaveText('All changes saved')
 
-  const pdf = new Uint8Array(readFileSync(fixture('sample-a.pdf')))
-  const hash = createHash('sha256').update(pdf).digest('hex')
   const files = unzipSync(new Uint8Array(readFileSync(target)))
-  expect(Object.keys(files).filter((f) => f.startsWith('sources/'))).toEqual([
-    `sources/${hash}.pdf`,
-  ])
-  expect(files[`sources/${hash}.pdf`]).toEqual(pdf)
+  const entries = Object.keys(files).filter((f) => f.startsWith('sources/'))
+  expect(entries).toHaveLength(1)
+  // only the two used pages are written, under the hash of what was written
+  const stored = files[entries[0]!]!
+  const hash = createHash('sha256').update(stored).digest('hex')
+  expect(entries[0]).toBe(`sources/${hash}.pdf`)
+  expect((await PDFDocument.load(stored)).getPageCount()).toBe(2)
   const board = JSON.parse(strFromU8(files['board.json']!))
   expect(board.sources).toEqual([
-    { id: expect.any(String), hash, name: 'sample-a.pdf', pageCount: 3 },
+    { id: expect.any(String), hash, name: 'sample-a.pdf', pageCount: 2 },
   ])
-  expect(board.pages.map((p: { sourcePage: number }) => p.sourcePage)).toEqual([1, 3])
+  expect(board.pages.map((p: { sourcePage: number }) => p.sourcePage)).toEqual([1, 2])
   expect(new Set(board.pages.map((p: { source: string }) => p.source))).toEqual(
     new Set([board.sources[0].id]),
   )
