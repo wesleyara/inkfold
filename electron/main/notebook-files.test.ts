@@ -59,6 +59,19 @@ describe('notebook files', () => {
     expect(existsSync(source)).toBe(true)
   })
 
+  it('renames a change of case where names ignore it', async () => {
+    // As Windows and macOS see it: the new name already "exists" and is the file itself.
+    const ignoresCase: NotebookFilesFs = {
+      ...fsp,
+      stat: (path) => fsp.stat(path.endsWith('PHYSICS.inkfold') ? source : path),
+    }
+    expect(await renameNotebookFile(source, 'PHYSICS', ignoresCase)).toEqual({
+      ok: true,
+      path: file('PHYSICS.inkfold'),
+    })
+    expect(readdirSync(dir)).toEqual(['PHYSICS.inkfold'])
+  })
+
   it('reports a missing file', async () => {
     rmSync(source)
     expect(await renameNotebookFile(source, 'Math')).toEqual({ ok: false, error: 'not-found' })
