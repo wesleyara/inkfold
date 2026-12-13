@@ -66,9 +66,16 @@ lintian dist/*.deb
 dpkg-deb -R dist/*.deb /tmp/inkfold-deb && appstreamcli validate-tree --pedantic /tmp/inkfold-deb
 ```
 
-`lintian` also reports things inherent to an Electron app installed in `/opt`; only the license and
-metadata tags matter here. A local build may keep group-writable files from your umask; the release
-is built on CI. The AppStream page has no screenshots yet.
+Only the license and metadata tags matter here. These are expected and left as they are:
+
+- inherent to an Electron app: `dir-or-file-in-opt`, `embedded-library`, `unstripped-binary-or-object`,
+  `shared-library-is-executable`
+- from the tools that build the package: `unknown-field` (`License`, `Vendor`),
+  `syntax-error-in-debian-changelog`, the maintainer script warnings
+- from your umask in a local build: `non-standard-file-perm`, `non-standard-dir-perm`; the release is
+  built on CI
+
+The AppStream page has no screenshots yet.
 
 ## Code signing (Windows)
 

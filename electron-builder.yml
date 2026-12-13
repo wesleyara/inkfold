@@ -50,6 +50,8 @@ deb:
       --description=Annotate PDFs with a pen tablet
       Inkfold builds notebooks from the pages of several PDFs and blank pages, to
       write on with pressure sensitive ink and export as a regular PDF.
+    # Added to electron-builder's dependency list, which lacks the C library.
+    - --depends=libc6
     - resources/linux/copyright=/usr/share/doc/inkfold/copyright
     - .packaging/dev.inkfold.app.metainfo.xml=/usr/share/metainfo/dev.inkfold.app.metainfo.xml
     - resources/linux/inkfold-mime.xml=/usr/share/mime/packages/inkfold.xml
