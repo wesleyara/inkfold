@@ -124,6 +124,12 @@ test('a new notebook is saved where the user picks, with the extension added', a
   await window.getByRole('button', { name: 'Save', exact: true }).click()
   await expect(window.getByRole('heading', { name: 'Lecture' })).toBeVisible()
   expect(existsSync(join(dir, 'Lecture.inkfold'))).toBe(true)
+
+  // "Save as" sits in the menu attached to the save button
+  await stubDialogs('save', join(dir, 'Copy'))
+  await window.getByTestId('save-menu').click()
+  await window.getByRole('menuitem', { name: 'Save as…' }).click()
+  await expect(window.getByRole('heading', { name: 'Copy' })).toBeVisible()
 })
 
 test('a damaged file shows a friendly error and keeps the start screen', async () => {

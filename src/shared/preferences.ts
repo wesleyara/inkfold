@@ -8,6 +8,7 @@ import {
   type InputMapping,
   type PenSettings,
 } from './input'
+import { isPageTemplate, type PageTemplate } from './page-template'
 
 export type ThemePreference = 'light' | 'dark' | 'system'
 
@@ -21,6 +22,8 @@ export interface Preferences {
   input: InputMapping
   /** What the pen has and what each of its inputs does. */
   pen: PenSettings
+  /** Template of the pages added without opening the dialog. */
+  blankTemplate: PageTemplate
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
@@ -28,15 +31,20 @@ export const DEFAULT_PREFERENCES: Preferences = {
   invertPages: false,
   input: DEFAULT_INPUT_MAPPING,
   pen: defaultPenSettings(),
+  blankTemplate: 'plain',
 }
 
 export function sanitizePreferences(raw: unknown): Preferences {
   const value = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>
   const theme = value['theme'] as ThemePreference
+  const blankTemplate = value['blankTemplate']
   return {
     theme: THEME_PREFERENCES.includes(theme) ? theme : DEFAULT_PREFERENCES.theme,
     invertPages: value['invertPages'] === true,
     input: sanitizeInputMapping(value['input']),
     pen: sanitizePenSettings(value['pen'], value['input']),
+    blankTemplate: isPageTemplate(blankTemplate)
+      ? blankTemplate
+      : DEFAULT_PREFERENCES.blankTemplate,
   }
 }

@@ -31,6 +31,7 @@
     "untitled": "Quaderno senza titolo",
     "defaultFileName": "Senza titolo",
     "save": "Salva",
+    "saveOptions": "Altre opzioni di salvataggio",
     "saveAs": "Salva con nome…",
     "close": "Chiudi quaderno",
     "statusSaved": "Tutte le modifiche salvate",
@@ -85,7 +86,7 @@
   },
   "blank": {
     "action": "Pagina bianca",
-    "addAnother": "Aggiungi un'altra pagina",
+    "addDefault": "Aggiungi pagina ({template})",
     "options": "Altre opzioni…",
     "title": "Aggiungi una pagina bianca",
     "description": "Scegli un modello per una pagina di brutta.",
@@ -107,6 +108,7 @@
     "paper_f1f3f5": "Grigio chiaro",
     "paper_23272f": "Scuro",
     "spacing": "Spaziatura",
+    "setDefault": "Usa questo modello come predefinito",
     "confirm": "Aggiungi pagina",
     "failed": "Impossibile aggiungere la pagina. Riprova."
   },

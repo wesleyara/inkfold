@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { InkfoldApi, NotebookHandle } from '@shared/ipc'
 import { createEmptyBoard, type Board, type StrokeObject } from '@shared/notebook'
 import { AUTOSAVE_DELAY_MS, useNotebookStore } from './notebook'
+import { usePreferencesStore } from './preferences'
 
 vi.mock('@/lib/thumbnail', () => ({
   renderThumbnail: vi.fn(async () => 'data:image/png;base64,AAAA'),
@@ -267,28 +268,37 @@ describe('notebook store', () => {
       expect(store.board!.pages[1]).toMatchObject({ size: [100, 200] })
     })
 
-    it('remembers the options in the notebook and reuses them for the quick add', async () => {
+    it('remembers the dialog options only, and keeps them out of the quick add', async () => {
       const store = useNotebookStore()
       await store.create()
-      await store.insertBlankPage(
-        { template: 'dotted', size: 'letter', background: '#fff8e1', spacing: 15 },
-        'end',
-      )
-      expect(store.board!.preferences['blankPage']).toEqual({
+      const options = {
         template: 'dotted',
         size: 'letter',
         background: '#fff8e1',
         spacing: 15,
-      })
+      } as const
+      await store.insertBlankPage(options, 'end', { remember: true })
       await store.addBlankPageQuick()
       await store.addBlankPageQuick('millimeter')
+      expect(store.board!.preferences['blankPage']).toEqual(options)
       expect(store.board!.pages.map((p) => (p.type === 'blank' ? p.template : p.type))).toEqual([
         'dotted',
-        'dotted',
+        'plain',
         'millimeter',
       ])
-      expect(store.board!.pages[2]).toMatchObject({ size: [612, 792], background: '#fff8e1' })
+      // The quick add copies the neighbor's size, not the dialog's paper.
+      expect(store.board!.pages[1]).toMatchObject({ size: [612, 792], background: '#ffffff' })
       expect(store.currentPageIndex).toBe(2)
+    })
+
+    it('uses the default template of the app in the quick add, after the page asked', async () => {
+      const store = useNotebookStore()
+      await store.create()
+      await store.addBlankPageQuick('lined')
+      await store.addBlankPageQuick('lined')
+      usePreferencesStore().blankTemplate = 'grid'
+      expect(await store.addBlankPageQuick(undefined, 0)).toBe(1)
+      expect(store.board!.pages[1]).toMatchObject({ template: 'grid' })
     })
 
     it('does nothing without an open notebook', async () => {

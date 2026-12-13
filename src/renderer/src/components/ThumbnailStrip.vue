@@ -5,7 +5,7 @@
  * - click to go to a page; Ctrl/Cmd+click and Shift+click select several;
  * - drag (mouse or pen) to reorder the selected pages;
  * - context menu and keys to duplicate, rotate, move and delete them (all undoable);
- * - a "+" between pages inserts a blank page there.
+ * - a "+" between pages and the context menu insert a blank page there, from a menu of templates.
  *
  * Only the thumbnails near the visible part of the strip are mounted.
  */
@@ -21,11 +21,20 @@ import {
 } from 'lucide-vue-next'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ContextMenu, ContextMenuItem, ContextMenuSeparator, Tooltip } from '@/components/ui'
+import type { PageTemplate } from '@shared/page-template'
+import {
+  ContextMenu,
+  ContextMenuItem,
+  ContextMenuSeparator,
+  ContextMenuSub,
+  DropdownMenu,
+  Tooltip,
+} from '@/components/ui'
 import { useViewerContext } from '@/composables/useViewerContext'
 import { pageRange } from '@/lib/page-operations'
 import { computeLayout, visibleRange } from '@/lib/viewer-layout'
 import { useNotebookStore } from '@/stores/notebook'
+import BlankPageMenuItems from './BlankPageMenuItems.vue'
 import PageCanvas from './PageCanvas.vue'
 
 /** Thumbnail width in CSS px. */
@@ -36,6 +45,9 @@ const OPTIONS = { gap: 40, padding: 12 }
 const DRAG_THRESHOLD = 6
 /** Distance from the strip edges where a drag scrolls it. */
 const EDGE = 40
+
+/** The blank page dialog was asked for, to insert after the page at `at`. */
+const emit = defineEmits<{ moreBlankOptions: [at: number] }>()
 
 const { t } = useI18n()
 const notebook = useNotebookStore()
@@ -235,10 +247,14 @@ function remove(): void {
   notebook.deletePages(notebook.targetPageIds())
 }
 
-async function insertAfter(index: number): Promise<void> {
-  notebook.currentPageIndex = index
+/** Page the context menu was opened on, which need not be the current one of a selection. */
+const contextIndex = ref(0)
+/** Id of the page whose "+" menu is open. */
+const insertMenu = ref<string | null>(null)
+
+async function insertAfter(index: number, template?: PageTemplate): Promise<void> {
   try {
-    await notebook.insertBlankPage(notebook.blankPageOptions, 'after')
+    await notebook.addBlankPageQuick(template, index)
   } catch (error) {
     console.error('Could not add the page', error)
   }
@@ -247,8 +263,9 @@ async function insertAfter(index: number): Promise<void> {
 /** A right click on a page outside the selection selects that page first. */
 function onContextMenu(event: MouseEvent): void {
   const thumb = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-thumb-index]')
+  contextIndex.value = thumb ? Number(thumb.dataset['thumbIndex']) : current.value
   if (!thumb) return
-  const index = Number(thumb.dataset['thumbIndex'])
+  const index = contextIndex.value
   const page = pages.value[index]
   if (page && !targets.value.has(page.id))
     choose(index, { shiftKey: false, ctrlKey: false, metaKey: false })
@@ -335,6 +352,7 @@ onBeforeUnmount(() => {
                 :aria-pressed="item.selected"
                 :data-thumb-index="item.rect.index"
                 :data-page-id="item.page.id"
+                :data-template="item.page.type === 'blank' ? item.page.template : undefined"
                 data-testid="thumbnail"
                 @pointerdown="onThumbPointerDown(item.rect.index, $event)"
                 @click="onThumbClick(item.rect.index, $event)"
@@ -355,18 +373,34 @@ onBeforeUnmount(() => {
               >
                 {{ item.rect.index + 1 }}
               </span>
-              <Tooltip :content="t('viewer.insertBlank')" side="right">
-                <button
-                  type="button"
-                  class="thumbs__insert"
-                  :style="{ top: `${item.rect.top + item.rect.height + 20}px` }"
-                  :aria-label="t('viewer.insertBlankAfter', { number: item.rect.index + 1 })"
-                  data-testid="insert-blank"
-                  @click="insertAfter(item.rect.index)"
-                >
-                  <Plus aria-hidden="true" />
-                </button>
-              </Tooltip>
+              <DropdownMenu
+                side="right"
+                :open="insertMenu === item.page.id"
+                @update:open="insertMenu = $event ? item.page.id : null"
+              >
+                <template #trigger>
+                  <Tooltip
+                    :content="t('viewer.insertBlank')"
+                    side="right"
+                    :disabled="insertMenu === item.page.id"
+                  >
+                    <button
+                      type="button"
+                      class="thumbs__insert"
+                      :style="{ top: `${item.rect.top + item.rect.height + 20}px` }"
+                      :aria-label="t('viewer.insertBlankAfter', { number: item.rect.index + 1 })"
+                      data-testid="insert-blank"
+                    >
+                      <Plus aria-hidden="true" />
+                    </button>
+                  </Tooltip>
+                </template>
+                <BlankPageMenuItems
+                  menu="dropdown"
+                  @add="insertAfter(item.rect.index, $event)"
+                  @more="emit('moreBlankOptions', item.rect.index)"
+                />
+              </DropdownMenu>
             </template>
             <div
               v-if="drag.active"
@@ -398,10 +432,14 @@ onBeforeUnmount(() => {
         <template #icon><ArrowDown aria-hidden="true" /></template>
         {{ t('pages.moveDown') }}
       </ContextMenuItem>
-      <ContextMenuItem @select="insertAfter(current)">
+      <ContextMenuSub :label="t('viewer.insertBlank')">
         <template #icon><FilePlus aria-hidden="true" /></template>
-        {{ t('viewer.insertBlank') }}
-      </ContextMenuItem>
+        <BlankPageMenuItems
+          menu="context"
+          @add="insertAfter(contextIndex, $event)"
+          @more="emit('moreBlankOptions', contextIndex)"
+        />
+      </ContextMenuSub>
       <ContextMenuSeparator />
       <ContextMenuItem shortcut="Delete" danger @select="remove">
         <template #icon><Trash2 aria-hidden="true" /></template>
@@ -534,6 +572,7 @@ onBeforeUnmount(() => {
 }
 
 .thumbs__content:hover .thumbs__insert,
+.thumbs__insert[aria-expanded='true'],
 .thumbs__insert:focus-visible {
   opacity: 1;
 }

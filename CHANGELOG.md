@@ -22,9 +22,15 @@ All notable changes to Inkfold. The project follows [semantic versioning](https:
 - add a Pens tab to the preferences: up to three side buttons and the eraser end, each with its own
   action (move, erase, zoom, pen or highlighter while held, switch to the eraser, undo, redo), a
   place to test the pen and automatic detection of its buttons
+- choose the default blank page template, and pick a template from the "+" between thumbnails and
+  from their context menu
+- add blank pages as plain white paper by default, instead of repeating the last options of the
+  dialog
 
 ### Fixed
 
+- stop the tooltip from staying on a button when a dialog or menu closes and gives it the focus back
+- group the notebook header actions, with "Save as" in a menu next to "Save"
 - load the inlined UI fonts blocked by the Content Security Policy
 - stop packaging pdf.js and its unused native canvas in the installers
 - save pending changes, or ask about unsaved ones, when closing the window or quitting

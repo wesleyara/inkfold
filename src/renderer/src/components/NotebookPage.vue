@@ -7,28 +7,22 @@ import {
   ArrowLeft,
   FilePlus,
   FilePlus2,
+  ChevronDown,
   FileOutput,
   PanelLeft,
   Redo2,
   Save,
-  SlidersHorizontal,
   Undo2,
 } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { PAGE_TEMPLATES } from '@shared/page-template'
-import {
-  Button,
-  DropdownMenu,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  IconButton,
-} from '@/components/ui'
+import { Button, DropdownMenu, DropdownMenuItem, IconButton } from '@/components/ui'
 import { provideViewerContext } from '@/composables/useViewerContext'
 import { useNotebookStore } from '@/stores/notebook'
 import { useRecentsStore } from '@/stores/recents'
 import { useViewerStore } from '@/stores/viewer'
 import AddBlankPageDialog from './AddBlankPageDialog.vue'
+import BlankPageMenuItems from './BlankPageMenuItems.vue'
 import ExportPdfDialog from './ExportPdfDialog.vue'
 import ImportPdfDialog, { type IncomingPdf } from './ImportPdfDialog.vue'
 import OpenErrorAlert from './OpenErrorAlert.vue'
@@ -58,6 +52,13 @@ const STATUS_KEYS = {
 } as const
 
 const blankOpen = ref(false)
+/** Page the dialog inserts after, when it was opened from a thumbnail. */
+const blankAt = ref<number | null>(null)
+
+function openBlankDialog(at: number | null = null): void {
+  blankAt.value = at
+  blankOpen.value = true
+}
 const importOpen = ref(false)
 const exportOpen = ref(false)
 const incoming = ref<IncomingPdf[]>([])
@@ -161,53 +162,51 @@ const saveOptions = (): { defaultName: string } => ({
         >
           <Redo2 />
         </IconButton>
+        <span class="notebook__separator" aria-hidden="true" />
         <DropdownMenu align="end">
           <template #trigger>
-            <Button size="sm" variant="ghost" data-testid="add-page-menu">
+            <Button variant="ghost" data-testid="add-page-menu">
               <template #icon><FilePlus aria-hidden="true" /></template>
               {{ t('blank.action') }}
+              <template #trailing><ChevronDown aria-hidden="true" /></template>
             </Button>
           </template>
-          <DropdownMenuItem shortcut="Mod+Shift+N" @select="notebook.addBlankPageQuick()">
-            {{ t('blank.addAnother') }}
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            v-for="template in PAGE_TEMPLATES"
-            :key="template"
-            @select="notebook.addBlankPageQuick(template)"
-          >
-            {{ t(`blank.template_${template}`) }}
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem @select="blankOpen = true">
-            <template #icon><SlidersHorizontal aria-hidden="true" /></template>
-            {{ t('blank.options') }}
-          </DropdownMenuItem>
+          <BlankPageMenuItems
+            menu="dropdown"
+            shortcut="Mod+Shift+N"
+            @add="notebook.addBlankPageQuick($event)"
+            @more="openBlankDialog()"
+          />
         </DropdownMenu>
-        <Button size="sm" variant="ghost" @click="pickPdfs">
+        <Button variant="ghost" @click="pickPdfs">
           <template #icon><FilePlus2 aria-hidden="true" /></template>
           {{ t('import.action') }}
         </Button>
-        <Button size="sm" variant="ghost" :disabled="pageCount === 0" @click="exportOpen = true">
+        <span class="notebook__separator" aria-hidden="true" />
+        <Button variant="ghost" :disabled="pageCount === 0" @click="exportOpen = true">
           <template #icon><FileOutput aria-hidden="true" /></template>
           {{ t('export.action') }}
         </Button>
-        <Button
-          size="sm"
-          :loading="notebook.saveState === 'saving'"
-          @click="notebook.save(saveOptions())"
-        >
-          <template #icon><Save aria-hidden="true" /></template>
-          {{ t('notebook.save') }}
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          @click="notebook.save({ ...saveOptions(), saveAs: true })"
-        >
-          {{ t('notebook.saveAs') }}
-        </Button>
+        <div class="notebook__save">
+          <Button :loading="notebook.saveState === 'saving'" @click="notebook.save(saveOptions())">
+            <template #icon><Save aria-hidden="true" /></template>
+            {{ t('notebook.save') }}
+          </Button>
+          <DropdownMenu align="end">
+            <template #trigger>
+              <Button :aria-label="t('notebook.saveOptions')" data-testid="save-menu">
+                <template #icon><ChevronDown aria-hidden="true" /></template>
+              </Button>
+            </template>
+            <DropdownMenuItem
+              shortcut="Mod+Shift+S"
+              @select="notebook.save({ ...saveOptions(), saveAs: true })"
+            >
+              {{ t('notebook.saveAs') }}
+            </DropdownMenuItem>
+          </DropdownMenu>
+        </div>
+        <span class="notebook__separator" aria-hidden="true" />
         <PreferencesButton />
       </div>
     </header>
@@ -226,14 +225,17 @@ const saveOptions = (): { defaultName: string } => ({
     </p>
 
     <div class="notebook__body">
-      <ThumbnailStrip v-if="viewer.thumbnailsOpen && pageCount > 0" />
+      <ThumbnailStrip
+        v-if="viewer.thumbnailsOpen && pageCount > 0"
+        @more-blank-options="openBlankDialog"
+      />
       <PageViewer v-if="pageCount > 0" />
       <main v-else class="notebook__empty">
         <p>{{ t('notebook.noPages') }}</p>
       </main>
     </div>
 
-    <AddBlankPageDialog v-model:open="blankOpen" />
+    <AddBlankPageDialog v-model:open="blankOpen" :at="blankAt" />
     <ExportPdfDialog v-model:open="exportOpen" />
     <ImportPdfDialog v-model:open="importOpen" :incoming="incoming" @pick="pickPdfs" />
 
@@ -282,6 +284,31 @@ const saveOptions = (): { defaultName: string } => ({
   align-items: center;
   gap: var(--space-1);
   margin-left: auto;
+}
+
+.notebook__separator {
+  width: 1px;
+  height: var(--control-sm);
+  margin: 0 var(--space-1);
+  background: var(--color-border);
+}
+
+/* "Save" and its menu read as one split button. */
+.notebook__save {
+  display: flex;
+}
+
+.notebook__save > :first-child {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.notebook__save > :last-child {
+  gap: 0;
+  margin-left: -1px;
+  padding: 0 var(--space-1-5);
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
 }
 
 .notebook__error {

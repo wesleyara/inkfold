@@ -31,6 +31,7 @@
     "untitled": "未命名笔记本",
     "defaultFileName": "未命名",
     "save": "保存",
+    "saveOptions": "更多保存选项",
     "saveAs": "另存为…",
     "close": "关闭笔记本",
     "statusSaved": "所有更改已保存",
@@ -85,7 +86,7 @@
   },
   "blank": {
     "action": "空白页",
-    "addAnother": "再添加一页",
+    "addDefault": "添加页面（{template}）",
     "options": "更多选项…",
     "title": "添加空白页",
     "description": "为草稿页选择一个模板。",
@@ -107,6 +108,7 @@
     "paper_f1f3f5": "浅灰",
     "paper_23272f": "深色",
     "spacing": "间距",
+    "setDefault": "将此模板设为默认",
     "confirm": "添加页面",
     "failed": "无法添加页面，请重试。"
   },

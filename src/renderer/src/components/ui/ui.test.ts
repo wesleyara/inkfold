@@ -7,6 +7,9 @@ import Button from './Button.vue'
 import ColorInput from './ColorInput.vue'
 import ColorSwatch from './ColorSwatch.vue'
 import ColorSwatchGroup from './ColorSwatchGroup.vue'
+import ContextMenu from './ContextMenu.vue'
+import ContextMenuItem from './ContextMenuItem.vue'
+import ContextMenuSub from './ContextMenuSub.vue'
 import IconButton from './IconButton.vue'
 import Input from './Input.vue'
 import Kbd from './Kbd.vue'
@@ -368,6 +371,7 @@ describe('Tooltip', () => {
         { default: () => h('button', 'Trigger') },
       ),
     )
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }))
     await wrapper.get('button').trigger('focus')
     await flushPromises()
     expect(document.querySelector('.tooltip')).not.toBeNull()
@@ -402,6 +406,58 @@ describe('SizePresetGroup', () => {
     expect(size.value).toBe(16)
     await wrapper.get('[aria-label="Fine"]').trigger('click')
     expect(size.value).toBe(8)
+    wrapper.unmount()
+  })
+})
+
+describe('ContextMenuSub', () => {
+  const press = async (element: Element, key: string): Promise<void> => {
+    element.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+    await flushPromises()
+  }
+
+  it('is a menu item that opens its own menu from the keyboard', async () => {
+    const wrapper = mountInApp(() =>
+      h(ContextMenu, null, {
+        trigger: () => h('div', { class: 'target' }, 'Page'),
+        default: () =>
+          h(ContextMenuSub, { label: 'Insert' }, () => h(ContextMenuItem, null, () => 'Plain')),
+      }),
+    )
+    await wrapper.find('.target').trigger('contextmenu')
+    await flushPromises()
+    const trigger = document.querySelector<HTMLElement>('[role="menuitem"]')!
+    expect(trigger.textContent).toContain('Insert')
+    expect(trigger.getAttribute('aria-haspopup')).toBe('menu')
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+
+    trigger.focus()
+    await press(trigger, 'ArrowRight')
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    expect(document.querySelectorAll('[role="menu"]')).toHaveLength(2)
+    expect(document.body.textContent).toContain('Plain')
+    wrapper.unmount()
+  })
+})
+
+describe('Tooltip focus', () => {
+  it('shows on keyboard navigation, not when the focus is given back', async () => {
+    const wrapper = mountInApp(() =>
+      h(Tooltip, { content: 'Preferences' }, () => h('button', { class: 'target' })),
+    )
+    const target = wrapper.find('.target')
+    const focusAfter = async (key: string): Promise<void> => {
+      await target.trigger('blur')
+      await new Promise((resolve) => setTimeout(resolve))
+      document.dispatchEvent(new KeyboardEvent('keydown', { key }))
+      await target.trigger('focus')
+      await flushPromises()
+    }
+
+    await focusAfter('Escape')
+    expect(document.querySelector('.tooltip')).toBeNull()
+    await focusAfter('Tab')
+    expect(document.querySelector('.tooltip')?.textContent).toContain('Preferences')
     wrapper.unmount()
   })
 })

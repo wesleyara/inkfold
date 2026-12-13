@@ -45,6 +45,10 @@
   background: var(--color-bg-hover);
 }
 
+.ui-menu__item[data-state='open'] {
+  background: var(--color-accent-subtle);
+}
+
 .ui-menu__item[data-disabled] {
   color: var(--color-text-disabled);
 }
