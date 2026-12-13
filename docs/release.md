@@ -40,6 +40,17 @@ pnpm dist:linux
 E2E_BUILT=1 E2E_PACKAGED=dist/linux-unpacked/inkfold pnpm test:e2e
 ```
 
+`linux-unpacked` is what goes into both Linux installers. To test the AppImage's own contents,
+extract it and point `E2E_PACKAGED` at the binary inside:
+
+```bash
+(cd /tmp && "$OLDPWD"/dist/Inkfold-*-linux-x86_64.AppImage --appimage-extract)
+E2E_BUILT=1 E2E_PACKAGED=/tmp/squashfs-root/inkfold pnpm test:e2e
+```
+
+The Windows installer is built by the release workflow but not tested by CI yet: open it by hand
+before a release (or run `pnpm dist:win` and `E2E_PACKAGED` on Windows).
+
 ## Licenses and metadata
 
 | What                                                                 | Where it comes from                                                                 |
