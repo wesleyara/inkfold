@@ -1,7 +1,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { app, BrowserWindow, dialog, ipcMain } from 'electron'
-import type { IpcChannel, IpcInvokeMap } from '@shared/ipc'
+import type { CloseReply, IpcChannel, IpcInvokeMap } from '@shared/ipc'
 import { isAppLocale } from '@shared/locales'
 import { NOTEBOOK_EXTENSION } from '@shared/notebook'
 import { createNotebookService } from './notebook-service'
@@ -16,7 +16,13 @@ function handle<C extends IpcChannel>(channel: C, handler: Handler<C>): void {
   ipcMain.handle(channel, (_event, ...args) => handler(...(args as IpcInvokeMap[C]['args'])))
 }
 
-export function registerIpcHandlers(): void {
+export interface IpcHandlerDeps {
+  onCloseReply: (requestId: number, reply: CloseReply) => void
+}
+
+export function registerIpcHandlers({ onCloseReply }: IpcHandlerDeps): void {
+  handle('app:close-reply', (requestId, reply) => onCloseReply(requestId, reply))
+
   const settings = createSettingsStore(join(app.getPath('userData'), 'settings.json'))
 
   const recents = createRecentsStore(join(app.getPath('userData'), 'recents.json'))

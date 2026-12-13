@@ -21,15 +21,33 @@ goes through the preload script, which exposes a small typed API as `window.api`
 The IPC contract lives in [`src/shared/ipc.ts`](../src/shared/ipc.ts) and is shared by all three
 areas, so channels, arguments and results are type-checked end to end:
 
-- `IpcInvokeMap` maps each channel to its argument tuple and result type.
+- `IpcInvokeMap` maps each invoke channel (renderer -> main) to its argument tuple and result type.
+- `IpcEventMap` does the same for event channels (main -> renderer, no response).
 - `InkfoldApi` is the shape of `window.api`, with one method per channel.
 - In the main process, `handle(channel, handler)` in `electron/main/ipc.ts` registers handlers
   with the right types.
 
-Current channels: `dialog:open-file`, `dialog:save-file`, `dialog:open-pdfs`, `file:read`, `file:write`,
+Current invoke channels: `app:close-reply`, `dialog:open-file`, `dialog:save-file`, `dialog:open-pdfs`, `file:read`, `file:write`,
 `settings:get-locale`, `settings:set-locale`, `notebook:create`, `notebook:open`, `notebook:save`,
 `notebook:close`, `notebook:add-source`, `recents:list`, `recents:remove` and `recents:set-thumbnail`. To add one, extend `IpcInvokeMap` and
 `IPC_CHANNELS`, implement the handler in `ipc.ts`, and expose it in the preload and `InkfoldApi`.
+
+The only event channel is `app:before-close`. The preload exposes it as
+`window.api.onBeforeClose(handler)`, which returns an unsubscribe function and never passes
+Electron's event object to the page.
+
+## Closing the window
+
+Closing the window or quitting is held until the renderer has dealt with unsaved changes:
+
+1. `electron/main/close-guard.ts` prevents the `close` and sends `app:before-close` with a request id.
+2. The renderer (`composables/useCloseGuard.ts`) answers `wait` at once. If it does not within 5 s
+   (hung or crashed), the window is destroyed. After `wait` there is no time limit; closing again
+   asks again and restarts the 5 s.
+3. It writes pending changes (`notebookStore.flush()`). Changes that cannot be saved silently (a
+   never-saved notebook, or a failed save) open a Save / Don't save / Cancel dialog.
+4. It answers `close` or `cancel`. When the app was quitting, main calls `app.quit()` again, since
+   preventing a `close` cancels the quit.
 
 User settings (currently the chosen language) are stored by `electron/main/settings.ts` in
 `settings.json` inside Electron's `userData` folder, written atomically and sanitized on read.

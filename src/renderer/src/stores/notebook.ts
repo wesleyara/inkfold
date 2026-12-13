@@ -454,6 +454,26 @@ export const useNotebookStore = defineStore('notebook', () => {
     return insertBlankPage(options, board.value.pages.length > 0 ? 'after' : 'end')
   }
 
+  /**
+   * Writes pending changes now, without waiting for the autosave delay, and waits for any save
+   * in progress (e.g. before the window closes). Resolves false if changes are left unsaved: a
+   * never-saved notebook, or a save that failed.
+   */
+  async function flush(): Promise<boolean> {
+    while (id.value && saveState.value !== 'saved') {
+      // No path means there is nowhere to write to without asking the user.
+      if (!path.value) return false
+      // Saves are queued in the main process, so this one also outlasts an earlier one.
+      if (!(await save())) return false
+    }
+    return true
+  }
+
+  /** Drops a pending autosave: the user chose to lose the unsaved changes. */
+  function discardPending(): void {
+    autosave.cancel()
+  }
+
   function clearOpenError(): void {
     openError.value = null
   }
@@ -490,7 +510,7 @@ export const useNotebookStore = defineStore('notebook', () => {
     insertBlankPage,
     addBlankPageQuick,
     clearOpenError,
-    /** Writes pending autosave changes now (e.g. before the window closes). */
-    flush: () => autosave.flush(),
+    flush,
+    discardPending,
   }
 })

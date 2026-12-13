@@ -121,6 +121,11 @@
     "moveDown": "Sposta giù",
     "delete": "Elimina pagina | Elimina pagina | Elimina {count} pagine"
   },
+  "closePrompt": {
+    "title": "Salvare le modifiche prima di chiudere?",
+    "description": "Se non salvi, le ultime modifiche andranno perse.",
+    "discard": "Non salvare"
+  },
   "errors": {
     "openTitle": "Impossibile aprire il quaderno",
     "notFound": "Il file è stato spostato o eliminato.",

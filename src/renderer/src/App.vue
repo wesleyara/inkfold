@@ -4,6 +4,8 @@ import { defineAsyncComponent, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import HomePage from './components/HomePage.vue'
 import NotebookPage from './components/NotebookPage.vue'
+import UnsavedChangesDialog from './components/UnsavedChangesDialog.vue'
+import { useCloseGuard } from './composables/useCloseGuard'
 import { useTheme } from './composables/useTheme'
 import { matchesShortcut } from './lib/shortcut'
 import { useNotebookStore } from './stores/notebook'
@@ -11,6 +13,7 @@ import { useNotebookStore } from './stores/notebook'
 useTheme()
 const { t } = useI18n()
 const notebook = useNotebookStore()
+const { prompting, saving, save: saveAndClose, discard, cancel: keepOpen } = useCloseGuard()
 
 // Dev-only design system catalog at #/catalog; tree-shaken from production builds.
 const CatalogPage = import.meta.env.DEV
@@ -28,6 +31,8 @@ const isTextField = (target: EventTarget | null): boolean =>
 
 /** File and edit shortcuts, available on every screen. */
 function onKeydown(event: KeyboardEvent): void {
+  // The dialog decides about the notebook as it is now: no edits or file commands under it.
+  if (prompting.value) return
   const defaultName = t('notebook.defaultFileName')
   const open = notebook.isOpen
   const editing = open && !isTextField(event.target)
@@ -75,5 +80,12 @@ onBeforeUnmount(() => {
     <component :is="CatalogPage" v-if="CatalogPage && hash === '#/catalog'" />
     <NotebookPage v-else-if="notebook.isOpen" :key="notebook.id ?? undefined" />
     <HomePage v-else />
+    <UnsavedChangesDialog
+      :open="prompting"
+      :saving="saving"
+      @save="saveAndClose(t('notebook.defaultFileName'))"
+      @discard="discard"
+      @cancel="keepOpen"
+    />
   </TooltipProvider>
 </template>

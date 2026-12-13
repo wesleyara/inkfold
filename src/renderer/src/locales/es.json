@@ -121,6 +121,11 @@
     "moveDown": "Bajar",
     "delete": "Eliminar página | Eliminar página | Eliminar {count} páginas"
   },
+  "closePrompt": {
+    "title": "¿Guardar los cambios antes de cerrar?",
+    "description": "Si no guardas, se perderán los últimos cambios.",
+    "discard": "No guardar"
+  },
   "errors": {
     "openTitle": "No se pudo abrir el cuaderno",
     "notFound": "El archivo se movió o se eliminó.",

@@ -35,7 +35,14 @@ export async function launchApp(): Promise<LaunchedApp> {
     app,
     window,
     close: async () => {
-      await app.close()
+      // Destroying the windows skips the unsaved changes guard, which would otherwise wait for an
+      // answer. Both calls fail harmlessly when the test already made the app exit.
+      await app
+        .evaluate(({ BrowserWindow }) => {
+          for (const win of BrowserWindow.getAllWindows()) win.destroy()
+        })
+        .catch(() => {})
+      await app.close().catch(() => {})
       rmSync(userData, { recursive: true, force: true })
     },
   }

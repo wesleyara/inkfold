@@ -121,6 +121,11 @@
     "moveDown": "Nach unten",
     "delete": "Seite löschen | Seite löschen | {count} Seiten löschen"
   },
+  "closePrompt": {
+    "title": "Änderungen vor dem Schließen speichern?",
+    "description": "Ohne Speichern gehen die letzten Änderungen verloren.",
+    "discard": "Nicht speichern"
+  },
   "errors": {
     "openTitle": "Notizbuch konnte nicht geöffnet werden",
     "notFound": "Die Datei wurde verschoben oder gelöscht.",

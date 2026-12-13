@@ -1,5 +1,11 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import type { IpcChannel, IpcInvokeMap, InkfoldApi } from '@shared/ipc'
+import type {
+  InkfoldApi,
+  IpcChannel,
+  IpcEventChannel,
+  IpcEventMap,
+  IpcInvokeMap,
+} from '@shared/ipc'
 
 function invoke<C extends IpcChannel>(
   channel: C,
@@ -8,7 +14,20 @@ function invoke<C extends IpcChannel>(
   return ipcRenderer.invoke(channel, ...args) as Promise<IpcInvokeMap[C]['result']>
 }
 
+/** Subscribes to a main -> renderer event without exposing Electron's event object. */
+function on<C extends IpcEventChannel>(
+  channel: C,
+  handler: (...args: IpcEventMap[C]['args']) => void,
+): () => void {
+  const listener = (_event: unknown, ...args: unknown[]): void =>
+    handler(...(args as IpcEventMap[C]['args']))
+  ipcRenderer.on(channel, listener)
+  return () => void ipcRenderer.removeListener(channel, listener)
+}
+
 const api: InkfoldApi = {
+  onBeforeClose: (handler) => on('app:before-close', handler),
+  replyClose: (requestId, reply) => invoke('app:close-reply', requestId, reply),
   openFileDialog: (options) => invoke('dialog:open-file', options),
   saveFileDialog: (options) => invoke('dialog:save-file', options),
   openPdfsDialog: () => invoke('dialog:open-pdfs'),
