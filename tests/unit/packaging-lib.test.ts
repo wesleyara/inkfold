@@ -45,6 +45,15 @@ describe('AppStream releases', () => {
     expect(xml).not.toContain('Unreleased')
   })
 
+  it('describes each release with its notes, joining wrapped lines', () => {
+    const changelog =
+      '## [1.0.0] - 2026-01-01\n\n### Added\n\n- pens & `tools`\n  on a second <line>\n- **release:** x\n'
+    const xml = renderMetainfo('<!-- releases -->', changelog, url)
+    expect(xml).toContain('<p>Added</p>')
+    expect(xml).toContain('<li>pens &amp; tools on a second &lt;line&gt;</li>')
+    expect(xml).toContain('<li>release: x</li>')
+  })
+
   it('refuses a changelog without releases', () => {
     expect(() => renderMetainfo('<!-- releases -->', '## [Unreleased]\n', url)).toThrow()
   })

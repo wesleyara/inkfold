@@ -1,6 +1,7 @@
 // Pure helpers of `before-pack.mjs`: third-party license notices and AppStream releases.
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { changelogNotes } from './release-lib.mjs'
 
 /**
  * Libraries Vite bundles into the app although they are not in `dependencies` (see
@@ -73,15 +74,53 @@ export function thirdPartyNotices(packages) {
   return `${intro}\n${sections.join('\n')}`
 }
 
-/** Fills the `<!-- releases -->` mark with the released versions of the changelog. */
+/** Markdown inline marks dropped and XML characters escaped. */
+const plainText = (markdown) =>
+  markdown
+    .replace(/`|\*\*/g, '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+
+/**
+ * The AppStream `<description>` of the notes of one version: each `### Title` is a paragraph and
+ * its bullets a list. Wrapped lines are joined. Returns an empty string when there are no notes.
+ */
+function releaseDescription(notes) {
+  const blocks = []
+  let items = null
+  for (const line of (notes ?? '').split('\n')) {
+    const title = /^### (.+)$/.exec(line)
+    const bullet = /^- (.+)$/.exec(line)
+    if (title) {
+      blocks.push({ title: title[1] })
+      items = null
+    } else if (bullet) {
+      if (!items) blocks.push({ items: (items = []) })
+      items.push(bullet[1])
+    } else if (line.trim() && items) {
+      items[items.length - 1] += ` ${line.trim()}`
+    }
+  }
+  if (!blocks.length) return ''
+  const xml = blocks.map((block) =>
+    block.title
+      ? `        <p>${plainText(block.title)}</p>`
+      : `        <ul>\n${block.items.map((item) => `          <li>${plainText(item)}</li>`).join('\n')}\n        </ul>`,
+  )
+  return `      <description>\n${xml.join('\n')}\n      </description>\n`
+}
+
+/** Fills the `<!-- releases -->` mark with the released versions of the changelog and their notes. */
 export function renderMetainfo(template, changelog, repositoryUrl) {
   const releases = [...changelog.matchAll(/^## \[(\d+\.\d+\.\d+)\] - (\d{4}-\d{2}-\d{2})/gm)].map(
     ([, version, date]) =>
       `<release version="${version}" date="${date}">\n` +
+      releaseDescription(changelogNotes(changelog, version)) +
       `      <url type="details">${repositoryUrl}/releases/tag/v${version}</url>\n` +
       `    </release>`,
   )
   if (!releases.length) throw new Error('No released version in CHANGELOG.md')
   if (!template.includes('<!-- releases -->')) throw new Error('No releases mark in the metainfo')
-  return template.replace('<!-- releases -->', releases.join('\n    '))
+  return template.replace('<!-- releases -->', () => releases.join('\n    '))
 }
