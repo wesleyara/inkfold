@@ -25,6 +25,7 @@ import {
 import { ref } from 'vue'
 import {
   Button,
+  ColorInput,
   ColorSwatchGroup,
   ContextMenu,
   ContextMenuItem,
@@ -36,6 +37,7 @@ import {
   IconButton,
   Input,
   Kbd,
+  Popover,
   Slider,
   Tabs,
   Toggle,
@@ -206,6 +208,7 @@ const tokens = [
         <div class="panel__row">
           <span class="panel__label">Ink</span>
           <ColorSwatchGroup v-model="ink" :options="inkColors" label="Ink color" />
+          <ColorInput v-model="ink" label="Custom ink color" />
         </div>
         <div class="panel__row">
           <span class="panel__label">Highlighter</span>
@@ -263,6 +266,12 @@ const tokens = [
     <section class="section">
       <h2>Menus, tooltip and dialog</h2>
       <div class="row">
+        <Popover label="Popover example">
+          <template #trigger>
+            <Button>Open popover</Button>
+          </template>
+          <p>A small panel of settings anchored to its button.</p>
+        </Popover>
         <DropdownMenu>
           <template #trigger>
             <Button>

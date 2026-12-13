@@ -122,16 +122,26 @@ e2e spec. See the `testing` skill.
   keeps the point under the cursor). `composables/useViewerContext.ts` (provided by
   `NotebookPage.vue`) shares one `lib/page-renderer.ts` (pdf.js docs per source, page sizes,
   `lib/bitmap-cache.ts` LRU bounded by pixels) and per-page strokes. `PageCanvas.vue` draws bitmap +
-  committed ink (placeholder polylines from `lib/page-canvas.ts` until the ink card). Each viewer page
-  also holds an empty active-stroke canvas and objects layer. Mode, zoom and panel state live in
+  committed ink. Each viewer page also holds an empty objects layer and the drawing surface (see Ink). Mode, zoom and panel state live in
   `stores/viewer.ts` (localStorage, not the notebook). Shortcuts: Mod+= / Mod+- / Mod+0 (fit width),
   Ctrl+wheel or pinch to zoom, Space+drag or middle button to pan, Home/End, PageUp/PageDown in single
   page mode. `currentPageIndex` in the notebook store follows the scroll and drives it.
+- **Ink (F1):** pure `src/shared/ink.ts` (perfect-freehand outline, highlighter blend, both erasers;
+  reuse it for export). `InkLayer.vue` is the per-page drawing surface: Pointer Events with coalesced
+  points (predicted ones are not drawn: they left loose tails when the pen turned), its own canvas for
+  the live stroke, button 0 or the pen's eraser end; touch,
+  middle button and Space+drag stay with the viewer. Pressure comes from any
+  non-touch pointer (a mouse reports 0.5), unless turned off. `InkToolbar.vue` (floating, top) and `stores/ink.ts` (tool, colors, widths, eraser
+  mode, pressure toggle; localStorage, not the notebook). Shortcuts P / H / E; "Pan" (hand)
+  drags instead of drawing. Committed ink is drawn by `PageCanvas.vue` (highlighter canvas under the
+  pen, CSS blend) and `drawInk` for thumbnails. Stroke objects are immutable and `markRaw`ed, so the
+  store's deep watcher never walks their points; `addStroke` / `eraseStrokes` are the edits.
 - **Page operations and undo (F1):** pure `lib/page-operations.ts` (move, move by one, duplicate with
   objects, delete with objects, rotate; pages are replaced, never mutated). The notebook store's
   `record(label, mutate)` wraps every board edit in `lib/history.ts` (snapshots of the raw page,
   object and source lists plus current page and selection; no-op edits are not recorded; cleared on
-  load). Imports and blank pages are recorded too; new edit kinds (ink) should go through `record`.
+  load). Imports, blank pages and erasing are recorded too; new edit kinds should go through `record`
+  (a drawn stroke pushes its own small entry). Undo is unlimited for the session.
   `selection` holds the selected page ids; `targetPageIds()` is the selection when it includes the
   current page, else the current page. `ThumbnailStrip.vue`: click / Ctrl+click / Shift+click to
   select, pointer drag to reorder (mouse and pen, with drop indicator and edge scroll), context menu,

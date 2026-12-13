@@ -10,14 +10,12 @@ export interface HistoryEntry {
   redo: () => void
 }
 
-/** Edits kept for undo; older ones are forgotten. */
-export const HISTORY_LIMIT = 100
-
 export class History {
   private done: HistoryEntry[] = []
   private undone: HistoryEntry[] = []
 
-  constructor(readonly limit = HISTORY_LIMIT) {}
+  /** Undo lasts the whole session unless a `limit` is given. */
+  constructor(readonly limit = Number.POSITIVE_INFINITY) {}
 
   get canUndo(): boolean {
     return this.done.length > 0

@@ -8,11 +8,13 @@ import UnsavedChangesDialog from './components/UnsavedChangesDialog.vue'
 import { useUnsavedGuard } from './composables/useUnsavedGuard'
 import { useTheme } from './composables/useTheme'
 import { matchesShortcut } from './lib/shortcut'
+import { useInkStore } from './stores/ink'
 import { useNotebookStore } from './stores/notebook'
 
 useTheme()
 const { t } = useI18n()
 const notebook = useNotebookStore()
+const ink = useInkStore()
 const { prompting, saving, save: saveAndClose, discard, cancel: keepOpen } = useUnsavedGuard()
 
 // Dev-only design system catalog at #/catalog; tree-shaken from production builds.
@@ -51,6 +53,9 @@ function onKeydown(event: KeyboardEvent): void {
           ['Mod+D', () => notebook.duplicatePages(pages())],
           ['Mod+]', () => notebook.rotatePages(pages(), 90)],
           ['Mod+[', () => notebook.rotatePages(pages(), -90)],
+          ['P', () => (ink.tool = 'pen')],
+          ['H', () => (ink.tool = 'highlighter')],
+          ['E', () => (ink.tool = 'eraser')],
         ] satisfies [string, () => unknown][])
       : []),
   ]

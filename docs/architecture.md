@@ -89,13 +89,16 @@ one renders, the best cached copy is shown stretched.
 ## Page rendering layers
 
 Each notebook page is drawn as stacked layers, so that the cost of each stays low. The viewer
-already stacks them; the ink and objects layers are filled by their own features:
+already stacks them; the objects layer is filled by its own features:
 
 1. **PDF layer:** the source page rendered by pdf.js (or a blank-page pattern), cached as a bitmap.
-2. **Ink layer:** committed strokes, stored as vectors (points, pressure, style) and drawn with
-   perfect-freehand.
-3. **Active stroke layer:** a separate canvas for the stroke being drawn, so low latency does not
-   depend on redrawing the page.
-4. **Objects layer:** shapes, text and other objects added to the page.
+2. **Ink layers:** committed strokes, stored as vectors (points, pressure, style) and filled with
+   the outlines of perfect-freehand (`src/shared/ink.ts`). Highlighters have their own canvas under
+   the pen, blended with the page by CSS (`multiply`, or `screen` on dark paper) so text stays
+   readable.
+3. **Objects layer:** shapes, text and other objects added to the page.
+4. **Drawing layer** (`InkLayer.vue`): a separate canvas for the stroke being drawn, painted inside
+   the pointer event so it reaches the screen in the same frame, without redrawing the page. It
+   also is the eraser: a gesture previews what is left and becomes one undo step when it ends.
 
 Strokes stay vectors all the way to the exported PDF, where they become paths.

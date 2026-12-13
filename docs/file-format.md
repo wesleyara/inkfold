@@ -69,6 +69,16 @@ Field rules (checked when a notebook is opened):
 | `preferences` | Object; keys are defined by the features that use them (`blankPage`: last blank page options).                                         |
 | collections   | `sources`, `pages`, `objects` and `tags` may be omitted (read as empty); unknown top-level keys are dropped.                           |
 
+### Strokes
+
+`points` hold the center line; the outline is computed from them (`strokeOutline` in
+[`src/shared/ink.ts`](../src/shared/ink.ts)), so it is not stored. `pressure` goes from 0 to 1 and
+changes the width of `pen` strokes only; devices that report none (a mouse) and pens with pressure
+sensitivity turned off store `0.5`, which draws at exactly `width`. `highlighter` strokes are drawn
+under the pen ones, blended with the page (`multiply`, or `screen` on dark paper); this build writes
+them with an alpha (`#rrggbb8c`). Erasing part of a stroke replaces it with the remaining pieces,
+each an ordinary stroke.
+
 ### Blank page templates
 
 `template` is one of `plain`, `lined`, `grid`, `dotted` or `millimeter`; an unknown value is drawn as

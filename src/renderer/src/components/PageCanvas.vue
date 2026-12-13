@@ -6,9 +6,10 @@
  * While a sharper bitmap renders (after zooming, say) the best cached one is shown stretched, so
  * the page never flashes empty. Re-renders wait for the size to settle.
  */
-import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { NotebookPage, StrokeObject } from '@shared/notebook'
 import { useViewerContext } from '@/composables/useViewerContext'
+import { highlighterBlend } from '@shared/ink'
 import { drawStrokes, pageTransform } from '@/lib/page-canvas'
 import { bitmapWidth } from '@/lib/viewer-layout'
 
@@ -28,6 +29,11 @@ const props = withDefaults(
 const { renderer } = useViewerContext()
 const bitmapCanvas = ref<HTMLCanvasElement | null>(null)
 const inkCanvas = ref<HTMLCanvasElement | null>(null)
+/** Highlighter ink has its own layer under the pen, so CSS can blend it with the page. */
+const highlightCanvas = ref<HTMLCanvasElement | null>(null)
+const blend = computed(() =>
+  highlighterBlend(props.page.type === 'blank' ? props.page.background : undefined),
+)
 /** The bitmap on screen is the one wanted for the current size (not a stretched stand-in). */
 const sharp = ref(false)
 
@@ -86,26 +92,30 @@ function refreshBitmap(): void {
   else run()
 }
 
+function drawLayer(canvas: HTMLCanvasElement, tool: StrokeObject['tool']): void {
+  const base = renderer.baseSize(props.page)
+  const strokes = props.strokes.filter((s) => s.tool === tool)
+  if (strokes.length === 0 || !base) {
+    if (canvas.width !== 0) canvas.width = 0
+    return
+  }
+  const ratio = Math.min(pixelRatio(), Math.sqrt(8_000_000 / (props.width * props.height)))
+  canvas.width = Math.max(1, Math.round(props.width * ratio))
+  canvas.height = Math.max(1, Math.round(props.height * ratio))
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  ctx.save()
+  const scale = pageTransform(ctx, base, props.page.rotation, canvas.width, canvas.height)
+  drawStrokes(ctx, strokes, scale)
+  ctx.restore()
+}
+
 let inkFrame = 0
 function refreshInk(): void {
   cancelAnimationFrame(inkFrame)
   inkFrame = requestAnimationFrame(() => {
-    const canvas = inkCanvas.value
-    const base = renderer.baseSize(props.page)
-    if (!canvas) return
-    if (props.strokes.length === 0 || !base) {
-      if (canvas.width !== 0) canvas.width = 0
-      return
-    }
-    const ratio = Math.min(pixelRatio(), Math.sqrt(8_000_000 / (props.width * props.height)))
-    canvas.width = Math.max(1, Math.round(props.width * ratio))
-    canvas.height = Math.max(1, Math.round(props.height * ratio))
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return
-    ctx.save()
-    const scale = pageTransform(ctx, base, props.page.rotation, canvas.width, canvas.height)
-    drawStrokes(ctx, props.strokes, scale)
-    ctx.restore()
+    if (highlightCanvas.value) drawLayer(highlightCanvas.value, 'highlighter')
+    if (inkCanvas.value) drawLayer(inkCanvas.value, 'pen')
   })
 }
 
@@ -131,7 +141,14 @@ onBeforeUnmount(() => {
 <template>
   <div class="page-canvas" :data-rendered="sharp">
     <canvas ref="bitmapCanvas" class="page-canvas__layer page-canvas__bitmap" aria-hidden="true" />
-    <canvas ref="inkCanvas" class="page-canvas__layer" aria-hidden="true" />
+    <canvas
+      ref="highlightCanvas"
+      class="page-canvas__layer"
+      :style="{ mixBlendMode: blend }"
+      data-ink="highlighter"
+      aria-hidden="true"
+    />
+    <canvas ref="inkCanvas" class="page-canvas__layer" data-ink="pen" aria-hidden="true" />
   </div>
 </template>
 
@@ -141,6 +158,7 @@ onBeforeUnmount(() => {
   inset: 0;
   overflow: hidden;
   background: var(--color-bg-elevated);
+  isolation: isolate;
 }
 
 .page-canvas__layer {

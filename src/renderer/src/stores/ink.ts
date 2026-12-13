@@ -1,0 +1,148 @@
+/**
+ * The drawing tools: which one is active and how each is set up. Preferences of the app (not of a
+ * notebook), kept in localStorage so picking a color does not dirty the file.
+ */
+
+import { defineStore } from 'pinia'
+import { reactive, ref, watch } from 'vue'
+import type { EraserMode, InkTool } from '@shared/ink'
+
+/** `hand` drags the page around instead of drawing. */
+export type Tool = InkTool | 'eraser' | 'hand'
+
+export interface InkSettings {
+  color: string
+  /** In page points. */
+  width: number
+}
+
+export const INK_COLORS: Record<InkTool, readonly { id: string; color: string }[]> = {
+  pen: [
+    { id: 'graphite', color: '#1d2330' },
+    { id: 'cobalt', color: '#2c55c9' },
+    { id: 'vermilion', color: '#c0392b' },
+    { id: 'green', color: '#1f7a3a' },
+    { id: 'violet', color: '#7a3fb0' },
+    { id: 'white', color: '#ffffff' },
+  ],
+  highlighter: [
+    { id: 'yellow', color: '#ffe066' },
+    { id: 'green', color: '#a3e3a0' },
+    { id: 'blue', color: '#9cd3ff' },
+    { id: 'pink', color: '#ffb3c7' },
+    { id: 'orange', color: '#ffc58a' },
+  ],
+}
+
+export interface WidthRange {
+  min: number
+  max: number
+  step: number
+  presets: { id: 'fine' | 'medium' | 'bold'; width: number }[]
+}
+
+const presets = (fine: number, medium: number, bold: number): WidthRange['presets'] => [
+  { id: 'fine', width: fine },
+  { id: 'medium', width: medium },
+  { id: 'bold', width: bold },
+]
+
+export const WIDTHS: Record<InkTool | 'eraser', WidthRange> = {
+  pen: { min: 0.4, max: 12, step: 0.1, presets: presets(1.2, 2.4, 5) },
+  highlighter: { min: 4, max: 32, step: 1, presets: presets(8, 14, 22) },
+  eraser: { min: 4, max: 60, step: 1, presets: presets(8, 16, 32) },
+}
+
+export interface InkPreferences {
+  tool: Tool
+  pen: InkSettings
+  highlighter: InkSettings
+  eraserMode: EraserMode
+  /** Eraser diameter in page points. */
+  eraserSize: number
+  /** Whether the pen's pressure changes the line width. */
+  pressure: boolean
+}
+
+export const INK_STORAGE_KEY = 'inkfold.ink'
+
+export const DEFAULT_INK_PREFERENCES: InkPreferences = {
+  tool: 'pen',
+  pen: { color: '#2c55c9', width: 2.4 },
+  highlighter: { color: '#ffe066', width: 14 },
+  eraserMode: 'stroke',
+  eraserSize: 16,
+  pressure: true,
+}
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null
+
+/** Reads saved preferences leniently: anything missing or invalid falls back to the default. */
+export function parseInkPreferences(raw: unknown): InkPreferences {
+  const o = isObject(raw) ? raw : {}
+  const d = DEFAULT_INK_PREFERENCES
+  const width = (value: unknown, range: WidthRange, fallback: number): number =>
+    typeof value === 'number' && Number.isFinite(value)
+      ? Math.min(Math.max(value, range.min), range.max)
+      : fallback
+  const settings = (value: unknown, tool: InkTool): InkSettings => {
+    const s = isObject(value) ? value : {}
+    return {
+      color:
+        typeof s['color'] === 'string' && /^#[0-9a-f]{6}$/i.test(s['color'])
+          ? s['color'].toLowerCase()
+          : d[tool].color,
+      width: width(s['width'], WIDTHS[tool], d[tool].width),
+    }
+  }
+  const tool = o['tool']
+  return {
+    tool:
+      tool === 'pen' || tool === 'highlighter' || tool === 'eraser' || tool === 'hand'
+        ? tool
+        : d.tool,
+    pen: settings(o['pen'], 'pen'),
+    highlighter: settings(o['highlighter'], 'highlighter'),
+    eraserMode:
+      o['eraserMode'] === 'area' || o['eraserMode'] === 'stroke' ? o['eraserMode'] : d.eraserMode,
+    eraserSize: width(o['eraserSize'], WIDTHS.eraser, d.eraserSize),
+    pressure: typeof o['pressure'] === 'boolean' ? o['pressure'] : d.pressure,
+  }
+}
+
+function readSaved(): InkPreferences {
+  try {
+    return parseInkPreferences(JSON.parse(localStorage.getItem(INK_STORAGE_KEY) ?? 'null'))
+  } catch {
+    return parseInkPreferences(null)
+  }
+}
+
+export const useInkStore = defineStore('ink', () => {
+  const saved = readSaved()
+  const tool = ref<Tool>(saved.tool)
+  const pen = reactive(saved.pen)
+  const highlighter = reactive(saved.highlighter)
+  const eraserMode = ref<EraserMode>(saved.eraserMode)
+  const eraserSize = ref(saved.eraserSize)
+  const pressure = ref(saved.pressure)
+
+  watch([tool, pen, highlighter, eraserMode, eraserSize, pressure], () => {
+    const prefs: InkPreferences = {
+      tool: tool.value,
+      pen: { ...pen },
+      highlighter: { ...highlighter },
+      eraserMode: eraserMode.value,
+      eraserSize: eraserSize.value,
+      pressure: pressure.value,
+    }
+    try {
+      localStorage.setItem(INK_STORAGE_KEY, JSON.stringify(prefs))
+    } catch {
+      // Storage full or unavailable: the preference just does not survive a restart.
+    }
+  })
+
+  return { tool, pen, highlighter, eraserMode, eraserSize, pressure }
+})

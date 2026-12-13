@@ -4,6 +4,8 @@
  * (before the user's rotation), so they are drawn through `pageTransform`.
  */
 
+import { toRaw } from 'vue'
+import { highlighterBlend, strokeOutline, type Point } from '@shared/ink'
 import type { PageRotation, StrokeObject } from '@shared/notebook'
 import type { PageSize } from '@shared/page-template'
 
@@ -33,25 +35,101 @@ export function pageTransform(
 }
 
 /**
- * Draws committed strokes as plain polylines. A placeholder until the ink card brings the
- * pressure-aware renderer; good enough to see existing annotations while navigating.
+ * The inverse of `pageTransform`: where a point of the page box (`x`, `y` in the same units as
+ * `boxWidth` and `boxHeight`) falls on the unrotated page, in points. Kept inside the page.
  */
+export function toPagePoint(
+  x: number,
+  y: number,
+  size: PageSize,
+  rotation: PageRotation | number,
+  boxWidth: number,
+  boxHeight: number,
+): [number, number] {
+  const [shownWidth] = rotatedSize(size, rotation)
+  const scale = boxWidth / shownWidth
+  const angle = (-rotation * Math.PI) / 180
+  const dx = x - boxWidth / 2
+  const dy = y - boxHeight / 2
+  const clamp = (value: number, max: number): number => Math.min(Math.max(value, 0), max)
+  return [
+    clamp((dx * Math.cos(angle) - dy * Math.sin(angle)) / scale + size[0] / 2, size[0]),
+    clamp((dx * Math.sin(angle) + dy * Math.cos(angle)) / scale + size[1] / 2, size[1]),
+  ]
+}
+
+/** Outlines already computed. Strokes are immutable, so an entry never goes stale. */
+const outlines = new WeakMap<StrokeObject, Point[]>()
+
+function outlineOf(stroke: StrokeObject): Point[] {
+  const raw = toRaw(stroke)
+  let outline = outlines.get(raw)
+  if (!outline) {
+    outline = strokeOutline(raw)
+    outlines.set(raw, outline)
+  }
+  return outline
+}
+
+type FillContext = Pick<
+  CanvasRenderingContext2D,
+  'beginPath' | 'moveTo' | 'quadraticCurveTo' | 'closePath' | 'fill' | 'fillStyle'
+>
+
+/** Fills an outline given in page points, smoothing through the middle of each edge. */
+export function fillOutline(
+  ctx: FillContext,
+  outline: readonly Point[],
+  color: string,
+  scale: number,
+): void {
+  if (outline.length < 3) return
+  const last = outline[outline.length - 1]!
+  ctx.fillStyle = color
+  ctx.beginPath()
+  ctx.moveTo(((last[0] + outline[0]![0]) / 2) * scale, ((last[1] + outline[0]![1]) / 2) * scale)
+  outline.forEach(([x, y], i) => {
+    const next = outline[(i + 1) % outline.length]!
+    ctx.quadraticCurveTo(
+      x * scale,
+      y * scale,
+      ((x + next[0]) / 2) * scale,
+      ((y + next[1]) / 2) * scale,
+    )
+  })
+  ctx.closePath()
+  ctx.fill()
+}
+
+/** Draws strokes in the order given. The caller sets up the transform and the blend mode. */
 export function drawStrokes(
-  ctx: CanvasRenderingContext2D,
+  ctx: FillContext,
   strokes: readonly StrokeObject[],
   scale: number,
 ): void {
-  ctx.lineCap = 'round'
-  ctx.lineJoin = 'round'
-  for (const stroke of strokes) {
-    const [first, ...rest] = stroke.points
-    if (!first) continue
-    ctx.strokeStyle = stroke.color
-    ctx.lineWidth = Math.max(stroke.width * scale, 0.75)
-    ctx.beginPath()
-    ctx.moveTo(first[0] * scale, first[1] * scale)
-    for (const [x, y] of rest) ctx.lineTo(x * scale, y * scale)
-    if (rest.length === 0) ctx.lineTo(first[0] * scale + 0.01, first[1] * scale)
-    ctx.stroke()
-  }
+  for (const stroke of strokes) fillOutline(ctx, outlineOf(stroke), stroke.color, scale)
+}
+
+/**
+ * Draws a page's ink onto a canvas that already holds the page: highlighters first, blended with
+ * the paper so the text stays readable, then the pen on top.
+ */
+export function drawInk(
+  ctx: FillContext & Pick<CanvasRenderingContext2D, 'globalCompositeOperation'>,
+  strokes: readonly StrokeObject[],
+  scale: number,
+  paper?: string,
+): void {
+  ctx.globalCompositeOperation = highlighterBlend(paper)
+  drawStrokes(
+    ctx,
+    strokes.filter((s) => s.tool === 'highlighter'),
+    scale,
+  )
+  ctx.globalCompositeOperation = 'source-over'
+  drawStrokes(
+    ctx,
+    strokes.filter((s) => s.tool === 'pen'),
+    scale,
+  )
 }

@@ -5,8 +5,8 @@
  * Space+drag or the middle button.
  *
  * Only the pages near the viewport are mounted. Each mounted page stacks its layers: the page
- * bitmap and committed ink (`PageCanvas`), the active stroke canvas and the objects layer (both
- * empty until the ink and objects cards fill them).
+ * bitmap and committed ink (`PageCanvas`), the objects layer (empty until the objects cards fill
+ * it) and the drawing surface (`InkLayer`). With the hand tool, dragging moves the pages.
  */
 import {
   ChevronDown,
@@ -16,8 +16,18 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-vue-next'
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  reactive,
+  ref,
+  shallowRef,
+  watch,
+} from 'vue'
 import { useI18n } from 'vue-i18n'
+import type { StrokeObject } from '@shared/notebook'
 import {
   Button,
   DropdownMenu,
@@ -44,14 +54,18 @@ import {
   ZOOM_PRESETS,
   type ViewerLayout,
 } from '@/lib/viewer-layout'
+import { useInkStore } from '@/stores/ink'
 import { useNotebookStore } from '@/stores/notebook'
 import { useViewerStore, type ViewMode, type ZoomMode } from '@/stores/viewer'
+import InkLayer from './InkLayer.vue'
+import InkToolbar from './InkToolbar.vue'
 import PageCanvas from './PageCanvas.vue'
 
 const { t } = useI18n()
 const notebook = useNotebookStore()
 const viewer = useViewerStore()
-const { sizes, strokesByPage } = useViewerContext()
+const ink = useInkStore()
+const { renderer, sizes, strokesByPage } = useViewerContext()
 
 const scroller = ref<HTMLElement | null>(null)
 const viewport = reactive({ width: 0, height: 0, scrollTop: 0, scrollLeft: 0 })
@@ -89,6 +103,14 @@ const layout = computed<ViewerLayout>(() =>
   ),
 )
 
+const NO_STROKES: StrokeObject[] = []
+/** The page being erased, as it would look if the gesture ended now. */
+const erasing = shallowRef<{ page: string; strokes: StrokeObject[] } | null>(null)
+
+function preview(page: string, strokes: StrokeObject[] | null): void {
+  erasing.value = strokes ? { page, strokes } : null
+}
+
 /** Mounted pages: the visible ones plus one screen above and below. */
 const mounted = computed(() => {
   const [start, end] = visibleRange(
@@ -100,7 +122,9 @@ const mounted = computed(() => {
   return layout.value.rects.slice(start, end).map((rect) => {
     const index = laidOut.value[rect.index]!
     const page = pages.value[index]!
-    return { rect, index, page, strokes: strokesByPage.value.get(page.id) ?? [] }
+    const strokes = strokesByPage.value.get(page.id) ?? NO_STROKES
+    const shown = erasing.value?.page === page.id ? erasing.value.strokes : strokes
+    return { rect, index, page, strokes, shown, size: renderer.baseSize(page) }
   })
 })
 
@@ -304,7 +328,10 @@ function onPointerDown(event: PointerEvent): void {
     if (touches.size === 2) pinch = { distance: touchDistance(), zoom: zoom.value }
     return
   }
-  if (event.button === 1 || (event.button === 0 && spaceHeld.value)) {
+  // The drawing surface took the press.
+  if (event.defaultPrevented) return
+  const hand = spaceHeld.value || ink.tool === 'hand'
+  if (event.button === 1 || (event.button === 0 && hand)) {
     event.preventDefault()
     el.setPointerCapture(event.pointerId)
     pan = {
@@ -434,11 +461,14 @@ defineExpose({ zoomTo, goToPage })
 
 <template>
   <div class="viewer">
+    <div v-if="pageCount > 0" class="viewer__tools">
+      <InkToolbar />
+    </div>
     <div
       ref="scroller"
       class="viewer__scroller"
       :class="{
-        'viewer__scroller--grab': spaceHeld && !panning,
+        'viewer__scroller--grab': (spaceHeld || ink.tool === 'hand') && !panning,
         'viewer__scroller--grabbing': panning,
       }"
       tabindex="0"
@@ -478,12 +508,19 @@ defineExpose({ zoomTo, goToPage })
             :page="item.page"
             :width="item.rect.width"
             :height="item.rect.height"
-            :strokes="item.strokes"
+            :strokes="item.shown"
           />
-          <!-- Active stroke layer: the stroke being drawn (ink card). -->
-          <canvas class="viewer__layer" aria-hidden="true" />
           <!-- Objects layer: shapes, text and other objects (objects cards). -->
           <div class="viewer__layer" aria-hidden="true" />
+          <InkLayer
+            :page="item.page"
+            :strokes="item.strokes"
+            :size="item.size"
+            :width="item.rect.width"
+            :height="item.rect.height"
+            :panning="spaceHeld"
+            @preview="preview(item.page.id, $event)"
+          />
         </div>
       </div>
     </div>
@@ -555,11 +592,22 @@ defineExpose({ zoomTo, goToPage })
   flex: 1;
   min-width: 0;
   min-height: 0;
+  background: var(--color-canvas);
 }
 
+.viewer__tools {
+  position: absolute;
+  top: var(--space-2);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1;
+  white-space: nowrap;
+}
+
+/* The pages start under the tools, so no part of a page is ever hidden behind them. */
 .viewer__scroller {
   position: absolute;
-  inset: 0;
+  inset: var(--space-12) 0 0;
   overflow: auto;
   background: var(--color-canvas);
   /* One finger scrolls natively; two-finger pinch is handled as zoom. */

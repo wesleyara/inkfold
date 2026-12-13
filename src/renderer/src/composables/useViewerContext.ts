@@ -86,13 +86,20 @@ export function provideViewerContext(): ViewerContext {
     return displayedSizes(pages.value, (page) => renderer.baseSize(page))
   })
 
-  const strokesByPage = computed(() => {
+  /** A page whose strokes did not change keeps its list, so only edited pages redraw. */
+  const strokesByPage = computed<Map<string, StrokeObject[]>>((previous) => {
     const map = new Map<string, StrokeObject[]>()
     for (const object of notebook.board?.objects ?? []) {
       if (!isStroke(object)) continue
       const list = map.get(object.page)
       if (list) list.push(object)
       else map.set(object.page, [object])
+    }
+    for (const [page, list] of map) {
+      const old = previous?.get(page)
+      if (old && old.length === list.length && old.every((s, i) => s === list[i])) {
+        map.set(page, old)
+      }
     }
     return map
   })
