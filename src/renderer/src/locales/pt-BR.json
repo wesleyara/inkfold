@@ -121,6 +121,11 @@
     "moveDown": "Mover para baixo",
     "delete": "Apagar página | Apagar página | Apagar {count} páginas"
   },
+  "closePrompt": {
+    "title": "Salvar as alterações antes de fechar?",
+    "description": "Se você não salvar, as últimas alterações serão perdidas.",
+    "discard": "Não salvar"
+  },
   "errors": {
     "openTitle": "Não foi possível abrir o caderno",
     "notFound": "O arquivo foi movido ou excluído.",

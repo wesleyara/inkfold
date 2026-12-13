@@ -41,7 +41,8 @@ Aliases: `@` = `src/renderer/src`, `@shared` = `src/shared`.
 ## Architecture rules
 
 - Renderer has no Node access. Anything system-level goes through IPC: add the channel to
-  `IpcInvokeMap` and `IPC_CHANNELS` in `src/shared/ipc.ts`, handle it in `electron/main/ipc.ts`,
+  `IpcInvokeMap` and `IPC_CHANNELS` in `src/shared/ipc.ts` (main -> renderer events go in
+  `IpcEventMap`), handle it in `electron/main/ipc.ts`,
   expose it in the preload and `InkfoldApi`. See [docs/architecture.md](docs/architecture.md).
 - Window: `contextIsolation`, `sandbox`, no `nodeIntegration`. Never loosen these.
 - Page rendering is layered: PDF bitmap, committed ink (vectors), active stroke canvas, objects.
@@ -137,3 +138,10 @@ e2e spec. See the `testing` skill.
   Alt+Up/Down, Delete, Mod+A. Global in `App.vue` (not in text fields): Mod+Z, Mod+Shift+Z / Mod+Y,
   Mod+D, Mod+] / Mod+[ (rotate; Mod+R would hit the default menu's reload). Undo/redo buttons in the
   notebook header. Deleted pages keep their source listed in `board.json` so undo works.
+- **Saving on close (F1):** closing the window or quitting asks the renderer first
+  (`app:before-close` / `app:close-reply`, `electron/main/close-guard.ts`,
+  `composables/useCloseGuard.ts`). `notebookStore.flush()` writes pending changes and waits for saves
+  in progress; a never-saved notebook with changes (or a failed save) opens
+  `UnsavedChangesDialog.vue`. A renderer that does not acknowledge within 5 s is closed anyway. E2E
+  tests destroy the windows on teardown to skip the dialog. See
+  [docs/architecture.md](docs/architecture.md#closing-the-window).

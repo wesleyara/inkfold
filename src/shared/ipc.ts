@@ -55,8 +55,23 @@ export interface RecentNotebook {
   exists: boolean
 }
 
+/**
+ * Answer to a close request: `wait` acknowledges it (the renderer is alive and is saving or asking
+ * the user), `close` lets the window close, `cancel` keeps it open.
+ */
+export type CloseReply = 'wait' | 'close' | 'cancel'
+
+/** Event channels: main -> renderer, no response. */
+export interface IpcEventMap {
+  /** The window is closing or the app is quitting; answer with `app:close-reply`. */
+  'app:before-close': { args: [requestId: number] }
+}
+
+export type IpcEventChannel = keyof IpcEventMap
+
 /** Invoke channels: renderer -> main, with a response. */
 export interface IpcInvokeMap {
+  'app:close-reply': { args: [requestId: number, reply: CloseReply]; result: void }
   'dialog:open-file': { args: [options?: OpenFileOptions]; result: string | null }
   'dialog:save-file': { args: [options?: SaveFileOptions]; result: string | null }
   /** Lets the user pick one or more PDFs; an empty list when cancelled. */
@@ -84,6 +99,7 @@ export interface IpcInvokeMap {
 export type IpcChannel = keyof IpcInvokeMap
 
 export const IPC_CHANNELS = [
+  'app:close-reply',
   'dialog:open-file',
   'dialog:save-file',
   'dialog:open-pdfs',
@@ -103,6 +119,9 @@ export const IPC_CHANNELS = [
 
 /** API exposed to the renderer as `window.api` via contextBridge. */
 export interface InkfoldApi {
+  /** Calls `handler` when the window wants to close; returns a function that unsubscribes. */
+  onBeforeClose(handler: (requestId: number) => void): () => void
+  replyClose(requestId: number, reply: CloseReply): Promise<void>
   openFileDialog(options?: OpenFileOptions): Promise<string | null>
   saveFileDialog(options?: SaveFileOptions): Promise<string | null>
   openPdfsDialog(): Promise<string[]>

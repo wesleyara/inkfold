@@ -121,6 +121,11 @@
     "moveDown": "Move down",
     "delete": "Delete page | Delete page | Delete {count} pages"
   },
+  "closePrompt": {
+    "title": "Save changes before closing?",
+    "description": "If you don't save, your latest changes will be lost.",
+    "discard": "Don't save"
+  },
   "errors": {
     "openTitle": "Could not open the notebook",
     "notFound": "The file was moved or deleted.",

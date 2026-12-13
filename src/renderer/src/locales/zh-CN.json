@@ -121,6 +121,11 @@
     "moveDown": "下移",
     "delete": "删除页面 | 删除页面 | 删除 {count} 页"
   },
+  "closePrompt": {
+    "title": "关闭前要保存更改吗？",
+    "description": "如果不保存，最近的更改将会丢失。",
+    "discard": "不保存"
+  },
   "errors": {
     "openTitle": "无法打开笔记本",
     "notFound": "文件已被移动或删除。",

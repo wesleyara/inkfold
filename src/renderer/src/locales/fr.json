@@ -121,6 +121,11 @@
     "moveDown": "Descendre",
     "delete": "Supprimer la page | Supprimer la page | Supprimer {count} pages"
   },
+  "closePrompt": {
+    "title": "Enregistrer les modifications avant de fermer ?",
+    "description": "Sans enregistrement, vos dernières modifications seront perdues.",
+    "discard": "Ne pas enregistrer"
+  },
   "errors": {
     "openTitle": "Impossible d'ouvrir le carnet",
     "notFound": "Le fichier a été déplacé ou supprimé.",
