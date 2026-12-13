@@ -13,15 +13,23 @@ import {
   PDFArray,
   PDFDocument,
   PDFName,
+  PDFNull,
   popGraphicsState,
   pushGraphicsState,
   setFillingRgbColor,
   setGraphicsState,
+  type PDFEmbeddedPage,
   type PDFOperator,
   type PDFPage,
 } from 'pdf-lib'
 import { highlighterBlend, outlinePath, strokeOutline, type Point } from './ink'
-import { isStroke, type Board, type NotebookPage, type StrokeObject } from './notebook'
+import {
+  isStroke,
+  type BlankPage,
+  type Board,
+  type NotebookPage,
+  type StrokeObject,
+} from './notebook'
 import { parseHex } from './page-template'
 import { drawTemplateOnPdfPage } from './page-template-pdf'
 
@@ -122,22 +130,28 @@ const rightAngle = (angle: number): number => (angle % 90 === 0 ? ((angle % 360)
 /** Lets the UI paint and a cancel click arrive between two pages. */
 const yieldToUi = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 0))
 
+/**
+ * A path coordinate to 0.01 pt, the precision ink is saved with: finer digits are invisible and
+ * would be most of the bytes of an inked PDF.
+ */
+const coordinate = (value: number): number => Math.round(value * 100) / 100
+
 /** Fill operators of one stroke, in ink coordinates. */
 function strokeOperators(outline: readonly Point[]): PDFOperator[] {
   const path = outlinePath(outline)
   if (!path) return []
   let [x, y] = path.start
-  const operators = [moveTo(x, y)]
+  const operators = [moveTo(coordinate(x), coordinate(y))]
   for (const { control, end } of path.curves) {
     // PDF has only cubic curves: the same quadratic, with its two control points.
     operators.push(
       appendBezierCurve(
-        x + (2 / 3) * (control[0] - x),
-        y + (2 / 3) * (control[1] - y),
-        end[0] + (2 / 3) * (control[0] - end[0]),
-        end[1] + (2 / 3) * (control[1] - end[1]),
-        end[0],
-        end[1],
+        coordinate(x + (2 / 3) * (control[0] - x)),
+        coordinate(y + (2 / 3) * (control[1] - y)),
+        coordinate(end[0] + (2 / 3) * (control[0] - end[0])),
+        coordinate(end[1] + (2 / 3) * (control[1] - end[1])),
+        coordinate(end[0]),
+        coordinate(end[1]),
       ),
     )
     ;[x, y] = end
@@ -211,6 +225,20 @@ async function loadSource(bytes: Uint8Array, name: string): Promise<PDFDocument>
 }
 
 /**
+ * Empties the pages of `document` that are not in `wanted`. Links, form fields and article threads
+ * refer to other pages and `copyPages` follows them, so a few pages of a book with a table of
+ * contents would bring the whole book along. Those targets are not in the exported PDF anyway.
+ */
+function dropOtherPages(document: PDFDocument, wanted: readonly number[]): void {
+  // `getPages` caches the list, so `copyPages` still finds the wanted pages afterwards.
+  const pages = document.getPages()
+  const kept = new Set(wanted.map((index) => pages[index]?.ref))
+  for (const { ref } of pages) {
+    if (!kept.has(ref)) document.context.assign(ref, PDFNull)
+  }
+}
+
+/**
  * Copies the PDF pages among `pages` into `target`, one call per source so that fonts and images
  * shared between pages are stored once. Returns them by their index in `pages`.
  */
@@ -233,10 +261,9 @@ async function copySourcePages(
     signal?.throwIfAborted()
     let result: PDFPage[]
     try {
-      result = await target.copyPages(
-        document,
-        wanted.map((w) => w.sourceIndex),
-      )
+      const indices = wanted.map((w) => w.sourceIndex)
+      dropOtherPages(document, indices)
+      result = await target.copyPages(document, indices)
     } catch {
       throw new ExportError('source', source.name)
     }
@@ -245,6 +272,26 @@ async function copySourcePages(
     signal?.throwIfAborted()
   }
   return copied
+}
+
+/**
+ * Draws the paper and pattern of blank pages. Equal pages share one form XObject, so the pattern
+ * (hundreds of marks) is stored once however many pages use it.
+ */
+function templateDrawer(target: PDFDocument) {
+  const forms = new Map<string, PDFEmbeddedPage>()
+  return async (page: PDFPage, blank: BlankPage): Promise<void> => {
+    const { size, template, background, spacing } = blank
+    const key = JSON.stringify([size, template, background, spacing])
+    let form = forms.get(key)
+    if (!form) {
+      const scratch = (await PDFDocument.create()).addPage([...size])
+      drawTemplateOnPdfPage(scratch, size, template, background, spacing)
+      form = await target.embedPage(scratch)
+      forms.set(key, form)
+    }
+    page.drawPage(form)
+  }
 }
 
 /**
@@ -271,13 +318,14 @@ export async function exportPdf(input: ExportInput): Promise<Uint8Array> {
   const target = await PDFDocument.create()
   onProgress?.({ stage: 'pages', done: 0, total: pages.length })
   const copied = await copySourcePages(target, pages, input)
+  const drawTemplate = templateDrawer(target)
 
   for (const [index, page] of pages.entries()) {
     const output = copied.get(index)
     const ink = strokes.get(page.id)
     if (page.type === 'blank') {
       const added = target.addPage([...page.size])
-      drawTemplateOnPdfPage(added, page.size, page.template, page.background, page.spacing)
+      await drawTemplate(added, page)
       const [width, height] = page.size
       const box = { x0: 0, y0: 0, x1: width, y1: height }
       if (ink) drawInkOnPdfPage(added, ink, inkMatrix(box, 0), page.background)
