@@ -67,6 +67,22 @@
     "errorInvalid": "{name} ist kein gültiges PDF oder beschädigt.",
     "failed": "Die Seiten konnten nicht importiert werden. Versuche es erneut."
   },
+  "export": {
+    "action": "PDF exportieren",
+    "title": "Als PDF exportieren",
+    "pages": "Seiten",
+    "scope_all": "Alle Seiten",
+    "scope_range": "Ein Seitenbereich",
+    "annotations": "Anmerkungen einschließen",
+    "confirm": "Exportieren | 1 Seite exportieren | {count} Seiten exportieren",
+    "progress": "Seite {current} von {total} wird vorbereitet…",
+    "saving": "Datei wird geschrieben…",
+    "done": "Exportiert nach {path}",
+    "rangeOutOfRange": "„{part}“ liegt außerhalb dieses Notizbuchs mit {count} Seiten.",
+    "errorProtected": "{name} ist gegen Änderungen geschützt. Inkfold kann Seiten aus geschützten PDFs noch nicht exportieren.",
+    "errorSource": "{name} konnte nicht gelesen werden, daher wurde das Notizbuch nicht exportiert.",
+    "failed": "Das PDF konnte nicht exportiert werden: {message}"
+  },
   "blank": {
     "action": "Leere Seite",
     "addAnother": "Weitere Seite hinzufügen",
