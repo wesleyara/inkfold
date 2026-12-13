@@ -23,6 +23,27 @@
     "missing": "File not found",
     "removeFromList": "Remove from list"
   },
+  "recents": {
+    "more": "More actions for {name}",
+    "open": "Open",
+    "reveal": "Show in folder",
+    "rename": "Rename…",
+    "duplicate": "Duplicate",
+    "copyPath": "Copy path",
+    "trash": "Move to trash…",
+    "copyName": "{name} (copy)",
+    "renameTitle": "Rename notebook",
+    "name": "Name",
+    "renameConfirm": "Rename",
+    "nameInvalid": "This name cannot be used for a file.",
+    "nameExists": "A file with this name already exists in the folder.",
+    "renameFailed": "Could not rename the notebook: {message}",
+    "duplicateFailed": "Could not duplicate the notebook: {message}",
+    "trashTitle": "Move to trash?",
+    "trashDescription": "“{name}” will be moved to the system trash. You can restore it from there.",
+    "trashConfirm": "Move to trash",
+    "trashFailed": "Could not move the notebook to the trash: {message}"
+  },
   "settings": {
     "language": "Language",
     "followSystem": "System default ({language})"

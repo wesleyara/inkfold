@@ -23,6 +23,27 @@
     "missing": "Archivo no encontrado",
     "removeFromList": "Quitar de la lista"
   },
+  "recents": {
+    "more": "Más acciones para {name}",
+    "open": "Abrir",
+    "reveal": "Mostrar en la carpeta",
+    "rename": "Cambiar nombre…",
+    "duplicate": "Duplicar",
+    "copyPath": "Copiar ruta",
+    "trash": "Mover a la papelera…",
+    "copyName": "{name} (copia)",
+    "renameTitle": "Cambiar el nombre del cuaderno",
+    "name": "Nombre",
+    "renameConfirm": "Cambiar nombre",
+    "nameInvalid": "Este nombre no se puede usar en un archivo.",
+    "nameExists": "Ya existe un archivo con este nombre en la carpeta.",
+    "renameFailed": "No se pudo cambiar el nombre del cuaderno: {message}",
+    "duplicateFailed": "No se pudo duplicar el cuaderno: {message}",
+    "trashTitle": "¿Mover a la papelera?",
+    "trashDescription": "“{name}” se moverá a la papelera del sistema. Puedes restaurarlo desde allí.",
+    "trashConfirm": "Mover a la papelera",
+    "trashFailed": "No se pudo mover el cuaderno a la papelera: {message}"
+  },
   "settings": {
     "language": "Idioma",
     "followSystem": "Predeterminado del sistema ({language})"

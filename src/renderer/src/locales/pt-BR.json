@@ -23,6 +23,27 @@
     "missing": "Arquivo não encontrado",
     "removeFromList": "Remover da lista"
   },
+  "recents": {
+    "more": "Mais ações para {name}",
+    "open": "Abrir",
+    "reveal": "Mostrar na pasta",
+    "rename": "Renomear…",
+    "duplicate": "Duplicar",
+    "copyPath": "Copiar caminho",
+    "trash": "Mover para a lixeira…",
+    "copyName": "{name} (cópia)",
+    "renameTitle": "Renomear caderno",
+    "name": "Nome",
+    "renameConfirm": "Renomear",
+    "nameInvalid": "Este nome não pode ser usado em um arquivo.",
+    "nameExists": "Já existe um arquivo com este nome na pasta.",
+    "renameFailed": "Não foi possível renomear o caderno: {message}",
+    "duplicateFailed": "Não foi possível duplicar o caderno: {message}",
+    "trashTitle": "Mover para a lixeira?",
+    "trashDescription": "“{name}” será movido para a lixeira do sistema. Você pode restaurá-lo de lá.",
+    "trashConfirm": "Mover para a lixeira",
+    "trashFailed": "Não foi possível mover o caderno para a lixeira: {message}"
+  },
   "settings": {
     "language": "Idioma",
     "followSystem": "Padrão do sistema ({language})"

@@ -7,7 +7,12 @@
 
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import type { NotebookHandle, OpenNotebookResult, SaveNotebookResult } from '@shared/ipc'
+import type {
+  NotebookFileResult,
+  NotebookHandle,
+  OpenNotebookResult,
+  SaveNotebookResult,
+} from '@shared/ipc'
 import {
   createEmptyBoard,
   NotebookFormatError,
@@ -90,6 +95,27 @@ export function createNotebookService(deps: NotebookServiceDeps = {}) {
         }
       })
       session.queue = run
+      return run
+    },
+
+    /**
+     * Runs `move`, which renames or trashes the file at `path`, after the pending saves of the
+     * notebooks open from it, then points them at the new path (`null`: the file is gone).
+     */
+    async relocate(
+      path: string,
+      move: () => Promise<NotebookFileResult>,
+      keepPath: boolean,
+    ): Promise<NotebookFileResult> {
+      const open = [...sessions.values()].filter((session) => session.path === path)
+      const run = Promise.all(open.map((session) => session.queue)).then(async () => {
+        const result = await move()
+        if (result.ok) {
+          for (const session of open) session.path = keepPath ? result.path : null
+        }
+        return result
+      })
+      for (const session of open) session.queue = run.catch(() => {})
       return run
     },
 

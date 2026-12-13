@@ -104,6 +104,13 @@ e2e spec. See the `testing` skill.
   start screen with recent notebooks (thumbnail via pdf.js in `lib/thumbnail.ts`); notebook screen
   shell (`NotebookPage.vue`). Shortcuts Mod+N/O/S/Shift+S in `App.vue`. E2E tests stub native
   dialogs with `app.evaluate`.
+- **Recent notebook menu (F1):** `RecentNotebookCard.vue` opens one list of entries
+  (`RecentMenuItems.vue`) on right click, on the "⋯" button and on Shift+F10 / the menu key; rename
+  and trash confirm in dialogs hosted by `HomePage.vue`. `electron/main/recent-actions.ts` acts
+  only on files in the recent list; `notebook-files.ts` renames and duplicates with a hard link (or
+  exclusive copy), so no file is ever replaced; trash is `shell.trashItem`, never a delete. Open
+  sessions follow a rename (`notebooks.relocate`). Name rules in `src/shared/notebook-name.ts`; a
+  missing file only offers "Copy path" and "Remove from list".
 - **Opening from the system (F1):** single instance; `electron/main/open-request.ts` reads the file
   from the command line (first start and second ones) and `composables/useOpenRequests.ts` opens it,
   keeping unsaved changes. The archive starts with an uncompressed `mimetype` entry

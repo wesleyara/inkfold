@@ -1,11 +1,12 @@
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { app, BrowserWindow, dialog, ipcMain } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron'
 import type { CloseReply, IpcChannel, IpcInvokeMap } from '@shared/ipc'
 import { isAppLocale } from '@shared/locales'
 import { NOTEBOOK_EXTENSION } from '@shared/notebook'
 import { sanitizePreferences } from '@shared/preferences'
 import { writeFileAtomic } from './atomic-write'
+import { createRecentActions } from './recent-actions'
 import { createNotebookService } from './notebook-service'
 import { createRecentsStore } from './recents'
 import { createSettingsStore } from './settings'
@@ -122,6 +123,19 @@ export function registerIpcHandlers({ onCloseReply, takeOpenRequest }: IpcHandle
   handle('recents:list', () => recents.list())
   handle('recents:remove', (path) => recents.remove(path))
   handle('recents:set-thumbnail', (path, dataUrl) => recents.setThumbnail(path, dataUrl))
+
+  const actions = createRecentActions({
+    recents,
+    notebooks,
+    trash: (path) => shell.trashItem(path),
+    reveal: (path) => shell.showItemInFolder(path),
+    copy: (text) => clipboard.writeText(text),
+  })
+  handle('recents:reveal', (path) => actions.reveal(path))
+  handle('recents:copy-path', (path) => actions.copyPath(path))
+  handle('notebook:rename', (path, name) => actions.rename(path, name))
+  handle('notebook:duplicate', (path, copyName) => actions.duplicate(path, copyName))
+  handle('notebook:trash', (path) => actions.trash(path))
 }
 
 /** Linux save dialogs do not add the extension from the filter. */

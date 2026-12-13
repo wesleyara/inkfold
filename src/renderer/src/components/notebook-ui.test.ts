@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { TooltipProvider } from 'reka-ui'
 import { describe, expect, it } from 'vitest'
 import { defineComponent, h } from 'vue'
@@ -49,6 +49,45 @@ describe('RecentNotebookCard', () => {
     )
     expect(wrapper.text()).toContain('File not found')
     expect(wrapper.find('img').exists()).toBe(false)
+    wrapper.unmount()
+  })
+})
+
+describe('RecentNotebookCard menu', () => {
+  const items = (): HTMLElement[] => [
+    ...document.querySelectorAll<HTMLElement>('[role="menuitem"]'),
+  ]
+  const enabled = (): string[] =>
+    items()
+      .filter((item) => !item.hasAttribute('data-disabled'))
+      .map((item) => item.textContent!.trim())
+
+  it.each([
+    ['the menu key', { key: 'ContextMenu' }],
+    ['Shift+F10', { key: 'F10', shiftKey: true }],
+  ])('opens with %s and reports the chosen action', async (_label, key) => {
+    const events: string[] = []
+    const wrapper = mountWithApp(() =>
+      h(RecentNotebookCard, { item: recent, onRename: () => events.push('rename') }),
+    )
+    await wrapper.get('.recent__open').trigger('keydown', key)
+    await flushPromises()
+    expect(items()).toHaveLength(7)
+    items()
+      .find((item) => item.textContent!.includes('Rename'))!
+      .click()
+    await flushPromises()
+    expect(events).toEqual(['rename'])
+    wrapper.unmount()
+  })
+
+  it('only offers the list and path actions for a missing file', async () => {
+    const wrapper = mountWithApp(() =>
+      h(RecentNotebookCard, { item: { ...recent, exists: false } }),
+    )
+    await wrapper.get('.recent__open').trigger('keydown', { key: 'ContextMenu' })
+    await flushPromises()
+    expect(enabled()).toEqual(['Copy path', 'Remove from list'])
     wrapper.unmount()
   })
 })
