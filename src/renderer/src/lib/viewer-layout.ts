@@ -155,6 +155,19 @@ export function fitPageZoom(
   return clampZoom(Math.min(byWidth, byHeight))
 }
 
+/**
+ * Zoom factor for one Ctrl+wheel event, `deltaY` already in pixels.
+ *
+ * Chromium reports a trackpad pinch as Ctrl+wheel events with small fractional deltas, scaled so
+ * that the fingers' scale is `exp(-Σdelta / 100)`: following that keeps the page under the fingers.
+ * A mouse wheel sends whole notches (around 100 px), which that rule would turn into 2.7x jumps,
+ * so those zoom gently instead (about 18% a notch).
+ */
+export function wheelZoomFactor(deltaY: number): number {
+  const pinch = !Number.isInteger(deltaY)
+  return Math.exp(-deltaY / (pinch ? 100 : 500))
+}
+
 /** Next level of `ZOOM_STEPS` above (`1`) or below (`-1`) `zoom`. */
 export function stepZoom(zoom: number, direction: 1 | -1): number {
   const epsilon = 1e-3

@@ -15,6 +15,7 @@ import {
   scrollForAnchor,
   stepZoom,
   visibleRange,
+  wheelZoomFactor,
 } from './viewer-layout'
 
 const options = { gap: 10, padding: 20 }
@@ -120,6 +121,20 @@ describe('zoom levels', () => {
   it('uses 96 CSS px per 72 points at 100%', () => {
     expect(computeLayout([[72, 72]], 1, 0, options).rects[0]!.width).toBe(96)
     expect(PX_PER_POINT).toBeCloseTo(4 / 3)
+  })
+})
+
+describe('wheelZoomFactor', () => {
+  it('follows a trackpad pinch exactly: its fractional deltas add up to -100 ln(scale)', () => {
+    // a 1.5x pinch arrives as many small events
+    const deltas = Array.from({ length: 20 }, () => (-100 * Math.log(1.5)) / 20 + 1e-9)
+    const zoom = deltas.reduce((z, d) => z * wheelZoomFactor(d), 1)
+    expect(zoom).toBeCloseTo(1.5, 3)
+  })
+
+  it('zooms a mouse wheel notch gently, in and out symmetrically', () => {
+    expect(wheelZoomFactor(-100)).toBeCloseTo(1.221, 3)
+    expect(wheelZoomFactor(100) * wheelZoomFactor(-100)).toBeCloseTo(1)
   })
 })
 
