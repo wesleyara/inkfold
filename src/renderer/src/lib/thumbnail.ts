@@ -1,9 +1,10 @@
 /**
- * Small image of a notebook's first page for the recent-notebooks screen: the PDF page (or a
- * plain sheet for blank pages) with the page's strokes drawn on top as simple lines.
+ * Small image of a notebook's first page for the recent-notebooks screen: the PDF page (or the
+ * template of a blank page) with the page's strokes drawn on top as simple lines.
  */
 
 import { isStroke, type Board, type NotebookPage, type StrokeObject } from '@shared/notebook'
+import { drawPageTemplate } from './page-template-canvas'
 
 /** Thumbnail width in CSS pixels (the image is rendered at 2x). */
 export const THUMBNAIL_WIDTH = 160
@@ -84,10 +85,6 @@ export async function renderThumbnail(
     const [w, h] = rotatedSize(page.size[0], page.size[1], page.rotation)
     canvas.width = THUMBNAIL_WIDTH * PIXEL_RATIO
     canvas.height = Math.round((canvas.width * h) / w)
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return null
-    ctx.fillStyle = '#ffffff'
-    ctx.fillRect(0, 0, canvas.width, canvas.height)
   }
 
   const ctx = canvas.getContext('2d')
@@ -99,6 +96,10 @@ export async function renderThumbnail(
   ctx.translate(canvas.width / 2, canvas.height / 2)
   ctx.rotate((page.rotation * Math.PI) / 180)
   ctx.translate((-pageSize[0] * scale) / 2, (-pageSize[1] * scale) / 2)
+  // A blank page's template is drawn in page coordinates, so it turns with the page.
+  if (page.type === 'blank') {
+    drawPageTemplate(ctx, page.size, scale, page.template, page.background, page.spacing)
+  }
   drawStrokes(
     ctx,
     board.objects.filter((o): o is StrokeObject => o.page === page.id && isStroke(o)),

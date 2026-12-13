@@ -40,6 +40,10 @@ export interface BlankPage {
   /** Width and height in PDF points. */
   size: [number, number]
   rotation: PageRotation
+  /** Paper color, `#rrggbb`. White when omitted. */
+  background?: string
+  /** Distance between pattern lines or dots in points. The template's default when omitted. */
+  spacing?: number
 }
 
 export type NotebookPage = PdfPage | BlankPage
@@ -249,13 +253,26 @@ function parsePage(
     ) {
       throw corrupt(`${where}.size must be [width, height] in points`)
     }
-    return {
+    const page: BlankPage = {
       id,
       type: 'blank',
       template: p['template'],
       size: [size[0] as number, size[1] as number],
       rotation,
     }
+    if (p['background'] !== undefined) {
+      if (typeof p['background'] !== 'string' || !/^#[0-9a-f]{6}$/i.test(p['background'])) {
+        throw corrupt(`${where}.background must be a #rrggbb color`)
+      }
+      page.background = p['background']
+    }
+    if (p['spacing'] !== undefined) {
+      if (!isFiniteNumber(p['spacing']) || p['spacing'] <= 0) {
+        throw corrupt(`${where}.spacing must be a positive number`)
+      }
+      page.spacing = p['spacing']
+    }
+    return page
   }
   throw corrupt(`${where}.type must be "pdf" or "blank"`)
 }

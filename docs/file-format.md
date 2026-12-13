@@ -28,7 +28,15 @@ is stored once. Only sources listed in `board.json` are written.
     // a page taken from a source PDF (sourcePage is 1-based)
     { "id": "…", "type": "pdf", "source": "<source id>", "sourcePage": 3, "rotation": 0 },
     // a blank page with a template; size is [width, height] in PDF points
-    { "id": "…", "type": "blank", "template": "grid", "size": [595.28, 841.89], "rotation": 0 },
+    {
+      "id": "…",
+      "type": "blank",
+      "template": "grid",
+      "size": [595.28, 841.89],
+      "rotation": 0,
+      "background": "#fff8e1", // optional paper color, default white
+      "spacing": 20, // optional distance between lines or dots, in points
+    },
   ],
   "objects": [
     // a pen or highlighter stroke; points are [x, y, pressure] in unrotated page points
@@ -49,17 +57,25 @@ is stored once. Only sources listed in `board.json` are written.
 
 Field rules (checked when a notebook is opened):
 
-| Field         | Rule                                                                                                         |
-| ------------- | ------------------------------------------------------------------------------------------------------------ |
-| `id`          | Non-empty string, unique within its collection.                                                              |
-| `rotation`    | `0`, `90`, `180` or `270` (defaults to `0`).                                                                 |
-| `pdf` page    | `source` must name a source; `sourcePage` between 1 and that source's `pageCount`.                           |
-| `blank` page  | `template` is a non-empty string; both sizes are positive numbers.                                           |
-| object `page` | Must name a page. Order in the array is drawing order.                                                       |
-| `stroke`      | `tool` is `pen` or `highlighter`; `color` is `#rrggbb` or `#rrggbbaa`; `width` > 0.                          |
-| other objects | Object kinds this build does not know are kept untouched, so saving does not lose them.                      |
-| `preferences` | Object; keys are defined by the features that use them.                                                      |
-| collections   | `sources`, `pages`, `objects` and `tags` may be omitted (read as empty); unknown top-level keys are dropped. |
+| Field         | Rule                                                                                                                                   |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`          | Non-empty string, unique within its collection.                                                                                        |
+| `rotation`    | `0`, `90`, `180` or `270` (defaults to `0`).                                                                                           |
+| `pdf` page    | `source` must name a source; `sourcePage` between 1 and that source's `pageCount`.                                                     |
+| `blank` page  | `template` is a non-empty string; both sizes are positive numbers; optional `background` is `#rrggbb` and `spacing` a positive number. |
+| object `page` | Must name a page. Order in the array is drawing order.                                                                                 |
+| `stroke`      | `tool` is `pen` or `highlighter`; `color` is `#rrggbb` or `#rrggbbaa`; `width` > 0.                                                    |
+| other objects | Object kinds this build does not know are kept untouched, so saving does not lose them.                                                |
+| `preferences` | Object; keys are defined by the features that use them (`blankPage`: last blank page options).                                         |
+| collections   | `sources`, `pages`, `objects` and `tags` may be omitted (read as empty); unknown top-level keys are dropped.                           |
+
+### Blank page templates
+
+`template` is one of `plain`, `lined`, `grid`, `dotted` or `millimeter`; an unknown value is drawn as
+`plain`. The pattern is not stored: it is generated from the page size, `spacing` and `background` by
+`buildPattern` in [`src/shared/page-template.ts`](../src/shared/page-template.ts), as vector lines and
+dots in page points. The canvas and the PDF export draw those same primitives. `spacing` only affects
+`lined`, `grid` and `dotted`; `millimeter` is always 1 mm with stronger lines every 5 and 10 mm.
 
 ## Versioning and migrations
 

@@ -60,3 +60,17 @@ export async function renderPageToCanvas(
   canvas.height = Math.round(viewport.height)
   await page.render({ canvas, viewport }).promise
 }
+
+/** Size in points of page `pageNumber` (1-based) as the PDF shows it, before any user rotation. */
+export async function readPdfPageSize(
+  bytes: Uint8Array,
+  pageNumber: number,
+): Promise<[number, number]> {
+  const doc = await loadPdf(bytes)
+  try {
+    const viewport = (await doc.getPage(pageNumber)).getViewport({ scale: 1 })
+    return [viewport.width, viewport.height]
+  } finally {
+    await destroyPdf(doc)
+  }
+}

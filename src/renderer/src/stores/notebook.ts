@@ -9,8 +9,18 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
 import type { InkfoldApi, NotebookHandle, SaveNotebookOptions } from '@shared/ipc'
 import { notebookName, type Board, type NotebookErrorCode } from '@shared/notebook'
+import type { PageSize, PageTemplate } from '@shared/page-template'
+import {
+  addBlankPage,
+  BLANK_PREFERENCE_KEY,
+  displayedSize,
+  neighborIndex,
+  parseBlankOptions,
+  type BlankPageOptions,
+} from '@/lib/blank-pages'
 import { createDebounced } from '@/lib/debounce'
 import { addPdfPages, type InsertPosition, type PdfPageSelection } from '@/lib/import-pages'
+import { readPdfPageSize } from '@/lib/pdf'
 import { renderThumbnail, thumbnailKey } from '@/lib/thumbnail'
 
 /** Quiet time after the last change before an autosave. */
@@ -223,6 +233,61 @@ export const useNotebookStore = defineStore('notebook', () => {
     return index
   }
 
+  /** Options last used to add a blank page in this notebook (or the defaults). */
+  const blankPageOptions = computed(() =>
+    parseBlankOptions(board.value?.preferences[BLANK_PREFERENCE_KEY]),
+  )
+
+  /** Displayed size of the page a new page at `position` sits next to, or `null` if unknown. */
+  async function neighborSize(position: InsertPosition): Promise<PageSize | null> {
+    const current = board.value
+    if (!current) return null
+    const index = neighborIndex(current.pages.length, position, currentPageIndex.value)
+    const page = index === null ? undefined : current.pages[index]
+    if (!page) return null
+    if (page.type === 'blank') return displayedSize(page)
+    const source = current.sources.find((s) => s.id === page.source)
+    const bytes = source ? sources.value[source.hash] : undefined
+    if (!bytes) return null
+    try {
+      return displayedSize(page, await readPdfPageSize(bytes, page.sourcePage))
+    } catch (error) {
+      // An unreadable neighbor must not stop the new page: it falls back to A4.
+      console.warn('Could not read the size of the neighboring page', error)
+      return null
+    }
+  }
+
+  /**
+   * Adds one blank page with a template and remembers `options` as the notebook's defaults.
+   * Returns the index of the new page, or `null` if no notebook is open.
+   */
+  async function insertBlankPage(
+    options: BlankPageOptions,
+    position: InsertPosition,
+  ): Promise<number | null> {
+    if (!board.value) return null
+    // Read before awaiting: the neighbor is the page the user is on right now.
+    const at = currentPageIndex.value
+    const size = await neighborSize(position)
+    const current = board.value
+    if (!current) return null
+    const index = addBlankPage(current, options, position, at, size)
+    current.preferences[BLANK_PREFERENCE_KEY] = { ...options }
+    currentPageIndex.value = index
+    return index
+  }
+
+  /**
+   * Adds a blank page after the current one using the notebook's last options; `template`
+   * overrides the template. This is what the shortcut and the quick menu items do.
+   */
+  async function addBlankPageQuick(template?: PageTemplate): Promise<number | null> {
+    if (!board.value) return null
+    const options = { ...blankPageOptions.value, ...(template ? { template } : {}) }
+    return insertBlankPage(options, board.value.pages.length > 0 ? 'after' : 'end')
+  }
+
   function clearOpenError(): void {
     openError.value = null
   }
@@ -243,6 +308,9 @@ export const useNotebookStore = defineStore('notebook', () => {
     save,
     close,
     importPdfPages,
+    blankPageOptions,
+    insertBlankPage,
+    addBlankPageQuick,
     clearOpenError,
     /** Writes pending autosave changes now (e.g. before the window closes). */
     flush: () => autosave.flush(),

@@ -27,6 +27,7 @@ function onKeydown(event: KeyboardEvent): void {
   const actions: [string, () => unknown][] = [
     ['Mod+N', () => notebook.create()],
     ['Mod+O', () => notebook.open()],
+    ['Mod+Shift+N', () => notebook.isOpen && notebook.addBlankPageQuick()],
     ['Mod+Shift+S', () => notebook.isOpen && notebook.save({ defaultName, saveAs: true })],
     ['Mod+S', () => notebook.isOpen && notebook.save({ defaultName })],
   ]
