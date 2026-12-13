@@ -16,11 +16,14 @@ import {
   type NotebookErrorCode,
 } from '@shared/notebook'
 import { writeFileAtomic } from './atomic-write'
+import { compactSources, type CompactionCache } from './compact-sources'
 import { decodeNotebook, encodeNotebook, sha256 } from './notebook-archive'
 
 interface Session {
   path: string | null
+  /** Whole source PDFs: the file only gets the used pages, but undo can bring others back. */
   sources: Map<string, Uint8Array>
+  compacted: CompactionCache
   /** Saves of one notebook run one after the other, in call order. */
   queue: Promise<unknown>
 }
@@ -45,7 +48,7 @@ export function createNotebookService(deps: NotebookServiceDeps = {}) {
 
   function register(path: string | null, board: Board, sources: Map<string, Uint8Array>) {
     const id = randomUUID()
-    sessions.set(id, { path, sources, queue: Promise.resolve() })
+    sessions.set(id, { path, sources, compacted: new Map(), queue: Promise.resolve() })
     const handle: NotebookHandle = { id, path, board, sources: Object.fromEntries(sources) }
     return handle
   }
@@ -70,14 +73,15 @@ export function createNotebookService(deps: NotebookServiceDeps = {}) {
       return sessions.get(id)?.path ?? null
     },
 
-    /** Validates the board, writes the archive atomically and remembers `path`. */
+    /** Validates the board, writes the compacted archive atomically and remembers `path`. */
     save(id: string, rawBoard: Board, path: string): Promise<SaveNotebookResult> {
       const session = sessions.get(id)
       if (!session) return Promise.resolve({ ok: false, message: `Unknown notebook ${id}` })
       const run = session.queue.then(async (): Promise<SaveNotebookResult> => {
         try {
           const board = parseBoard(rawBoard)
-          await write(path, encodeNotebook({ board, sources: session.sources }))
+          const contents = await compactSources(board, session.sources, session.compacted)
+          await write(path, encodeNotebook(contents))
           session.path = path
           await deps.onUsed?.(path)
           return { ok: true, path }

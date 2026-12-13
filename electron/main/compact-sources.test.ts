@@ -1,0 +1,205 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { degrees, PDFDocument, PDFName } from 'pdf-lib'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { CURRENT_SCHEMA_VERSION, type Board, type NotebookPage } from '@shared/notebook'
+import { compactSources, type CompactionCache } from './compact-sources'
+import { decodeNotebook, encodeNotebook, sha256 } from './notebook-archive'
+
+const fixture = (name: string): Uint8Array =>
+  new Uint8Array(readFileSync(resolve(import.meta.dirname, '../../tests/fixtures', name)))
+
+const long = fixture('long.pdf')
+
+/** A board whose pages take `sourcePages` from each of the given PDFs, in that order. */
+function boardOf(...pdfs: { bytes: Uint8Array; pageCount: number; sourcePages: number[] }[]) {
+  const board: Board = {
+    schemaVersion: CURRENT_SCHEMA_VERSION,
+    sources: pdfs.map((pdf, i) => ({
+      id: `s${i}`,
+      hash: sha256(pdf.bytes),
+      name: `${i}.pdf`,
+      pageCount: pdf.pageCount,
+    })),
+    pages: pdfs.flatMap((pdf, i) =>
+      pdf.sourcePages.map((sourcePage, j): NotebookPage => ({
+        id: `p${i}-${j}`,
+        type: 'pdf',
+        source: `s${i}`,
+        sourcePage,
+        rotation: 0,
+      })),
+    ),
+    objects: [],
+    tags: [],
+    preferences: {},
+  }
+  const sources = new Map(pdfs.map((pdf) => [sha256(pdf.bytes), pdf.bytes]))
+  return { board, sources }
+}
+
+const numbers = (board: Board): number[] =>
+  board.pages.flatMap((page) => (page.type === 'pdf' ? [page.sourcePage] : []))
+
+/** Page n is 100 + n points wide, so copies can be told apart. Every page links to page 1..count. */
+async function numberedPdf(count: number): Promise<Uint8Array> {
+  const document = await PDFDocument.create()
+  const pages = Array.from({ length: count }, (_, i) => document.addPage([101 + i, 200]))
+  pages[1]?.setRotation(degrees(90))
+  pages[1]?.setCropBox(5, 10, 50, 60)
+  for (const page of pages) {
+    page.drawText('x'.repeat(200))
+    const links = pages.map((other) =>
+      document.context.register(
+        document.context.obj({
+          Type: 'Annot',
+          Subtype: 'Link',
+          Rect: [0, 0, 10, 10],
+          Dest: [other.ref, PDFName.of('Fit')],
+        }),
+      ),
+    )
+    page.node.set(PDFName.of('Annots'), document.context.obj(links))
+  }
+  return document.save({ useObjectStreams: false })
+}
+
+async function widths(bytes: Uint8Array): Promise<number[]> {
+  const document = await PDFDocument.load(bytes)
+  return document.getPages().map((page) => page.getSize().width)
+}
+
+afterEach(() => vi.restoreAllMocks())
+
+describe('compactSources', () => {
+  it('keeps the PDF as it is when every page is used', async () => {
+    const pdf = fixture('sample-a.pdf')
+    const { board, sources } = boardOf({ bytes: pdf, pageCount: 3, sourcePages: [3, 1, 2] })
+    const result = await compactSources(board, sources)
+    expect(result.board).toEqual(board)
+    expect(result.sources.get(sha256(pdf))).toBe(pdf)
+  })
+
+  it('leaves out a source no page uses, without needing its bytes', async () => {
+    const { board, sources } = boardOf(
+      { bytes: fixture('sample-a.pdf'), pageCount: 3, sourcePages: [] },
+      { bytes: fixture('sample-b.pdf'), pageCount: 2, sourcePages: [1, 2] },
+    )
+    sources.delete(board.sources[0]!.hash)
+    const result = await compactSources(board, sources)
+    expect(result.board.sources).toEqual([board.sources[1]])
+    expect([...result.sources.keys()]).toEqual([board.sources[1]!.hash])
+  })
+
+  it('writes 3 of 200 pages as a much smaller PDF, keeping the page ids', async () => {
+    const { board, sources } = boardOf({ bytes: long, pageCount: 200, sourcePages: [180, 5, 100] })
+    const original = structuredClone(board)
+    const result = await compactSources(board, sources)
+
+    const [source] = result.board.sources
+    const bytes = result.sources.get(source!.hash)!
+    expect(source).toEqual({ id: 's0', hash: sha256(bytes), name: '0.pdf', pageCount: 3 })
+    expect(bytes.length).toBeLessThan(long.length / 10)
+    expect((await PDFDocument.load(bytes)).getPageCount()).toBe(3)
+    expect(numbers(result.board)).toEqual([3, 1, 2])
+    expect(result.board.pages.map((p) => p.id)).toEqual(['p0-0', 'p0-1', 'p0-2'])
+    // the board in memory is not touched
+    expect(board).toEqual(original)
+    expect(sources.get(board.sources[0]!.hash)).toBe(long)
+  })
+
+  it('copies the right pages, with rotation and crop box, and not the ones they link to', async () => {
+    const pdf = await numberedPdf(30)
+    const { board, sources } = boardOf({ bytes: pdf, pageCount: 30, sourcePages: [9, 2, 9] })
+    const result = await compactSources(board, sources)
+
+    const bytes = result.sources.get(result.board.sources[0]!.hash)!
+    expect(numbers(result.board)).toEqual([2, 1, 2])
+    expect(await widths(bytes)).toEqual([102, 109])
+    const [turned] = (await PDFDocument.load(bytes)).getPages()
+    expect(turned!.getRotation().angle).toBe(90)
+    expect(turned!.getCropBox()).toEqual({ x: 5, y: 10, width: 50, height: 60 })
+    expect(bytes.length).toBeLessThan(pdf.length / 3)
+  })
+
+  it('changes nothing when its own result is compacted again', async () => {
+    const { board, sources } = boardOf({ bytes: long, pageCount: 200, sourcePages: [7, 2] })
+    const once = await compactSources(board, sources)
+    expect(await compactSources(once.board, once.sources)).toEqual(once)
+  })
+
+  it('reuses the cached PDF while the set of used pages stays the same', async () => {
+    const cache: CompactionCache = new Map()
+    const bytesFor = async (sourcePages: number[]) => {
+      const { board, sources } = boardOf({ bytes: long, pageCount: 200, sourcePages })
+      const result = await compactSources(board, sources, cache)
+      return result.sources.get(result.board.sources[0]!.hash)!
+    }
+    const first = await bytesFor([4, 8])
+    expect(await bytesFor([8, 4, 4])).toBe(first)
+    expect(await bytesFor([4, 9])).not.toBe(first)
+    expect(cache.size).toBe(1)
+  })
+
+  it('keeps the whole PDF, without renumbering, when pdf-lib cannot copy it', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    for (const bytes of [fixture('locked.pdf'), new Uint8Array([1, 2, 3])]) {
+      const { board, sources } = boardOf({ bytes, pageCount: 2, sourcePages: [2] })
+      const result = await compactSources(board, sources)
+      expect(result.board).toEqual(board)
+      expect(result.sources.get(sha256(bytes))).toBe(bytes)
+    }
+    expect(warn).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps the whole PDF when it hides layers by default', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const document = await PDFDocument.load(fixture('sample-a.pdf'))
+    const layer = document.context.register(document.context.obj({ Type: 'OCG' }))
+    document.catalog.set(
+      PDFName.of('OCProperties'),
+      document.context.obj({ OCGs: [layer], D: { OFF: [layer] } }),
+    )
+    const bytes = await document.save()
+    const { board, sources } = boardOf({ bytes, pageCount: 3, sourcePages: [1] })
+    expect((await compactSources(board, sources)).board).toEqual(board)
+  })
+
+  it('merges sources that compact to the same bytes, so the file can be opened', async () => {
+    // Reopened notebook (already compacted), then the same page imported from the book again.
+    const imported = boardOf({ bytes: long, pageCount: 200, sourcePages: [5] })
+    const first = await compactSources(imported.board, imported.sources)
+    const compacted = first.sources.get(first.board.sources[0]!.hash)!
+    const { board, sources } = boardOf(
+      { bytes: compacted, pageCount: 1, sourcePages: [1] },
+      { bytes: long, pageCount: 200, sourcePages: [5] },
+    )
+    const result = await compactSources(board, sources)
+    expect(result.board.sources).toEqual([board.sources[0]])
+    expect(result.board.pages.map((p) => p.type === 'pdf' && [p.source, p.sourcePage])).toEqual([
+      ['s0', 1],
+      ['s0', 1],
+    ])
+    expect(decodeNotebook(encodeNotebook(result)).board).toEqual(result.board)
+  })
+
+  it('refuses a used source with no bytes', async () => {
+    const { board } = boardOf({ bytes: long, pageCount: 200, sourcePages: [1] })
+    await expect(compactSources(board, new Map())).rejects.toThrow(/Missing bytes/)
+  })
+
+  it('encodes into an archive that decodes to the same board', async () => {
+    const { board, sources } = boardOf(
+      { bytes: long, pageCount: 200, sourcePages: [100, 5] },
+      { bytes: fixture('sample-b.pdf'), pageCount: 2, sourcePages: [2] },
+    )
+    const result = await compactSources(board, sources)
+    const decoded = decodeNotebook(encodeNotebook(result))
+    expect(decoded.board).toEqual(result.board)
+    expect(numbers(decoded.board)).toEqual([2, 1, 1])
+    for (const source of decoded.board.sources) {
+      const document = await PDFDocument.load(decoded.sources.get(source.hash)!)
+      expect(document.getPageCount()).toBe(source.pageCount)
+    }
+  })
+})
