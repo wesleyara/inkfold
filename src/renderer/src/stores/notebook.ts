@@ -6,9 +6,16 @@
  */
 
 import { defineStore } from 'pinia'
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, ref, shallowRef, toRaw, watch } from 'vue'
 import type { InkfoldApi, NotebookHandle, SaveNotebookOptions } from '@shared/ipc'
-import { notebookName, type Board, type NotebookErrorCode } from '@shared/notebook'
+import {
+  notebookName,
+  type Board,
+  type NotebookErrorCode,
+  type NotebookObject,
+  type NotebookPage,
+  type NotebookSource,
+} from '@shared/notebook'
 import type { PageSize, PageTemplate } from '@shared/page-template'
 import {
   addBlankPage,
@@ -19,7 +26,9 @@ import {
   type BlankPageOptions,
 } from '@/lib/blank-pages'
 import { createDebounced } from '@/lib/debounce'
+import { History } from '@/lib/history'
 import { addPdfPages, type InsertPosition, type PdfPageSelection } from '@/lib/import-pages'
+import * as pageOps from '@/lib/page-operations'
 import { readPdfPageSize } from '@/lib/pdf'
 import { renderThumbnail, thumbnailKey } from '@/lib/thumbnail'
 
@@ -57,6 +66,18 @@ export interface PdfImport {
   pages: number[]
 }
 
+/** What undo brings back: the page and object lists (shallow copies), and where the user was. */
+interface BoardState {
+  pages: NotebookPage[]
+  objects: NotebookObject[]
+  sources: NotebookSource[]
+  current: string | null
+  selection: string[]
+}
+
+const sameItems = <T>(a: readonly T[], b: readonly T[]): boolean =>
+  a.length === b.length && a.every((item, i) => item === b[i])
+
 export const useNotebookStore = defineStore('notebook', () => {
   const id = ref<string | null>(null)
   const path = ref<string | null>(null)
@@ -67,6 +88,14 @@ export const useNotebookStore = defineStore('notebook', () => {
   const openError = ref<OpenError | null>(null)
   /** Index of the page the user is on; imports go before or after it. */
   const currentPageIndex = ref(0)
+  /** Pages selected in the thumbnail strip (ids, in page order). */
+  const selection = ref<string[]>([])
+
+  const history = new History()
+  /** Bumped on every history change, so `canUndo` / `canRedo` stay reactive. */
+  const historyVersion = ref(0)
+  const canUndo = computed(() => historyVersion.value >= 0 && history.canUndo)
+  const canRedo = computed(() => historyVersion.value >= 0 && history.canRedo)
 
   /** Bumped on every board change; tells a finished save whether newer edits are pending. */
   let revision = 0
@@ -99,6 +128,9 @@ export const useNotebookStore = defineStore('notebook', () => {
     board.value = handle.board
     loading = false
     currentPageIndex.value = 0
+    selection.value = []
+    history.clear()
+    historyVersion.value += 1
     saveState.value = 'saved'
     saveError.value = null
     openError.value = null
@@ -113,6 +145,9 @@ export const useNotebookStore = defineStore('notebook', () => {
     board.value = null
     sources.value = {}
     loading = false
+    selection.value = []
+    history.clear()
+    historyVersion.value += 1
     saveState.value = 'saved'
     saveError.value = null
   }
@@ -208,6 +243,130 @@ export const useNotebookStore = defineStore('notebook', () => {
     return true
   }
 
+  // -------------------------------------------------------------------------------------------
+  // Undo history
+
+  function captureState(current: Board): BoardState {
+    const raw = toRaw(current)
+    // Raw items, so the same page compares equal whether it was read through a proxy or not.
+    const items = <T extends object>(list: T[]): T[] => toRaw(list).map((item) => toRaw(item))
+    return {
+      pages: items(raw.pages),
+      objects: items(raw.objects),
+      sources: items(raw.sources),
+      current: raw.pages[currentPageIndex.value]?.id ?? null,
+      selection: selection.value.slice(),
+    }
+  }
+
+  function restoreState(state: BoardState): void {
+    const current = board.value
+    if (!current) return
+    current.pages = state.pages.slice()
+    current.objects = state.objects.slice()
+    current.sources = state.sources.slice()
+    const index = state.current ? state.pages.findIndex((p) => p.id === state.current) : -1
+    currentPageIndex.value = index >= 0 ? index : 0
+    selection.value = state.selection.slice()
+  }
+
+  /**
+   * Runs `mutate` on the board and records it for undo. Edits that change nothing (moving a page
+   * onto itself) are not recorded. Undo also brings back the current page and the selection.
+   */
+  function record<T>(label: string, mutate: (current: Board) => T): T | undefined {
+    const current = board.value
+    if (!current) return undefined
+    const before = captureState(current)
+    const result = mutate(current)
+    const after = captureState(current)
+    const changed =
+      !sameItems(before.pages, after.pages) ||
+      !sameItems(before.objects, after.objects) ||
+      !sameItems(before.sources, after.sources)
+    if (changed) {
+      history.push({ label, undo: () => restoreState(before), redo: () => restoreState(after) })
+      historyVersion.value += 1
+    }
+    return result
+  }
+
+  function undo(): boolean {
+    const done = history.undo() !== null
+    historyVersion.value += 1
+    return done
+  }
+
+  function redo(): boolean {
+    const done = history.redo() !== null
+    historyVersion.value += 1
+    return done
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Page operations
+
+  /**
+   * Pages a page command acts on: the selection when it includes the current page, else just
+   * the current page (after scrolling away, the old selection is not what the user means).
+   */
+  function targetPageIds(): string[] {
+    const pages = board.value?.pages ?? []
+    const current = pages[currentPageIndex.value]
+    if (!current) return []
+    return selection.value.includes(current.id) ? selection.value.slice() : [current.id]
+  }
+
+  /** Selects `ids`, kept in page order. */
+  function selectPages(ids: readonly string[]): void {
+    const wanted = new Set(ids)
+    selection.value = (board.value?.pages ?? []).filter((p) => wanted.has(p.id)).map((p) => p.id)
+  }
+
+  function focusPages(current: Board, ids: readonly string[]): void {
+    const index = current.pages.findIndex((p) => ids.includes(p.id))
+    if (index >= 0) currentPageIndex.value = index
+    selectPages(ids)
+  }
+
+  /** Moves pages so they sit before the page now at `toIndex` (`pages.length` for the end). */
+  function movePages(ids: readonly string[], toIndex: number): void {
+    record('Move pages', (current) => {
+      current.pages = pageOps.movePages(current.pages, ids, toIndex)
+      focusPages(current, ids)
+    })
+  }
+
+  /** Moves pages one step up (`-1`) or down (`1`). */
+  function movePagesBy(ids: readonly string[], delta: 1 | -1): void {
+    record('Move pages', (current) => {
+      current.pages = pageOps.movePagesBy(current.pages, ids, delta)
+      focusPages(current, ids)
+    })
+  }
+
+  /** Copies pages (with their annotations) right after each original; the copies get selected. */
+  function duplicatePages(ids: readonly string[]): void {
+    record('Duplicate pages', (current) => {
+      focusPages(current, pageOps.duplicatePages(current, ids))
+    })
+  }
+
+  /** Removes pages and their annotations; the page after them becomes current. */
+  function deletePages(ids: readonly string[]): void {
+    record('Delete pages', (current) => {
+      const first = pageOps.deletePages(current, ids)
+      if (first < 0) return
+      currentPageIndex.value = Math.min(first, Math.max(current.pages.length - 1, 0))
+      selection.value = []
+    })
+  }
+
+  /** Turns pages 90° clockwise (`90`) or counter-clockwise (`-90`); annotations turn with them. */
+  function rotatePages(ids: readonly string[], delta: 90 | -90): void {
+    record('Rotate pages', (current) => pageOps.rotatePages(current, ids, delta))
+  }
+
   /**
    * Copies the picked PDFs into the notebook and inserts the chosen pages. Returns the index of
    * the first new page, or `null` if nothing was added. A PDF that is already in the notebook
@@ -228,9 +387,13 @@ export const useNotebookStore = defineStore('notebook', () => {
     }
     if (!board.value) return null
     sources.value = { ...added, ...sources.value }
-    const index = addPdfPages(board.value, selections, position, currentPageIndex.value)
-    if (index !== null) currentPageIndex.value = index
-    return index
+    return (
+      record('Import pages', (current) => {
+        const index = addPdfPages(current, selections, position, currentPageIndex.value)
+        if (index !== null) currentPageIndex.value = index
+        return index
+      }) ?? null
+    )
   }
 
   /** Options last used to add a blank page in this notebook (or the defaults). */
@@ -272,10 +435,13 @@ export const useNotebookStore = defineStore('notebook', () => {
     const size = await neighborSize(position)
     const current = board.value
     if (!current) return null
-    const index = addBlankPage(current, options, position, at, size)
+    const index = record('Add blank page', (b) => {
+      const added = addBlankPage(b, options, position, at, size)
+      currentPageIndex.value = added
+      return added
+    })
     current.preferences[BLANK_PREFERENCE_KEY] = { ...options }
-    currentPageIndex.value = index
-    return index
+    return index ?? null
   }
 
   /**
@@ -303,6 +469,18 @@ export const useNotebookStore = defineStore('notebook', () => {
     isOpen,
     name,
     currentPageIndex,
+    selection,
+    canUndo,
+    canRedo,
+    undo,
+    redo,
+    targetPageIds,
+    selectPages,
+    movePages,
+    movePagesBy,
+    duplicatePages,
+    deletePages,
+    rotatePages,
     create,
     open,
     save,

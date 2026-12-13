@@ -113,6 +113,14 @@
     "insertBlank": "插入空白页",
     "insertBlankAfter": "在第 {number} 页后插入空白页"
   },
+  "pages": {
+    "duplicate": "复制",
+    "rotateRight": "顺时针旋转",
+    "rotateLeft": "逆时针旋转",
+    "moveUp": "上移",
+    "moveDown": "下移",
+    "delete": "删除页面 | 删除页面 | 删除 {count} 页"
+  },
   "errors": {
     "openTitle": "无法打开笔记本",
     "notFound": "文件已被移动或删除。",

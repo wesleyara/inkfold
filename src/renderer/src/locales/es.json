@@ -113,6 +113,14 @@
     "insertBlank": "Insertar una página en blanco",
     "insertBlankAfter": "Insertar una página en blanco después de la página {number}"
   },
+  "pages": {
+    "duplicate": "Duplicar",
+    "rotateRight": "Girar en sentido horario",
+    "rotateLeft": "Girar en sentido antihorario",
+    "moveUp": "Subir",
+    "moveDown": "Bajar",
+    "delete": "Eliminar página | Eliminar página | Eliminar {count} páginas"
+  },
   "errors": {
     "openTitle": "No se pudo abrir el cuaderno",
     "notFound": "El archivo se movió o se eliminó.",

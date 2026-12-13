@@ -1,14 +1,29 @@
 <script setup lang="ts">
 /**
- * Collapsible column of page thumbnails. Shows which page is current, jumps to a page on click
- * (or Up/Down while a thumbnail has focus) and has a "+" between pages to insert a blank page
- * there. Only the thumbnails near the visible part of the strip are mounted.
+ * Collapsible column of page thumbnails, where the notebook is organized:
+ *
+ * - click to go to a page; Ctrl/Cmd+click and Shift+click select several;
+ * - drag (mouse or pen) to reorder the selected pages;
+ * - context menu and keys to duplicate, rotate, move and delete them (all undoable);
+ * - a "+" between pages inserts a blank page there.
+ *
+ * Only the thumbnails near the visible part of the strip are mounted.
  */
-import { Plus } from 'lucide-vue-next'
+import {
+  ArrowDown,
+  ArrowUp,
+  Copy,
+  FilePlus,
+  Plus,
+  RotateCcw,
+  RotateCw,
+  Trash2,
+} from 'lucide-vue-next'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Tooltip } from '@/components/ui'
+import { ContextMenu, ContextMenuItem, ContextMenuSeparator, Tooltip } from '@/components/ui'
 import { useViewerContext } from '@/composables/useViewerContext'
+import { pageRange } from '@/lib/page-operations'
 import { computeLayout, visibleRange } from '@/lib/viewer-layout'
 import { useNotebookStore } from '@/stores/notebook'
 import PageCanvas from './PageCanvas.vue'
@@ -17,6 +32,10 @@ import PageCanvas from './PageCanvas.vue'
 const THUMB_WIDTH = 112
 /** Room under each thumbnail for its number and the insert button. */
 const OPTIONS = { gap: 40, padding: 12 }
+/** Pointer travel before a press on a thumbnail becomes a drag. */
+const DRAG_THRESHOLD = 6
+/** Distance from the strip edges where a drag scrolls it. */
+const EDGE = 40
 
 const { t } = useI18n()
 const notebook = useNotebookStore()
@@ -29,6 +48,12 @@ const pages = computed(() => notebook.board?.pages ?? [])
 const current = computed(() =>
   Math.min(Math.max(notebook.currentPageIndex, 0), Math.max(pages.value.length - 1, 0)),
 )
+/** Pages the commands act on, as a set of ids (see `targetPageIds`). */
+const targets = computed(() => {
+  void notebook.currentPageIndex
+  void notebook.selection
+  return new Set(notebook.targetPageIds())
+})
 
 const layout = computed(() => computeLayout(sizes.value, 1, view.width, OPTIONS, THUMB_WIDTH))
 
@@ -36,7 +61,12 @@ const items = computed(() => {
   const [start, end] = visibleRange(layout.value, view.scrollTop, view.height, view.height / 2)
   return layout.value.rects.slice(start, end).map((rect) => {
     const page = pages.value[rect.index]!
-    return { rect, page, strokes: strokesByPage.value.get(page.id) ?? [] }
+    return {
+      rect,
+      page,
+      strokes: strokesByPage.value.get(page.id) ?? [],
+      selected: targets.value.has(page.id),
+    }
   })
 })
 
@@ -58,8 +88,151 @@ function reveal(index: number): void {
 
 watch(current, (index) => nextTick(() => reveal(index)), { flush: 'post' })
 
-function select(index: number): void {
+async function focusThumb(index: number): Promise<void> {
+  await nextTick()
+  reveal(index)
+  await nextTick()
+  scroller.value?.querySelector<HTMLElement>(`[data-thumb-index="${index}"]`)?.focus()
+}
+
+// ---------------------------------------------------------------------------------------------
+// Selection
+
+/** Where a Shift+click range starts: the page last clicked without Shift. */
+let anchorId: string | null = null
+
+function anchorIndex(): number {
+  const index = anchorId ? pages.value.findIndex((p) => p.id === anchorId) : -1
+  return index >= 0 ? index : current.value
+}
+
+/** Click, Ctrl/Cmd+click (toggle) and Shift+click (range) on thumbnail `index`. */
+function choose(index: number, event: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }) {
+  const page = pages.value[index]
+  if (!page) return
+  if (event.shiftKey) {
+    notebook.selectPages(pageRange(pages.value, anchorIndex(), index))
+  } else if (event.ctrlKey || event.metaKey) {
+    const chosen = new Set(targets.value)
+    if (chosen.has(page.id) && chosen.size > 1) {
+      chosen.delete(page.id)
+      notebook.selectPages([...chosen])
+      return
+    }
+    chosen.add(page.id)
+    notebook.selectPages([...chosen])
+    anchorId = page.id
+  } else {
+    notebook.selectPages([page.id])
+    anchorId = page.id
+  }
   notebook.currentPageIndex = index
+}
+
+let suppressClick = false
+
+function onThumbClick(index: number, event: MouseEvent): void {
+  if (suppressClick) {
+    suppressClick = false
+    return
+  }
+  choose(index, event)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Drag to reorder
+
+const drag = reactive({ active: false, dropIndex: -1 })
+let press: { id: number; x: number; y: number; index: number } | null = null
+let lastPointerY = 0
+let edgeFrame = 0
+
+/** Insertion index for a pointer at viewport `clientY`: before the first page below its middle. */
+function dropIndexAt(clientY: number): number {
+  const el = scroller.value!
+  const y = clientY - el.getBoundingClientRect().top + el.scrollTop
+  const rects = layout.value.rects
+  const index = rects.findIndex((r) => y < r.top + r.height / 2)
+  return index < 0 ? rects.length : index
+}
+
+const indicatorTop = computed(() => {
+  const rects = layout.value.rects
+  if (!drag.active || rects.length === 0) return 0
+  const rect = rects[drag.dropIndex]
+  if (rect) return rect.top - 8
+  const last = rects[rects.length - 1]!
+  return last.top + last.height + 8
+})
+
+function edgeScroll(): void {
+  const el = scroller.value
+  if (!el || !drag.active) return
+  const box = el.getBoundingClientRect()
+  const step = lastPointerY < box.top + EDGE ? -12 : lastPointerY > box.bottom - EDGE ? 12 : 0
+  if (step !== 0) {
+    el.scrollTop += step
+    view.scrollTop = el.scrollTop
+    drag.dropIndex = dropIndexAt(lastPointerY)
+  }
+  edgeFrame = requestAnimationFrame(edgeScroll)
+}
+
+function onThumbPointerDown(index: number, event: PointerEvent): void {
+  if (event.button !== 0 || event.pointerType === 'touch') return
+  press = { id: event.pointerId, x: event.clientX, y: event.clientY, index }
+}
+
+function onPointerMove(event: PointerEvent): void {
+  if (!press || event.pointerId !== press.id) return
+  lastPointerY = event.clientY
+  if (!drag.active) {
+    if (Math.hypot(event.clientX - press.x, event.clientY - press.y) < DRAG_THRESHOLD) return
+    const page = pages.value[press.index]
+    if (!page) return
+    // Dragging an unselected page drags just that page.
+    if (!targets.value.has(page.id)) choose(press.index, event)
+    scroller.value?.setPointerCapture(event.pointerId)
+    drag.active = true
+    edgeFrame = requestAnimationFrame(edgeScroll)
+  }
+  drag.dropIndex = dropIndexAt(event.clientY)
+}
+
+function endDrag(drop: boolean): void {
+  cancelAnimationFrame(edgeFrame)
+  if (drag.active) {
+    suppressClick = true
+    // A drop outside a thumbnail fires no click: do not swallow the next one.
+    setTimeout(() => (suppressClick = false), 0)
+    if (drop) notebook.movePages(notebook.targetPageIds(), drag.dropIndex)
+  }
+  drag.active = false
+  drag.dropIndex = -1
+  press = null
+}
+
+function onPointerUp(event: PointerEvent): void {
+  if (press && event.pointerId === press.id) endDrag(true)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Commands
+
+function duplicate(): void {
+  notebook.duplicatePages(notebook.targetPageIds())
+}
+
+function rotate(delta: 90 | -90): void {
+  notebook.rotatePages(notebook.targetPageIds(), delta)
+}
+
+function move(delta: 1 | -1): void {
+  notebook.movePagesBy(notebook.targetPageIds(), delta)
+}
+
+function remove(): void {
+  notebook.deletePages(notebook.targetPageIds())
 }
 
 async function insertAfter(index: number): Promise<void> {
@@ -71,17 +244,42 @@ async function insertAfter(index: number): Promise<void> {
   }
 }
 
+/** A right click on a page outside the selection selects that page first. */
+function onContextMenu(event: MouseEvent): void {
+  const thumb = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-thumb-index]')
+  if (!thumb) return
+  const index = Number(thumb.dataset['thumbIndex'])
+  const page = pages.value[index]
+  if (page && !targets.value.has(page.id))
+    choose(index, { shiftKey: false, ctrlKey: false, metaKey: false })
+}
+
 async function onKeydown(event: KeyboardEvent): Promise<void> {
+  if (event.key === 'Escape' && drag.active) {
+    event.preventDefault()
+    endDrag(false)
+    return
+  }
+  if (!(event.target instanceof HTMLElement) || !event.target.matches('.thumbs__page')) return
+  const mod = event.ctrlKey || event.metaKey
   const step = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
-  if (step === 0 || !(event.target instanceof HTMLElement)) return
-  if (!event.target.matches('.thumbs__page')) return
-  event.preventDefault()
-  const next = Math.min(Math.max(current.value + step, 0), pages.value.length - 1)
-  select(next)
-  await nextTick()
-  reveal(next)
-  await nextTick()
-  scroller.value?.querySelector<HTMLElement>(`[data-thumb-index="${next}"]`)?.focus()
+  if (step !== 0 && event.altKey) {
+    event.preventDefault()
+    move(step)
+    await focusThumb(current.value)
+  } else if (step !== 0) {
+    event.preventDefault()
+    const next = Math.min(Math.max(current.value + step, 0), pages.value.length - 1)
+    choose(next, { shiftKey: event.shiftKey, ctrlKey: false, metaKey: false })
+    await focusThumb(next)
+  } else if (event.key === 'Delete' || event.key === 'Backspace') {
+    event.preventDefault()
+    remove()
+    if (pages.value.length > 0) await focusThumb(current.value)
+  } else if (mod && event.key.toLowerCase() === 'a') {
+    event.preventDefault()
+    notebook.selectPages(pages.value.map((p) => p.id))
+  }
 }
 
 let observer: ResizeObserver | null = null
@@ -97,60 +295,119 @@ onMounted(() => {
   if (scroller.value) observer.observe(scroller.value)
   void nextTick(() => reveal(current.value))
 })
-onBeforeUnmount(() => observer?.disconnect())
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  cancelAnimationFrame(edgeFrame)
+})
 </script>
 
 <template>
   <nav class="thumbs" :aria-label="t('viewer.thumbnails')" data-testid="thumbnails">
-    <div ref="scroller" class="thumbs__scroller" @scroll.passive="onScroll" @keydown="onKeydown">
-      <div class="thumbs__content" :style="{ height: `${layout.height}px` }">
-        <template v-for="item in items" :key="item.page.id">
-          <button
-            type="button"
-            class="thumbs__page"
-            :class="{ 'thumbs__page--current': item.rect.index === current }"
-            :style="{
-              transform: `translate(${item.rect.left}px, ${item.rect.top}px)`,
-              width: `${item.rect.width}px`,
-              height: `${item.rect.height}px`,
-            }"
-            :aria-label="t('viewer.pageLabel', { number: item.rect.index + 1 })"
-            :aria-current="item.rect.index === current ? 'page' : undefined"
-            :data-thumb-index="item.rect.index"
-            data-testid="thumbnail"
-            @click="select(item.rect.index)"
-          >
-            <PageCanvas
-              :page="item.page"
-              :width="item.rect.width"
-              :height="item.rect.height"
-              :strokes="item.strokes"
-              :settle-ms="0"
+    <ContextMenu>
+      <template #trigger>
+        <div
+          ref="scroller"
+          class="thumbs__scroller"
+          :class="{ 'thumbs__scroller--dragging': drag.active }"
+          @scroll.passive="onScroll"
+          @keydown="onKeydown"
+          @pointermove="onPointerMove"
+          @pointerup="onPointerUp"
+          @pointercancel="endDrag(false)"
+          @contextmenu="onContextMenu"
+        >
+          <div class="thumbs__content" :style="{ height: `${layout.height}px` }">
+            <template v-for="item in items" :key="item.page.id">
+              <button
+                type="button"
+                class="thumbs__page"
+                :class="{
+                  'thumbs__page--current': item.rect.index === current,
+                  'thumbs__page--selected': item.selected,
+                }"
+                :style="{
+                  transform: `translate(${item.rect.left}px, ${item.rect.top}px)`,
+                  width: `${item.rect.width}px`,
+                  height: `${item.rect.height}px`,
+                }"
+                :aria-label="t('viewer.pageLabel', { number: item.rect.index + 1 })"
+                :aria-current="item.rect.index === current ? 'page' : undefined"
+                :aria-pressed="item.selected"
+                :data-thumb-index="item.rect.index"
+                :data-page-id="item.page.id"
+                data-testid="thumbnail"
+                @pointerdown="onThumbPointerDown(item.rect.index, $event)"
+                @click="onThumbClick(item.rect.index, $event)"
+              >
+                <PageCanvas
+                  :page="item.page"
+                  :width="item.rect.width"
+                  :height="item.rect.height"
+                  :strokes="item.strokes"
+                  :settle-ms="0"
+                />
+              </button>
+              <span
+                class="thumbs__number"
+                :class="{ 'thumbs__number--current': item.rect.index === current }"
+                :style="{ top: `${item.rect.top + item.rect.height + 4}px` }"
+                aria-hidden="true"
+              >
+                {{ item.rect.index + 1 }}
+              </span>
+              <Tooltip :content="t('viewer.insertBlank')" side="right">
+                <button
+                  type="button"
+                  class="thumbs__insert"
+                  :style="{ top: `${item.rect.top + item.rect.height + 20}px` }"
+                  :aria-label="t('viewer.insertBlankAfter', { number: item.rect.index + 1 })"
+                  data-testid="insert-blank"
+                  @click="insertAfter(item.rect.index)"
+                >
+                  <Plus aria-hidden="true" />
+                </button>
+              </Tooltip>
+            </template>
+            <div
+              v-if="drag.active"
+              class="thumbs__drop"
+              :style="{ top: `${indicatorTop}px` }"
+              data-testid="drop-indicator"
             />
-          </button>
-          <span
-            class="thumbs__number"
-            :class="{ 'thumbs__number--current': item.rect.index === current }"
-            :style="{ top: `${item.rect.top + item.rect.height + 4}px` }"
-            aria-hidden="true"
-          >
-            {{ item.rect.index + 1 }}
-          </span>
-          <Tooltip :content="t('viewer.insertBlank')" side="right">
-            <button
-              type="button"
-              class="thumbs__insert"
-              :style="{ top: `${item.rect.top + item.rect.height + 20}px` }"
-              :aria-label="t('viewer.insertBlankAfter', { number: item.rect.index + 1 })"
-              data-testid="insert-blank"
-              @click="insertAfter(item.rect.index)"
-            >
-              <Plus aria-hidden="true" />
-            </button>
-          </Tooltip>
-        </template>
-      </div>
-    </div>
+          </div>
+        </div>
+      </template>
+      <ContextMenuItem shortcut="Mod+D" @select="duplicate">
+        <template #icon><Copy aria-hidden="true" /></template>
+        {{ t('pages.duplicate') }}
+      </ContextMenuItem>
+      <ContextMenuItem shortcut="Mod+]" @select="rotate(90)">
+        <template #icon><RotateCw aria-hidden="true" /></template>
+        {{ t('pages.rotateRight') }}
+      </ContextMenuItem>
+      <ContextMenuItem shortcut="Mod+[" @select="rotate(-90)">
+        <template #icon><RotateCcw aria-hidden="true" /></template>
+        {{ t('pages.rotateLeft') }}
+      </ContextMenuItem>
+      <ContextMenuSeparator />
+      <ContextMenuItem shortcut="Alt+ArrowUp" @select="move(-1)">
+        <template #icon><ArrowUp aria-hidden="true" /></template>
+        {{ t('pages.moveUp') }}
+      </ContextMenuItem>
+      <ContextMenuItem shortcut="Alt+ArrowDown" @select="move(1)">
+        <template #icon><ArrowDown aria-hidden="true" /></template>
+        {{ t('pages.moveDown') }}
+      </ContextMenuItem>
+      <ContextMenuItem @select="insertAfter(current)">
+        <template #icon><FilePlus aria-hidden="true" /></template>
+        {{ t('viewer.insertBlank') }}
+      </ContextMenuItem>
+      <ContextMenuSeparator />
+      <ContextMenuItem shortcut="Delete" danger @select="remove">
+        <template #icon><Trash2 aria-hidden="true" /></template>
+        {{ t('pages.delete', targets.size) }}
+      </ContextMenuItem>
+    </ContextMenu>
   </nav>
 </template>
 
@@ -168,6 +425,7 @@ onBeforeUnmount(() => observer?.disconnect())
   inset: 0;
   overflow-x: hidden;
   overflow-y: auto;
+  touch-action: pan-y;
 }
 
 .thumbs__content {
@@ -200,9 +458,34 @@ onBeforeUnmount(() => observer?.disconnect())
   border-color: var(--color-border-strong);
 }
 
+.thumbs__page--selected::after {
+  border-color: color-mix(in srgb, var(--color-accent) 55%, transparent);
+  background: var(--color-accent-subtle);
+}
+
 .thumbs__page--current::after,
 .thumbs__page--current:hover::after {
   border-color: var(--color-accent);
+}
+
+.thumbs__scroller--dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.thumbs__scroller--dragging .thumbs__insert {
+  visibility: hidden;
+}
+
+.thumbs__drop {
+  position: absolute;
+  left: var(--space-2);
+  right: var(--space-2);
+  height: 3px;
+  margin-top: -1px;
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+  pointer-events: none;
 }
 
 .thumbs__page:focus-visible {

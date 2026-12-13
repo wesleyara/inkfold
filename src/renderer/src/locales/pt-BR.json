@@ -113,6 +113,14 @@
     "insertBlank": "Inserir uma página em branco",
     "insertBlankAfter": "Inserir uma página em branco depois da página {number}"
   },
+  "pages": {
+    "duplicate": "Duplicar",
+    "rotateRight": "Girar no sentido horário",
+    "rotateLeft": "Girar no sentido anti-horário",
+    "moveUp": "Mover para cima",
+    "moveDown": "Mover para baixo",
+    "delete": "Apagar página | Apagar página | Apagar {count} páginas"
+  },
   "errors": {
     "openTitle": "Não foi possível abrir o caderno",
     "notFound": "O arquivo foi movido ou excluído.",

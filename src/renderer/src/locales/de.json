@@ -113,6 +113,14 @@
     "insertBlank": "Leere Seite einfügen",
     "insertBlankAfter": "Leere Seite nach Seite {number} einfügen"
   },
+  "pages": {
+    "duplicate": "Duplizieren",
+    "rotateRight": "Im Uhrzeigersinn drehen",
+    "rotateLeft": "Gegen den Uhrzeigersinn drehen",
+    "moveUp": "Nach oben",
+    "moveDown": "Nach unten",
+    "delete": "Seite löschen | Seite löschen | {count} Seiten löschen"
+  },
   "errors": {
     "openTitle": "Notizbuch konnte nicht geöffnet werden",
     "notFound": "Die Datei wurde verschoben oder gelöscht.",
