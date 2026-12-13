@@ -2,8 +2,10 @@
 
 import { createHash } from 'node:crypto'
 import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate'
-import { NotebookFormatError, parseBoard, type Board } from '@shared/notebook'
+import { NOTEBOOK_MIME_TYPE, NotebookFormatError, parseBoard, type Board } from '@shared/notebook'
 
+/** First entry, stored uncompressed, so the system can tell the type from the file's first bytes. */
+export const MIMETYPE_ENTRY = 'mimetype'
 export const BOARD_ENTRY = 'board.json'
 export const sourceEntry = (hash: string): string => `sources/${hash}.pdf`
 
@@ -23,6 +25,8 @@ export function sha256(bytes: Uint8Array): string {
  */
 export function encodeNotebook({ board, sources }: NotebookContents): Uint8Array {
   const entries: Zippable = {
+    // Must stay first and uncompressed: the MIME magic rule reads it at a fixed offset.
+    [MIMETYPE_ENTRY]: [strToU8(NOTEBOOK_MIME_TYPE), { level: 0 }],
     [BOARD_ENTRY]: [strToU8(`${JSON.stringify(board, null, 2)}\n`), { level: 6 }],
   }
   for (const source of board.sources) {

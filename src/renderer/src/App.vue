@@ -6,6 +6,7 @@ import HomePage from './components/HomePage.vue'
 import NotebookPage from './components/NotebookPage.vue'
 import PreferencesDialog from './components/PreferencesDialog.vue'
 import UnsavedChangesDialog from './components/UnsavedChangesDialog.vue'
+import { useOpenRequests } from './composables/useOpenRequests'
 import { usePreferencesDialog } from './composables/usePreferencesDialog'
 import { useUnsavedGuard } from './composables/useUnsavedGuard'
 import { useTheme } from './composables/useTheme'
@@ -20,6 +21,9 @@ const notebook = useNotebookStore()
 const ink = useInkStore()
 const { prompting, saving, save: saveAndClose, discard, cancel: keepOpen } = useUnsavedGuard()
 const { open: preferencesOpen, show: showPreferences } = usePreferencesDialog()
+
+// After the guard above, which answers for the notebook this may replace.
+useOpenRequests()
 
 // The question about unsaved changes comes first; two dialogs would stack.
 watch(prompting, (value) => value && (preferencesOpen.value = false))

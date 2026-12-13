@@ -2,7 +2,12 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { strToU8, unzipSync, zipSync } from 'fflate'
 import { describe, expect, it } from 'vitest'
-import { CURRENT_SCHEMA_VERSION, NotebookFormatError, type Board } from '@shared/notebook'
+import {
+  CURRENT_SCHEMA_VERSION,
+  NOTEBOOK_MIME_TYPE,
+  NotebookFormatError,
+  type Board,
+} from '@shared/notebook'
 import { decodeNotebook, encodeNotebook, sha256, sourceEntry } from './notebook-archive'
 
 const pdf = new Uint8Array(
@@ -55,7 +60,7 @@ describe('notebook archive', () => {
     expect(decoded.sources.get(hash)).toEqual(pdf)
   })
 
-  it('lays the archive out as board.json plus sources/<hash>.pdf', () => {
+  it('lays the archive out as mimetype, board.json and sources/<hash>.pdf', () => {
     const extra = new Uint8Array([1, 2, 3])
     const files = unzipSync(
       encodeNotebook({
@@ -67,7 +72,24 @@ describe('notebook archive', () => {
       }),
     )
     // unreferenced sources are not written
-    expect(Object.keys(files).sort()).toEqual(['board.json', sourceEntry(hash)])
+    expect(Object.keys(files).sort()).toEqual(['board.json', 'mimetype', sourceEntry(hash)])
+  })
+
+  it('writes `mimetype` first, uncompressed, where the MIME magic rule reads it', () => {
+    const bytes = Buffer.from(encodeNotebook({ board: board(), sources: new Map([[hash, pdf]]) }))
+    expect(bytes.subarray(0, 4).toString('latin1')).toBe('PK\x03\x04')
+    expect(bytes.readUInt16LE(8)).toBe(0) // stored
+    expect(bytes.readUInt16LE(26)).toBe(8) // name length
+    expect(bytes.readUInt16LE(28)).toBe(0) // no extra field
+    expect(bytes.subarray(30, 38 + NOTEBOOK_MIME_TYPE.length).toString()).toBe(
+      `mimetype${NOTEBOOK_MIME_TYPE}`,
+    )
+  })
+
+  it('opens an archive without the `mimetype` entry, as older builds wrote it', () => {
+    const files = unzipSync(encodeNotebook({ board: board(), sources: new Map([[hash, pdf]]) }))
+    delete files['mimetype']
+    expect(codeOf(zipSync(files))).toBe('ok')
   })
 
   it('refuses to write a board whose source bytes are missing', () => {

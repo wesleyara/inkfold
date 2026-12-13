@@ -8,6 +8,8 @@
 /** Version written by this build. Bump it (and add a migration) on any breaking schema change. */
 export const CURRENT_SCHEMA_VERSION = 1
 
+/** Content of the archive's first entry (`mimetype`), which identifies a notebook without its name. */
+export const NOTEBOOK_MIME_TYPE = 'application/x-inkfold'
 export const NOTEBOOK_EXTENSION = 'inkfold'
 
 export type PageRotation = 0 | 90 | 180 | 270

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-inkfold">
+    <comment>Inkfold notebook</comment>
+    <sub-class-of type="application/zip"/>
+    <icon name="application-x-inkfold"/>
+    <generic-icon name="x-office-document"/>
+    <glob pattern="*.inkfold"/>
+    <!-- The archive's first entry is `mimetype`, stored uncompressed (docs/file-format.md). -->
+    <magic priority="70">
+      <match type="string" offset="0" value="PK\003\004">
+        <match type="string" offset="30" value="mimetypeapplication/x-inkfold"/>
+      </match>
+    </magic>
+  </mime-type>
+</mime-info>

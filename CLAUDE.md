@@ -64,7 +64,7 @@ use `t('area.key')`. A unit test fails on missing/extra keys or lost placeholder
 
 ## `.inkfold` format
 
-A ZIP with `board.json` (`schemaVersion`, sources, pages, objects, tags, preferences) and
+A ZIP with a first `mimetype` entry, `board.json` (`schemaVersion`, sources, pages, objects, tags, preferences) and
 `sources/<hash>.pdf`. Each save writes only the source pages in use
 (`electron/main/compact-sources.ts`); memory keeps the whole PDFs for undo. Saves are atomic (temp file + rename); older versions are migrated on open.
 Draft spec: [docs/file-format.md](docs/file-format.md). Update it with any format change.
@@ -103,6 +103,12 @@ e2e spec. See the `testing` skill.
   start screen with recent notebooks (thumbnail via pdf.js in `lib/thumbnail.ts`); notebook screen
   shell (`NotebookPage.vue`). Shortcuts Mod+N/O/S/Shift+S in `App.vue`. E2E tests stub native
   dialogs with `app.evaluate`.
+- **Opening from the system (F1):** single instance; `electron/main/open-request.ts` reads the file
+  from the command line (first start and second ones) and `composables/useOpenRequests.ts` opens it,
+  keeping unsaved changes. The archive starts with an uncompressed `mimetype` entry
+  (`application/x-inkfold`); `resources/linux/inkfold-mime.xml` (magic rule, document icon) is
+  installed by `deb.fpm`, not generated from `fileAssociations`. See
+  [docs/architecture.md](docs/architecture.md#opening-files-from-the-system).
 - **Import PDF pages (F1):** `ImportPdfDialog.vue` (+ `PdfPageThumb.vue`): pick 1+ PDFs (button or
   drag and drop on `NotebookPage.vue`), choose pages by thumbnail click / shift-click or a range
   like `3, 7-9` (`src/shared/page-range.ts`), insert at the end or before/after the current page.

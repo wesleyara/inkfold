@@ -1,4 +1,7 @@
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { mkdtempSync, rmSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test'
@@ -17,8 +20,9 @@ export interface LaunchedApp {
  * Pass `keep` (a folder the test removes itself) to restart the app on the same one.
  * Set `E2E_PACKAGED` to a packaged executable (e.g. `dist/linux-unpacked/inkfold`) to run the
  * specs against the installer's app instead of `out/`.
+ * `files` are passed on the command line, as the system does on double click.
  */
-export async function launchApp(keep?: string): Promise<LaunchedApp> {
+export async function launchApp(keep?: string, files: string[] = []): Promise<LaunchedApp> {
   const userData = keep ?? mkdtempSync(join(tmpdir(), 'inkfold-e2e-'))
   const packaged = process.env['E2E_PACKAGED']
   const app = await electron.launch({
@@ -27,8 +31,9 @@ export async function launchApp(keep?: string): Promise<LaunchedApp> {
       ...(packaged ? [] : [root]),
       `--user-data-dir=${userData}`,
       ...(process.env['CI'] ? ['--no-sandbox'] : []),
+      ...files,
     ],
-    env: { ...process.env, NODE_ENV: 'production', ELECTRON_RENDERER_URL: '' },
+    env: appEnv(),
   })
   const window = await app.firstWindow()
   await window.waitForLoadState('domcontentloaded')
@@ -47,6 +52,34 @@ export async function launchApp(keep?: string): Promise<LaunchedApp> {
       if (!keep) rmSync(userData, { recursive: true, force: true })
     },
   }
+}
+
+const appEnv = (): Record<string, string> => ({
+  ...(process.env as Record<string, string>),
+  NODE_ENV: 'production',
+  ELECTRON_RENDERER_URL: '',
+})
+
+/**
+ * Starts the app again on a running instance's `userData`, as a double click does while it is
+ * open. Resolves when the second process exits.
+ */
+export async function launchSecondInstance(userData: string, files: string[]): Promise<void> {
+  const packaged = process.env['E2E_PACKAGED']
+  const executable = packaged
+    ? resolve(root, packaged)
+    : (createRequire(import.meta.url)('electron') as string)
+  const child = spawn(
+    executable,
+    [
+      ...(packaged ? [] : [root]),
+      `--user-data-dir=${userData}`,
+      ...(process.env['CI'] ? ['--no-sandbox'] : []),
+      ...files,
+    ],
+    { env: appEnv(), stdio: 'ignore' },
+  )
+  await once(child, 'exit')
 }
 
 /** Absolute path of a file in `tests/fixtures/`. */
