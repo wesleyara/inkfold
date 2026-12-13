@@ -29,6 +29,8 @@ All notable changes to Inkfold. The project follows [semantic versioning](https:
 
 ### Fixed
 
+- stop the tooltip from staying on a button when a dialog or menu closes and gives it the focus back
+- group the notebook header actions, with "Save as" in a menu next to "Save"
 - load the inlined UI fonts blocked by the Content Security Policy
 - stop packaging pdf.js and its unused native canvas in the installers
 - save pending changes, or ask about unsaved ones, when closing the window or quitting

@@ -55,6 +55,7 @@ Aliases: `@` = `src/renderer/src`, `@shared` = `src/shared`.
 - Fonts: Archivo (display), IBM Plex Sans (UI), JetBrains Mono (mono), via `@fontsource`.
 - Base components in `components/ui/` (exported from `ui/index.ts`); browse them at `#/catalog`
   under `pnpm dev`. Use them instead of raw elements. See the `ui-component` skill.
+- Tooltips open on hover or keyboard navigation only, not when focus is given back to a button.
 
 ## i18n
 
