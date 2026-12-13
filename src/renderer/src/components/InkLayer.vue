@@ -18,7 +18,7 @@ import {
   type InkTool,
   type Point,
 } from '@shared/ink'
-import { inputSource, resolveAction, type InputAction } from '@shared/input'
+import { inContact, isPress, resolvePress, type PressAction } from '@shared/input'
 import type { NotebookPage, StrokeObject, StrokePoint } from '@shared/notebook'
 import type { PageSize } from '@shared/page-template'
 import { fillOutline, pageTransform, rotatedSize, toPagePoint } from '@/lib/page-canvas'
@@ -76,7 +76,9 @@ let cursor: Point | null = null
 
 const idle = computed(() => ink.tool === 'hand' || props.panning)
 /** What the left mouse button does, which decides the cursor. */
-const mouseAction = computed<InputAction>(() => resolveAction('mouse', preferences.input, ink.tool))
+const mouseAction = computed(
+  () => actionOf({ pointerType: 'mouse', button: 0, buttons: 1 }) ?? 'none',
+)
 
 // ---------------------------------------------------------------------------------------------
 // The canvas
@@ -162,10 +164,13 @@ function coalesced(event: PointerEvent): PointerEvent[] {
   return events.length > 0 ? events : [event]
 }
 
-/** What this press (or hover) does; `null` for buttons the drawing surface never takes. */
-function actionOf(event: PointerEvent): InputAction | null {
-  const source = inputSource(event)
-  return source && resolveAction(source, preferences.input, ink.tool)
+/** What this press (or hover) does; `null` for buttons that are not configurable. */
+function actionOf(event: {
+  pointerType: string
+  button: number
+  buttons: number
+}): PressAction | null {
+  return resolvePress(event, preferences, ink.tool)?.action ?? null
 }
 
 function eraseTo(erasing: Erasing, to: Point): void {
@@ -200,17 +205,23 @@ function onPointerDown(event: PointerEvent): void {
   // Only the first finger draws; the others make a pinch.
   if (event.pointerType === 'touch' && !event.isPrimary) return
   const action = actionOf(event)
-  // Panning is the viewer's job.
-  if (!action || action === 'pan') return
+  // Panning, zooming and click actions are the viewer's job.
+  if (action !== 'draw' && action !== 'erase' && action !== 'pen' && action !== 'highlighter') {
+    // Tells the viewer an ignored press is taken.
+    if (action === 'none') event.preventDefault()
+    return
+  }
+  // A side button held in the air: wait for the tip to touch.
+  if (!inContact(event)) return
   // Tells the viewer the press is taken; it also stops text selection and the focus change.
   event.preventDefault()
-  if (action === 'none') return
   const el = canvas.value!
   el.setPointerCapture(event.pointerId)
   el.closest<HTMLElement>('[tabindex]')?.focus({ preventScroll: true })
   if (event.pointerType === 'touch') window.addEventListener('pointerdown', onSecondFinger, true)
-  // `draw` never resolves with the eraser or the hand active: those became `erase` and `pan`.
-  const tool = action === 'erase' ? 'eraser' : (ink.tool as InkTool)
+  // A held button may draw with its own tool, without changing the active one. `draw` never
+  // resolves with the eraser or the hand active: those became `erase` and `pan`.
+  const tool = action === 'erase' ? 'eraser' : action === 'draw' ? (ink.tool as InkTool) : action
   if (tool === 'eraser') {
     const at = pagePoint(event)
     gesture = {
@@ -253,6 +264,8 @@ function extend(drawing: Drawing, event: PointerEvent): void {
 function onPointerMove(event: PointerEvent): void {
   if (event.pointerType === 'pen') penNear.value = true
   if (!props.size) return
+  // A button pressed while another is held arrives as a move.
+  if (!gesture && isPress(event) && event.type === 'pointermove') onPointerDown(event)
   if (!gesture) {
     // Hovering: only the eraser shows where it would act.
     if (event.pointerType === 'touch') return
@@ -262,6 +275,13 @@ function onPointerMove(event: PointerEvent): void {
     return
   }
   if (event.pointerId !== gesture.pointer) return
+  // The press is this gesture's: the viewer must not act on a button pressed during it.
+  event.preventDefault()
+  // The tip was lifted while a side button stays held, so no `pointerup` comes yet.
+  if (!inContact(event)) {
+    finish()
+    return
+  }
   if (gesture.kind === 'erase') {
     for (const one of coalesced(event)) eraseTo(gesture, pagePoint(one))
     cursor = gesture.last

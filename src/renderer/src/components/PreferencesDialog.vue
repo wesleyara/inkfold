@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** App preferences: appearance and language, what each input does, and the keyboard shortcuts. */
+/** App preferences: appearance and language, the pen, mouse and touch, and keyboard shortcuts. */
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
@@ -17,6 +17,7 @@ import { Dialog, Kbd, Select, Tabs, Toggle } from '@/components/ui'
 import { useLocale } from '@/i18n/useLocale'
 import { SHORTCUT_GROUPS } from '@/lib/shortcuts'
 import { usePreferencesStore } from '@/stores/preferences'
+import PenSettings from './PenSettings.vue'
 
 const { t } = useI18n()
 const preferences = usePreferencesStore()
@@ -24,10 +25,10 @@ const { preferred, systemLocale, setLocale } = useLocale()
 
 const open = defineModel<boolean>('open', { default: false })
 
-type Tab = 'appearance' | 'input' | 'shortcuts'
+type Tab = 'appearance' | 'pen' | 'input' | 'shortcuts'
 const tab = ref<Tab>('appearance')
 const tabs = computed(() =>
-  (['appearance', 'input', 'shortcuts'] as const).map((value) => ({
+  (['appearance', 'pen', 'input', 'shortcuts'] as const).map((value) => ({
     value,
     label: t(`preferences.tab_${value}`),
   })),
@@ -92,6 +93,12 @@ const actions = (source: InputSource) =>
             <span class="prefs__label">{{ t('settings.language') }}</span>
             <Select v-model="language" :options="languages" :label="t('settings.language')" />
           </div>
+        </div>
+      </template>
+
+      <template #pen>
+        <div class="prefs">
+          <PenSettings />
         </div>
       </template>
 

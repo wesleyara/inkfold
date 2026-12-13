@@ -27,7 +27,7 @@ import {
   watch,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { inputSource, resolveAction } from '@shared/input'
+import { buttonBit, isClickAction, isPress, resolvePress, type PressAction } from '@shared/input'
 import type { StrokeObject } from '@shared/notebook'
 import {
   Button,
@@ -305,11 +305,34 @@ function onWheel(event: WheelEvent): void {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Pan (Space+drag, middle button, inputs set to pan) and touch pinch
+// Pan (Space+drag, middle button, inputs set to pan), drag to zoom, button clicks and touch pinch
+
+/** Vertical drag, in CSS pixels, that doubles or halves the zoom. */
+const ZOOM_DRAG_DOUBLE = 200
+
+/** Whether the left mouse button moves the page, which decides the cursor. */
+const mousePans = computed(
+  () =>
+    resolvePress({ pointerType: 'mouse', button: 0, buttons: 1 }, preferences, ink.tool)?.action ===
+    'pan',
+)
 
 const spaceHeld = ref(false)
 const panning = ref(false)
-let pan: { id: number; x: number; y: number; left: number; top: number } | null = null
+interface Drag {
+  kind: 'pan' | 'zoom'
+  id: number
+  /** `buttons` bit that keeps it going. */
+  mask: number
+  x: number
+  y: number
+  left: number
+  top: number
+  zoom: number
+  /** Viewport point the zoom keeps still. */
+  view: { x: number; y: number }
+}
+let drag: Drag | null = null
 const touches = new Map<number, { x: number; y: number }>()
 let pinch: { distance: number; zoom: number; x: number; y: number } | null = null
 
@@ -334,25 +357,52 @@ function onPointerDown(event: PointerEvent): void {
     }
     return
   }
+  onPress(event)
+}
+
+/** A button click that acts at once. */
+function click(action: PressAction): void {
+  if (action === 'toggleEraser') ink.toggleEraser()
+  else if (action === 'undo') notebook.undo()
+  else if (action === 'redo') notebook.redo()
+}
+
+/** A mouse or pen button that went down, on its own or while another is held. */
+function onPress(event: PointerEvent): void {
+  const el = scroller.value!
   // The drawing surface took the press.
-  if (event.defaultPrevented || onScrollbar(event)) return
-  const source = inputSource(event)
-  const pans =
-    event.button === 1 ||
-    (event.button === 0 && spaceHeld.value) ||
-    (!!source && resolveAction(source, preferences.input, ink.tool) === 'pan')
-  if (pans) {
+  if (event.defaultPrevented || drag || onScrollbar(event)) return
+  const press = resolvePress(event, preferences, ink.tool)
+  let kind: Drag['kind'] | null = null
+  if (event.button === 0 && spaceHeld.value) kind = 'pan'
+  // The middle button of a mouse always pans.
+  else if (!press) kind = event.button === 1 ? 'pan' : null
+  else if (press.action === 'pan' || press.action === 'zoom') kind = press.action
+  else if (isClickAction(press.action)) {
     event.preventDefault()
-    el.setPointerCapture(event.pointerId)
-    pan = {
-      id: event.pointerId,
-      x: event.clientX,
-      y: event.clientY,
-      left: el.scrollLeft,
-      top: el.scrollTop,
-    }
-    panning.value = true
+    click(press.action)
+    return
   }
+  if (!kind) return
+  event.preventDefault()
+  el.setPointerCapture(event.pointerId)
+  drag = {
+    kind,
+    id: event.pointerId,
+    mask: buttonBit(press?.code ?? event.button),
+    x: event.clientX,
+    y: event.clientY,
+    left: el.scrollLeft,
+    top: el.scrollTop,
+    zoom: zoom.value,
+    view: viewPoint(event),
+  }
+  panning.value = kind === 'pan'
+}
+
+function endDrag(): void {
+  drag = null
+  panning.value = false
 }
 
 function onPointerMove(event: PointerEvent): void {
@@ -372,18 +422,26 @@ function onPointerMove(event: PointerEvent): void {
     }
     return
   }
-  if (!pan || event.pointerId !== pan.id) return
+  // Its button was released while the tip stays down, so no `pointerup` comes yet.
+  if (drag && event.pointerId === drag.id && (event.buttons & drag.mask) === 0) endDrag()
+  if (!drag) {
+    if (isPress(event)) onPress(event)
+    return
+  }
+  if (event.pointerId !== drag.id) return
+  if (drag.kind === 'zoom') {
+    const value = drag.zoom * 2 ** ((drag.y - event.clientY) / ZOOM_DRAG_DOUBLE)
+    zoomTo(clampZoom(value), drag.view)
+    return
+  }
   const el = scroller.value!
-  el.scrollLeft = pan.left - (event.clientX - pan.x)
-  el.scrollTop = pan.top - (event.clientY - pan.y)
+  el.scrollLeft = drag.left - (event.clientX - drag.x)
+  el.scrollTop = drag.top - (event.clientY - drag.y)
 }
 
 function onPointerUp(event: PointerEvent): void {
   if (touches.delete(event.pointerId) && touches.size < 2) pinch = null
-  if (pan && event.pointerId === pan.id) {
-    pan = null
-    panning.value = false
-  }
+  if (drag && event.pointerId === drag.id) endDrag()
 }
 
 /** A press on the scroller's own scrollbars, which must keep dragging them. */
@@ -495,8 +553,7 @@ defineExpose({ zoomTo, goToPage })
       ref="scroller"
       class="viewer__scroller"
       :class="{
-        'viewer__scroller--grab':
-          (spaceHeld || resolveAction('mouse', preferences.input, ink.tool) === 'pan') && !panning,
+        'viewer__scroller--grab': (spaceHeld || mousePans) && !panning,
         'viewer__scroller--grabbing': panning,
       }"
       tabindex="0"

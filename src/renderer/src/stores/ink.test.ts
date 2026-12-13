@@ -55,3 +55,14 @@ describe('ink store', () => {
     expect(ink.eraserMode).toBe('area')
   })
 })
+
+describe('toggleEraser', () => {
+  it('goes to the eraser and back to the tool used before', () => {
+    const ink = useInkStore()
+    ink.tool = 'highlighter'
+    ink.toggleEraser()
+    expect(ink.tool).toBe('eraser')
+    ink.toggleEraser()
+    expect(ink.tool).toBe('highlighter')
+  })
+})

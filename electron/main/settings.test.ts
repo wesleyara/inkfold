@@ -40,6 +40,7 @@ describe('sanitizeSettings', () => {
       theme: 'dark',
       invertPages: false,
       input: { ...DEFAULT_PREFERENCES.input, mouse: 'pan' },
+      pen: { ...DEFAULT_PREFERENCES.pen, tip: 'draw' },
     })
   })
 })

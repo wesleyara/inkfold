@@ -19,6 +19,9 @@ All notable changes to Inkfold. The project follows [semantic versioning](https:
   icon (`.deb` and Windows)
 - pick between the standard and the stroke eraser on the toolbar (Shift+E), with the eraser size at
   hand; the standard one is now the default
+- add a Pens tab to the preferences: up to three side buttons and the eraser end, each with its own
+  action (move, erase, zoom, pen or highlighter while held, switch to the eraser, undo, redo), a
+  place to test the pen and automatic detection of its buttons
 
 ### Fixed
 

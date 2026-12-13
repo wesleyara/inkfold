@@ -1,10 +1,10 @@
 /**
- * App preferences (theme, page inversion, what each input does), saved by the main process.
+ * App preferences (theme, page inversion, what each input and the pen do), saved by the main process.
  * `load()` runs before the app mounts, so they are there on the first paint.
  */
 
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
+import { ref, shallowRef } from 'vue'
 import {
   DEFAULT_INPUT_MAPPING,
   INPUT_PRESETS,
@@ -12,6 +12,7 @@ import {
   type InputMapping,
   type InputPreset,
   type InputSource,
+  type PenSettings,
 } from '@shared/input'
 import { DEFAULT_PREFERENCES, type Preferences, type ThemePreference } from '@shared/preferences'
 
@@ -23,11 +24,15 @@ export const usePreferencesStore = defineStore('preferences', () => {
   const invertPages = ref(DEFAULT_PREFERENCES.invertPages)
   const input = ref<InputMapping>({ ...DEFAULT_INPUT_MAPPING })
 
+  /** Replaced, never mutated, so it stays a plain object that IPC can clone. */
+  const pen = shallowRef<PenSettings>(DEFAULT_PREFERENCES.pen)
+
   function persist(): void {
     const preferences: Preferences = {
       theme: theme.value,
       invertPages: invertPages.value,
       input: { ...input.value },
+      pen: pen.value,
     }
     // Without the preload (plain Vite preview) the choice only lasts for the session.
     window.api?.setPreferences(preferences).catch((error: unknown) => console.error(error))
@@ -40,6 +45,7 @@ export const usePreferencesStore = defineStore('preferences', () => {
         theme.value = saved.theme
         invertPages.value = saved.invertPages
         input.value = { ...saved.input }
+        pen.value = saved.pen
       }
     } catch (error) {
       console.error(error)
@@ -70,5 +76,21 @@ export const usePreferencesStore = defineStore('preferences', () => {
     persist()
   }
 
-  return { theme, invertPages, input, load, setTheme, setInvertPages, setInput, applyPreset }
+  function setPen(value: PenSettings): void {
+    pen.value = value
+    persist()
+  }
+
+  return {
+    theme,
+    invertPages,
+    input,
+    pen,
+    load,
+    setTheme,
+    setInvertPages,
+    setInput,
+    applyPreset,
+    setPen,
+  }
 })
