@@ -371,6 +371,7 @@ describe('Tooltip', () => {
         { default: () => h('button', 'Trigger') },
       ),
     )
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab' }))
     await wrapper.get('button').trigger('focus')
     await flushPromises()
     expect(document.querySelector('.tooltip')).not.toBeNull()
@@ -435,6 +436,28 @@ describe('ContextMenuSub', () => {
     expect(trigger.getAttribute('aria-expanded')).toBe('true')
     expect(document.querySelectorAll('[role="menu"]')).toHaveLength(2)
     expect(document.body.textContent).toContain('Plain')
+    wrapper.unmount()
+  })
+})
+
+describe('Tooltip focus', () => {
+  it('shows on keyboard navigation, not when the focus is given back', async () => {
+    const wrapper = mountInApp(() =>
+      h(Tooltip, { content: 'Preferences' }, () => h('button', { class: 'target' })),
+    )
+    const target = wrapper.find('.target')
+    const focusAfter = async (key: string): Promise<void> => {
+      await target.trigger('blur')
+      await new Promise((resolve) => setTimeout(resolve))
+      document.dispatchEvent(new KeyboardEvent('keydown', { key }))
+      await target.trigger('focus')
+      await flushPromises()
+    }
+
+    await focusAfter('Escape')
+    expect(document.querySelector('.tooltip')).toBeNull()
+    await focusAfter('Tab')
+    expect(document.querySelector('.tooltip')?.textContent).toContain('Preferences')
     wrapper.unmount()
   })
 })

@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   FilePlus,
   FilePlus2,
+  ChevronDown,
   FileOutput,
   PanelLeft,
   Redo2,
@@ -15,7 +16,7 @@ import {
 } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { Button, DropdownMenu, IconButton } from '@/components/ui'
+import { Button, DropdownMenu, DropdownMenuItem, IconButton } from '@/components/ui'
 import { provideViewerContext } from '@/composables/useViewerContext'
 import { useNotebookStore } from '@/stores/notebook'
 import { useRecentsStore } from '@/stores/recents'
@@ -161,11 +162,13 @@ const saveOptions = (): { defaultName: string } => ({
         >
           <Redo2 />
         </IconButton>
+        <span class="notebook__separator" aria-hidden="true" />
         <DropdownMenu align="end">
           <template #trigger>
-            <Button size="sm" variant="ghost" data-testid="add-page-menu">
+            <Button variant="ghost" data-testid="add-page-menu">
               <template #icon><FilePlus aria-hidden="true" /></template>
               {{ t('blank.action') }}
+              <template #trailing><ChevronDown aria-hidden="true" /></template>
             </Button>
           </template>
           <BlankPageMenuItems
@@ -175,29 +178,35 @@ const saveOptions = (): { defaultName: string } => ({
             @more="openBlankDialog()"
           />
         </DropdownMenu>
-        <Button size="sm" variant="ghost" @click="pickPdfs">
+        <Button variant="ghost" @click="pickPdfs">
           <template #icon><FilePlus2 aria-hidden="true" /></template>
           {{ t('import.action') }}
         </Button>
-        <Button size="sm" variant="ghost" :disabled="pageCount === 0" @click="exportOpen = true">
+        <span class="notebook__separator" aria-hidden="true" />
+        <Button variant="ghost" :disabled="pageCount === 0" @click="exportOpen = true">
           <template #icon><FileOutput aria-hidden="true" /></template>
           {{ t('export.action') }}
         </Button>
-        <Button
-          size="sm"
-          :loading="notebook.saveState === 'saving'"
-          @click="notebook.save(saveOptions())"
-        >
-          <template #icon><Save aria-hidden="true" /></template>
-          {{ t('notebook.save') }}
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          @click="notebook.save({ ...saveOptions(), saveAs: true })"
-        >
-          {{ t('notebook.saveAs') }}
-        </Button>
+        <div class="notebook__save">
+          <Button :loading="notebook.saveState === 'saving'" @click="notebook.save(saveOptions())">
+            <template #icon><Save aria-hidden="true" /></template>
+            {{ t('notebook.save') }}
+          </Button>
+          <DropdownMenu align="end">
+            <template #trigger>
+              <Button :aria-label="t('notebook.saveOptions')" data-testid="save-menu">
+                <template #icon><ChevronDown aria-hidden="true" /></template>
+              </Button>
+            </template>
+            <DropdownMenuItem
+              shortcut="Mod+Shift+S"
+              @select="notebook.save({ ...saveOptions(), saveAs: true })"
+            >
+              {{ t('notebook.saveAs') }}
+            </DropdownMenuItem>
+          </DropdownMenu>
+        </div>
+        <span class="notebook__separator" aria-hidden="true" />
         <PreferencesButton />
       </div>
     </header>
@@ -275,6 +284,31 @@ const saveOptions = (): { defaultName: string } => ({
   align-items: center;
   gap: var(--space-1);
   margin-left: auto;
+}
+
+.notebook__separator {
+  width: 1px;
+  height: var(--control-sm);
+  margin: 0 var(--space-1);
+  background: var(--color-border);
+}
+
+/* "Save" and its menu read as one split button. */
+.notebook__save {
+  display: flex;
+}
+
+.notebook__save > :first-child {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.notebook__save > :last-child {
+  gap: 0;
+  margin-left: -1px;
+  padding: 0 var(--space-1-5);
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
 }
 
 .notebook__error {

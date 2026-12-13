@@ -112,6 +112,27 @@ test('a second finger turns the stroke into a pinch that leaves no ink and zooms
   await expectNoStroke(window)
 })
 
+test('closing the preferences leaves no tooltip on the button', async () => {
+  const { window } = launched
+  const button = window.getByTestId('open-preferences')
+  const tooltip = window.getByRole('tooltip')
+
+  for (const close of ['Escape', 'button'] as const) {
+    await button.click()
+    const dialog = window.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    if (close === 'Escape') await window.keyboard.press('Escape')
+    else await dialog.getByRole('button', { name: 'Close' }).click()
+    await expect(button).toBeFocused()
+    await expect(tooltip).toHaveCount(0)
+  }
+
+  // keyboard navigation still shows it
+  await window.keyboard.press('Shift+Tab')
+  await window.keyboard.press('Tab')
+  await expect(tooltip).toContainText('Preferences')
+})
+
 test('lists the keyboard shortcuts', async () => {
   const { window } = launched
   await window.getByTestId('open-preferences').click()
