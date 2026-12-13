@@ -35,6 +35,13 @@ describe('preferences store', () => {
     })
   })
 
+  it('saves the pen profile as a plain object', () => {
+    const store = usePreferencesStore()
+    store.setPen({ ...store.pen, buttons: [1], hasEraser: false })
+    const sent = setPreferences.mock.lastCall![0]
+    expect(structuredClone(sent).pen).toMatchObject({ buttons: [1], hasEraser: false })
+  })
+
   it('moves the theme saved by earlier versions, once', async () => {
     localStorage.setItem(LEGACY_THEME_KEY, 'light')
     const store = usePreferencesStore()

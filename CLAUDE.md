@@ -137,7 +137,7 @@ e2e spec. See the `testing` skill.
   also used by the export). `InkLayer.vue` is the per-page drawing surface: Pointer Events with coalesced
   points (predicted ones are not drawn: they left loose tails when the pen turned), its own canvas for
   the live stroke; which inputs draw or erase comes from the preferences (see below), and pans,
-  the middle button and Space+drag stay with the viewer. Pressure comes from any
+  the middle mouse button and Space+drag stay with the viewer. Pressure comes from any
   non-touch pointer (a mouse reports 0.5), unless turned off. `InkToolbar.vue` (floating, top) and `stores/ink.ts` (tool, colors, widths, eraser
   type and size, pressure toggle; localStorage, not the notebook). There are two erasers, picked on
   the eraser button itself (click it again, hold it or use the side button: `ToolVariantItem.vue`
@@ -161,15 +161,23 @@ e2e spec. See the `testing` skill.
   notebook header. Deleted pages keep their source listed in the in-memory board so undo works
   (the saved file leaves it out).
 - **Preferences (F1):** `PreferencesDialog.vue` (gear button on both screens, Mod+,; the only
-  place to pick the language) with tabs Appearance, Input and Shortcuts. `stores/preferences.ts`
-  holds theme, `invertPages` and the input mapping, saved in `settings.json` through
-  `settings:get/set-preferences` (types in `src/shared/preferences.ts`); loaded before mount, never
-  part of a notebook. `useTheme` toggles `.dark` and `.invert-pages` (CSS filter on pages and
-  thumbnails, view only). `src/shared/input.ts` maps pen tip, side button (also the right mouse
-  button), pen eraser, mouse and touch to draw / erase / pan / none; `InkLayer.vue` and
-  `PageViewer.vue` both ask it, so add new actions there. Presets "Mouse draws" (default) and
-  "Mouse navigates"; a second finger cancels a finger stroke. Shortcuts are declared in
+  place to pick the language) with tabs Appearance, Pens, Input (mouse and touch) and Shortcuts.
+  `stores/preferences.ts` holds theme, `invertPages`, the mouse/touch mapping and the pen profile,
+  saved in `settings.json` through `settings:get/set-preferences` (types in
+  `src/shared/preferences.ts`); loaded before mount, never part of a notebook. `useTheme` toggles
+  `.dark` and `.invert-pages` (CSS filter on pages and thumbnails, view only). Presets "Mouse draws"
+  (default) and "Mouse navigates"; a second finger cancels a finger stroke. Shortcuts are declared in
   `lib/shortcuts.ts`, which `App.vue` binds and the dialog lists: add new ones there.
+- **Pens (F1):** `src/shared/input.ts` (pure) holds `PenSettings`: brand (only a starting profile),
+  the `PointerEvent.button` code of each side button (0-3), eraser end, `asMouse` (driver reports the
+  pen as a mouse) and an action per input (pan, erase, zoom, pen/highlighter while held, switch
+  pen/eraser, undo, redo, none). Without an eraser end, button 2 defaults to erase. Settings from
+  before are migrated by `sanitizePenSettings`. `resolvePress` is what `InkLayer.vue` (draw, erase,
+  held tools, which never change the active tool) and `PageViewer.vue` (pan, drag to zoom, click
+  actions) both ask, so add new actions there. Buttons pressed while another is held arrive as
+  `pointermove` (`isPress`); a pen only draws or erases while touching (`inContact`). The middle
+  button of a _mouse_ always pans; a pen's is configurable. UI: `PenSettings.vue`, `PenDiagram.vue`
+  and `PenTester.vue` (test area and "Detect my pen").
 - **Export PDF (F1):** `src/shared/pdf-export.ts` (pure, pdf-lib): pages in notebook order, copied
   with `copyPages` (one call per source) or generated for blank pages, ink as filled vector paths
   (`outlinePath` in `ink.ts`, shared with the canvas; highlighters first, blended). `inkMatrix` maps

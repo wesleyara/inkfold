@@ -45,9 +45,15 @@ Installers (AppImage and `.deb` for Linux, `.exe` for Windows) will be published
 
 Inkfold reads the browser Pointer Events API, so any tablet your operating system exposes as a
 pointer device works, including tablets without a screen (Wacom, XP-Pen, Huion and similar).
-Pen pressure, tilt, the side button and the eraser tip are available to the app. On Linux, make
+Pen pressure, tilt, the side buttons and the eraser tip are available to the app. On Linux, make
 sure the tablet driver (`libwacom`, `xf86-input-wacom`, OpenTabletDriver or the vendor driver) is
 installed and the device is recognised by the system.
+
+In **Preferences > Pens**, tell Inkfold what your pen has (0 to 3 side buttons, with or without an
+eraser end) or let **Detect my pen** find out, then give each button an action: move the page, erase,
+zoom, pen or highlighter while held, switch between pen and eraser, undo or redo. If a button is not
+detected, the tablet driver has probably remapped it (for example to a keyboard key); change it in
+the driver's settings.
 
 ## Build from source
 

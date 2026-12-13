@@ -6,9 +6,10 @@
 import { defineStore } from 'pinia'
 import { reactive, ref, watch } from 'vue'
 import type { EraserMode, InkTool } from '@shared/ink'
+import type { Tool } from '@shared/input'
 
 /** `hand` drags the page around instead of drawing. */
-export type Tool = InkTool | 'eraser' | 'hand'
+export type { Tool }
 
 export interface InkSettings {
   color: string
@@ -144,11 +145,35 @@ export const useInkStore = defineStore('ink', () => {
     }
   })
 
+  /** The last tool that draws, to go back to from the eraser. */
+  let lastInkTool: InkTool = 'pen'
+  watch(
+    tool,
+    (value) => {
+      if (value === 'pen' || value === 'highlighter') lastInkTool = value
+    },
+    { immediate: true, flush: 'sync' },
+  )
+
+  /** Picks up the eraser, or goes back to the tool used before it. */
+  function toggleEraser(): void {
+    tool.value = tool.value === 'eraser' ? lastInkTool : 'eraser'
+  }
+
   /** Switches to the other eraser type, picking up the eraser. */
   function toggleEraserMode(): void {
     eraserMode.value = eraserMode.value === 'area' ? 'stroke' : 'area'
     tool.value = 'eraser'
   }
 
-  return { tool, pen, highlighter, eraserMode, eraserSize, pressure, toggleEraserMode }
+  return {
+    tool,
+    pen,
+    highlighter,
+    eraserMode,
+    eraserSize,
+    pressure,
+    toggleEraser,
+    toggleEraserMode,
+  }
 })
