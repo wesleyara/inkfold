@@ -28,7 +28,7 @@ areas, so channels, arguments and results are type-checked end to end:
   with the right types.
 
 Current invoke channels: `app:close-reply`, `dialog:open-file`, `dialog:save-file`, `dialog:open-pdfs`, `file:read`, `file:write`,
-`settings:get-locale`, `settings:set-locale`, `notebook:create`, `notebook:open`, `notebook:save`,
+`settings:get-locale`, `settings:set-locale`, `settings:get-preferences`, `settings:set-preferences`, `notebook:create`, `notebook:open`, `notebook:save`,
 `notebook:close`, `notebook:add-source`, `recents:list`, `recents:remove` and `recents:set-thumbnail`. To add one, extend `IpcInvokeMap` and
 `IPC_CHANNELS`, implement the handler in `ipc.ts`, and expose it in the preload and `InkfoldApi`.
 
@@ -54,8 +54,16 @@ and `close` in `stores/notebook.ts`), one at a time; a window close requested wh
 asking takes over. Reloading the page is blocked by `beforeunload` while there are unsaved changes
 (the guarded close destroys the window, so it is not affected).
 
-User settings (currently the chosen language) are stored by `electron/main/settings.ts` in
-`settings.json` inside Electron's `userData` folder, written atomically and sanitized on read.
+## Preferences
+
+User settings (language, theme, page inversion and what each input does) are stored by
+`electron/main/settings.ts` in `settings.json` inside Electron's `userData` folder, written
+atomically, one update at a time, and sanitized on read. They never go into a notebook. The renderer
+loads them in `stores/preferences.ts` before mounting.
+
+`src/shared/input.ts` is the single place that turns a pointer event into an action (draw, erase,
+move the page, nothing). `InkLayer.vue` takes the presses that draw or erase and `PageViewer.vue`
+the ones that pan, so both must ask it. The middle button and Space+drag always pan.
 
 ## Notebooks
 

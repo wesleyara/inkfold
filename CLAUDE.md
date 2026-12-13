@@ -94,7 +94,7 @@ e2e spec. See the `testing` skill.
 
 <!-- One short section per feature, added or updated by each card. -->
 
-- **Foundation (F0):** scaffold, design system and catalog, i18n (7 locales, language menu),
+- **Foundation (F0):** scaffold, design system and catalog, i18n (7 locales, chosen in the preferences),
   quality hooks, test base, CI and release pipeline, Claude context (this file and skills).
 - **`.inkfold` files (F1):** schema v1 + migrations in `src/shared/notebook.ts`; zip read/write,
   atomic save and open-notebook sessions in `electron/main/` (`notebook-*.ts`, `atomic-write.ts`,
@@ -129,8 +129,8 @@ e2e spec. See the `testing` skill.
 - **Ink (F1):** pure `src/shared/ink.ts` (perfect-freehand outline, highlighter blend, both erasers;
   reuse it for export). `InkLayer.vue` is the per-page drawing surface: Pointer Events with coalesced
   points (predicted ones are not drawn: they left loose tails when the pen turned), its own canvas for
-  the live stroke, button 0 or the pen's eraser end; touch,
-  middle button and Space+drag stay with the viewer. Pressure comes from any
+  the live stroke; which inputs draw or erase comes from the preferences (see below), and pans,
+  the middle button and Space+drag stay with the viewer. Pressure comes from any
   non-touch pointer (a mouse reports 0.5), unless turned off. `InkToolbar.vue` (floating, top) and `stores/ink.ts` (tool, colors, widths, eraser
   mode, pressure toggle; localStorage, not the notebook). Shortcuts P / H / E; "Pan" (hand)
   drags instead of drawing. Committed ink is drawn by `PageCanvas.vue` (highlighter canvas under the
@@ -148,6 +148,16 @@ e2e spec. See the `testing` skill.
   Alt+Up/Down, Delete, Mod+A. Global in `App.vue` (not in text fields): Mod+Z, Mod+Shift+Z / Mod+Y,
   Mod+D, Mod+] / Mod+[ (rotate; Mod+R would hit the default menu's reload). Undo/redo buttons in the
   notebook header. Deleted pages keep their source listed in `board.json` so undo works.
+- **Preferences (F1):** `PreferencesDialog.vue` (gear button on both screens, Mod+,; the only
+  place to pick the language) with tabs Appearance, Input and Shortcuts. `stores/preferences.ts`
+  holds theme, `invertPages` and the input mapping, saved in `settings.json` through
+  `settings:get/set-preferences` (types in `src/shared/preferences.ts`); loaded before mount, never
+  part of a notebook. `useTheme` toggles `.dark` and `.invert-pages` (CSS filter on pages and
+  thumbnails, view only). `src/shared/input.ts` maps pen tip, side button (also the right mouse
+  button), pen eraser, mouse and touch to draw / erase / pan / none; `InkLayer.vue` and
+  `PageViewer.vue` both ask it, so add new actions there. Presets "Mouse draws" (default) and
+  "Mouse navigates"; a second finger cancels a finger stroke. Shortcuts are declared in
+  `lib/shortcuts.ts`, which `App.vue` binds and the dialog lists: add new ones there.
 - **Unsaved changes (F1):** closing the window, quitting, and New / Open / Close notebook all go
   through `notebookStore.flush()`, which writes pending changes and waits for saves in progress;
   what cannot be saved silently (never-saved notebook, failed save) opens `UnsavedChangesDialog.vue`

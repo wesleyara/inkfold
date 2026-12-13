@@ -28,8 +28,8 @@ import { useNotebookStore } from '@/stores/notebook'
 import { useViewerStore } from '@/stores/viewer'
 import AddBlankPageDialog from './AddBlankPageDialog.vue'
 import ImportPdfDialog, { type IncomingPdf } from './ImportPdfDialog.vue'
-import LanguageMenu from './LanguageMenu.vue'
 import PageViewer from './PageViewer.vue'
+import PreferencesButton from './PreferencesButton.vue'
 import ThumbnailStrip from './ThumbnailStrip.vue'
 
 const { t } = useI18n()
@@ -193,7 +193,7 @@ const saveOptions = (): { defaultName: string } => ({
         >
           {{ t('notebook.saveAs') }}
         </Button>
-        <LanguageMenu />
+        <PreferencesButton />
       </div>
     </header>
 

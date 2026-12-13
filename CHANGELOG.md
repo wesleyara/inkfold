@@ -10,6 +10,8 @@ All notable changes to Inkfold. The project follows [semantic versioning](https:
 - add the recent notebooks start screen with first-page thumbnails
 - draw on pages with a pressure sensitive pen and a highlighter, erase whole strokes or areas, and
   undo or redo without limit
+- add preferences: theme, inverted pages in the dark theme, language, what the pen, its side button
+  and eraser end, the mouse and touch do, and the list of keyboard shortcuts
 
 ### Fixed
 

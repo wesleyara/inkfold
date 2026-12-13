@@ -11,6 +11,7 @@ import IconButton from './IconButton.vue'
 import Input from './Input.vue'
 import Kbd from './Kbd.vue'
 import Popover from './Popover.vue'
+import Select from './Select.vue'
 import Slider from './Slider.vue'
 import ToolGroup from './ToolGroup.vue'
 import Toolbar from './Toolbar.vue'
@@ -266,6 +267,27 @@ describe('Popover', () => {
     const panel = document.querySelector('.popover')!
     expect(panel.getAttribute('aria-label')).toBe('Tool options')
     expect(panel.textContent).toContain('Body')
+    wrapper.unmount()
+  })
+})
+
+describe('Select', () => {
+  it('names the trigger and shows the chosen option', async () => {
+    const wrapper = mount(Select, {
+      props: {
+        modelValue: 'b',
+        label: 'Theme',
+        options: [
+          { value: 'a', label: 'Light' },
+          { value: 'b', label: 'Dark' },
+        ],
+      },
+      attachTo: document.body,
+    })
+    await flushPromises()
+    const trigger = wrapper.get('[role="combobox"]')
+    expect(trigger.attributes('aria-label')).toBe('Theme')
+    expect(trigger.text()).toContain('Dark')
     wrapper.unmount()
   })
 })

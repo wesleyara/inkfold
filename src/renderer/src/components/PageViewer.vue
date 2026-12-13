@@ -27,6 +27,7 @@ import {
   watch,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { inputSource, resolveAction } from '@shared/input'
 import type { StrokeObject } from '@shared/notebook'
 import {
   Button,
@@ -56,6 +57,7 @@ import {
 } from '@/lib/viewer-layout'
 import { useInkStore } from '@/stores/ink'
 import { useNotebookStore } from '@/stores/notebook'
+import { usePreferencesStore } from '@/stores/preferences'
 import { useViewerStore, type ViewMode, type ZoomMode } from '@/stores/viewer'
 import InkLayer from './InkLayer.vue'
 import InkToolbar from './InkToolbar.vue'
@@ -65,6 +67,7 @@ const { t } = useI18n()
 const notebook = useNotebookStore()
 const viewer = useViewerStore()
 const ink = useInkStore()
+const preferences = usePreferencesStore()
 const { renderer, sizes, strokesByPage } = useViewerContext()
 
 const scroller = ref<HTMLElement | null>(null)
@@ -302,13 +305,13 @@ function onWheel(event: WheelEvent): void {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Pan (Space+drag, middle button) and touch pinch
+// Pan (Space+drag, middle button, inputs set to pan) and touch pinch
 
 const spaceHeld = ref(false)
 const panning = ref(false)
 let pan: { id: number; x: number; y: number; left: number; top: number } | null = null
 const touches = new Map<number, { x: number; y: number }>()
-let pinch: { distance: number; zoom: number } | null = null
+let pinch: { distance: number; zoom: number; x: number; y: number } | null = null
 
 function touchDistance(): number {
   const [a, b] = [...touches.values()]
@@ -325,13 +328,20 @@ function onPointerDown(event: PointerEvent): void {
   if (!el) return
   if (event.pointerType === 'touch') {
     touches.set(event.pointerId, { x: event.clientX, y: event.clientY })
-    if (touches.size === 2) pinch = { distance: touchDistance(), zoom: zoom.value }
+    if (touches.size === 2) {
+      const { clientX, clientY } = touchMiddle()
+      pinch = { distance: touchDistance(), zoom: zoom.value, x: clientX, y: clientY }
+    }
     return
   }
   // The drawing surface took the press.
-  if (event.defaultPrevented) return
-  const hand = spaceHeld.value || ink.tool === 'hand'
-  if (event.button === 1 || (event.button === 0 && hand)) {
+  if (event.defaultPrevented || onScrollbar(event)) return
+  const source = inputSource(event)
+  const pans =
+    event.button === 1 ||
+    (event.button === 0 && spaceHeld.value) ||
+    (!!source && resolveAction(source, preferences.input, ink.tool) === 'pan')
+  if (pans) {
     event.preventDefault()
     el.setPointerCapture(event.pointerId)
     pan = {
@@ -349,7 +359,16 @@ function onPointerMove(event: PointerEvent): void {
   if (event.pointerType === 'touch' && touches.has(event.pointerId)) {
     touches.set(event.pointerId, { x: event.clientX, y: event.clientY })
     if (pinch && touches.size === 2 && pinch.distance > 0) {
-      zoomTo((pinch.zoom * touchDistance()) / pinch.distance, viewPoint(touchMiddle()))
+      const middle = touchMiddle()
+      // The browser stops scrolling with two fingers once one finger is set to do something else.
+      if (preferences.input.touch !== 'pan') {
+        const el = scroller.value!
+        el.scrollLeft -= middle.clientX - pinch.x
+        el.scrollTop -= middle.clientY - pinch.y
+        pinch.x = middle.clientX
+        pinch.y = middle.clientY
+      }
+      zoomTo((pinch.zoom * touchDistance()) / pinch.distance, viewPoint(middle))
     }
     return
   }
@@ -365,6 +384,14 @@ function onPointerUp(event: PointerEvent): void {
     pan = null
     panning.value = false
   }
+}
+
+/** A press on the scroller's own scrollbars, which must keep dragging them. */
+function onScrollbar(event: PointerEvent): boolean {
+  const el = scroller.value!
+  return (
+    event.target === el && (event.offsetX >= el.clientWidth || event.offsetY >= el.clientHeight)
+  )
 }
 
 const isEditable = (target: EventTarget | null): boolean =>
@@ -468,7 +495,8 @@ defineExpose({ zoomTo, goToPage })
       ref="scroller"
       class="viewer__scroller"
       :class="{
-        'viewer__scroller--grab': (spaceHeld || ink.tool === 'hand') && !panning,
+        'viewer__scroller--grab':
+          (spaceHeld || resolveAction('mouse', preferences.input, ink.tool) === 'pan') && !panning,
         'viewer__scroller--grabbing': panning,
       }"
       tabindex="0"
@@ -485,6 +513,7 @@ defineExpose({ zoomTo, goToPage })
       @pointercancel="onPointerUp"
       @mousedown.middle.prevent
       @auxclick.prevent
+      @contextmenu.prevent
     >
       <div
         class="viewer__content"

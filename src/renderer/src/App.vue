@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { TooltipProvider } from 'reka-ui'
-import { defineAsyncComponent, onBeforeUnmount, ref } from 'vue'
+import { defineAsyncComponent, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import HomePage from './components/HomePage.vue'
 import NotebookPage from './components/NotebookPage.vue'
+import PreferencesDialog from './components/PreferencesDialog.vue'
 import UnsavedChangesDialog from './components/UnsavedChangesDialog.vue'
+import { usePreferencesDialog } from './composables/usePreferencesDialog'
 import { useUnsavedGuard } from './composables/useUnsavedGuard'
 import { useTheme } from './composables/useTheme'
 import { matchesShortcut } from './lib/shortcut'
+import { SHORTCUTS } from './lib/shortcuts'
 import { useInkStore } from './stores/ink'
 import { useNotebookStore } from './stores/notebook'
 
@@ -16,6 +19,10 @@ const { t } = useI18n()
 const notebook = useNotebookStore()
 const ink = useInkStore()
 const { prompting, saving, save: saveAndClose, discard, cancel: keepOpen } = useUnsavedGuard()
+const { open: preferencesOpen, show: showPreferences } = usePreferencesDialog()
+
+// The question about unsaved changes comes first; two dialogs would stack.
+watch(prompting, (value) => value && (preferencesOpen.value = false))
 
 // Dev-only design system catalog at #/catalog; tree-shaken from production builds.
 const CatalogPage = import.meta.env.DEV
@@ -34,28 +41,29 @@ const isTextField = (target: EventTarget | null): boolean =>
 /** File and edit shortcuts, available on every screen. */
 function onKeydown(event: KeyboardEvent): void {
   // The dialog decides about the notebook as it is now: no edits or file commands under it.
-  if (prompting.value) return
+  if (prompting.value || preferencesOpen.value) return
   const defaultName = t('notebook.defaultFileName')
   const open = notebook.isOpen
   const editing = open && !isTextField(event.target)
   const pages = (): string[] => notebook.targetPageIds()
   const actions: [string, () => unknown][] = [
-    ['Mod+N', () => notebook.create()],
-    ['Mod+O', () => notebook.open()],
-    ['Mod+Shift+N', () => open && notebook.addBlankPageQuick()],
-    ['Mod+Shift+S', () => open && notebook.save({ defaultName, saveAs: true })],
-    ['Mod+S', () => open && notebook.save({ defaultName })],
+    [SHORTCUTS.preferences, showPreferences],
+    [SHORTCUTS.newNotebook, () => notebook.create()],
+    [SHORTCUTS.openNotebook, () => notebook.open()],
+    [SHORTCUTS.blankPage, () => open && notebook.addBlankPageQuick()],
+    [SHORTCUTS.saveAs, () => open && notebook.save({ defaultName, saveAs: true })],
+    [SHORTCUTS.save, () => open && notebook.save({ defaultName })],
     ...(editing
       ? ([
-          ['Mod+Z', () => notebook.undo()],
-          ['Mod+Shift+Z', () => notebook.redo()],
-          ['Mod+Y', () => notebook.redo()],
-          ['Mod+D', () => notebook.duplicatePages(pages())],
-          ['Mod+]', () => notebook.rotatePages(pages(), 90)],
-          ['Mod+[', () => notebook.rotatePages(pages(), -90)],
-          ['P', () => (ink.tool = 'pen')],
-          ['H', () => (ink.tool = 'highlighter')],
-          ['E', () => (ink.tool = 'eraser')],
+          [SHORTCUTS.undo, () => notebook.undo()],
+          [SHORTCUTS.redo, () => notebook.redo()],
+          [SHORTCUTS.redoAlt, () => notebook.redo()],
+          [SHORTCUTS.duplicate, () => notebook.duplicatePages(pages())],
+          [SHORTCUTS.rotateRight, () => notebook.rotatePages(pages(), 90)],
+          [SHORTCUTS.rotateLeft, () => notebook.rotatePages(pages(), -90)],
+          [SHORTCUTS.pen, () => (ink.tool = 'pen')],
+          [SHORTCUTS.highlighter, () => (ink.tool = 'highlighter')],
+          [SHORTCUTS.eraser, () => (ink.tool = 'eraser')],
         ] satisfies [string, () => unknown][])
       : []),
   ]
@@ -85,6 +93,7 @@ onBeforeUnmount(() => {
     <component :is="CatalogPage" v-if="CatalogPage && hash === '#/catalog'" />
     <NotebookPage v-else-if="notebook.isOpen" :key="notebook.id ?? undefined" />
     <HomePage v-else />
+    <PreferencesDialog v-model:open="preferencesOpen" />
     <UnsavedChangesDialog
       :open="prompting"
       :saving="saving"
