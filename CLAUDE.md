@@ -35,7 +35,7 @@ Aliases: `@` = `src/renderer/src`, `@shared` = `src/shared`.
 
 `pnpm dev` (hot reload) · `pnpm build` (typecheck + bundle) · `pnpm lint` · `pnpm format` ·
 `pnpm typecheck` · `pnpm test` / `test:watch` (Vitest) · `pnpm test:e2e` (builds, then Playwright;
-`E2E_BUILT=1` reuses `out/`) · `pnpm fixtures` · `pnpm dist[:linux|:win]` ·
+`E2E_BUILT=1` reuses `out/`; on Linux under `xvfb-run`, `E2E_HEADED=1` to watch) · `pnpm fixtures` · `pnpm dist[:linux|:win]` ·
 `pnpm release:patch|minor|major`. Before a PR run lint, typecheck, test and test:e2e.
 
 ## Architecture rules

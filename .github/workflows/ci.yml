@@ -23,7 +23,7 @@ jobs:
         with: { node-version-file: .nvmrc, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      - run: xvfb-run --auto-servernum pnpm test:e2e
+      - run: pnpm test:e2e
         env:
           CI: '1'
           E2E_BUILT: '1'

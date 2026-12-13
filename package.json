@@ -19,7 +19,7 @@
     "typecheck": "vue-tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.node.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test",
+    "test:e2e": "node scripts/e2e.mjs",
     "fixtures": "node scripts/make-fixtures.mjs",
     "prepare": "husky",
     "dist": "pnpm build && electron-builder",
