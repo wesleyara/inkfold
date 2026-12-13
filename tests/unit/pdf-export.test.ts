@@ -1,7 +1,15 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { decodePDFRawStream, PDFArray, PDFDocument, PDFRawStream, degrees } from 'pdf-lib'
+import {
+  decodePDFRawStream,
+  degrees,
+  PDFArray,
+  PDFDict,
+  PDFDocument,
+  PDFName,
+  PDFRawStream,
+} from 'pdf-lib'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { describe, expect, it } from 'vitest'
 import {
@@ -267,6 +275,57 @@ describe('exportPdf', () => {
     await expect(run(input, { [HASH]: new Uint8Array([1, 2, 3]) })).rejects.toMatchObject({
       code: 'source',
     })
+  })
+
+  it('writes ink coordinates to 0.01 pt', async () => {
+    const points: StrokeObject['points'] = [
+      [10.11, 10.37, 0.33],
+      [40.53, 30.79, 0.71],
+      [80.97, 20.13, 0.52],
+    ]
+    const doc = await run(board([blank('b')], [stroke('1', 'b', { points })]), {})
+    const content = contentOf(doc, 0)
+    expect(content).toMatch(/ c\n/)
+    const path = content.split('\n').filter((line) => / [mc]$/.test(line))
+    expect(path.join('\n')).not.toMatch(/\.\d{3}/)
+  })
+
+  it('stores the pattern of equal blank pages once', async () => {
+    const lined = { ...blank('c'), template: 'lined' } as NotebookPage
+    const doc = await run(board([blank('a'), blank('b'), lined]), {})
+    const forms = doc.getPages().map((page) => {
+      const xobjects = page.node.Resources()!.lookup(PDFName.of('XObject'), PDFDict)
+      return String(xobjects.values()[0])
+    })
+    expect(forms[1]).toBe(forms[0])
+    expect(forms[2]).not.toBe(forms[0])
+  })
+
+  it('leaves out the pages that links of an exported page point to', async () => {
+    const source = await PDFDocument.create()
+    const [first, second, third] = [1, 2, 3].map((n) => source.addPage([100 * n, 500]))
+    third!.drawText('secret chapter')
+    const links = [second!, third!].map((target) =>
+      source.context.register(
+        source.context.obj({
+          Type: 'Annot',
+          Subtype: 'Link',
+          Rect: [0, 0, 10, 10],
+          Dest: [target.ref, 'Fit'],
+        }),
+      ),
+    )
+    first!.node.set(PDFName.of('Annots'), source.context.obj(links))
+
+    const doc = await run(board([pdfPage('p1', 1), pdfPage('p2', 2)]), {
+      [HASH]: await source.save(),
+    })
+    expect(widths(doc)).toEqual([100, 200])
+    expect(doc.getPage(0).node.Annots()!.size()).toBe(2)
+    const leftOut = doc.context
+      .enumerateIndirectObjects()
+      .filter(([, object]) => object.toString().includes('0 0 300 500'))
+    expect(leftOut).toEqual([])
   })
 
   it('refuses to write an empty PDF', async () => {

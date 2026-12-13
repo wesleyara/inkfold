@@ -28,6 +28,8 @@ All notable changes to Inkfold. The project follows [semantic versioning](https:
   from their context menu
 - add blank pages as plain white paper by default, instead of repeating the last options of the
   dialog
+- make exported PDFs much smaller with no visible change, and stop links from bringing pages that
+  were not exported into the file
 
 ### Fixed
 
