@@ -126,3 +126,14 @@ e2e spec. See the `testing` skill.
   `stores/viewer.ts` (localStorage, not the notebook). Shortcuts: Mod+= / Mod+- / Mod+0 (fit width),
   Ctrl+wheel or pinch to zoom, Space+drag or middle button to pan, Home/End, PageUp/PageDown in single
   page mode. `currentPageIndex` in the notebook store follows the scroll and drives it.
+- **Page operations and undo (F1):** pure `lib/page-operations.ts` (move, move by one, duplicate with
+  objects, delete with objects, rotate; pages are replaced, never mutated). The notebook store's
+  `record(label, mutate)` wraps every board edit in `lib/history.ts` (snapshots of the raw page,
+  object and source lists plus current page and selection; no-op edits are not recorded; cleared on
+  load). Imports and blank pages are recorded too; new edit kinds (ink) should go through `record`.
+  `selection` holds the selected page ids; `targetPageIds()` is the selection when it includes the
+  current page, else the current page. `ThumbnailStrip.vue`: click / Ctrl+click / Shift+click to
+  select, pointer drag to reorder (mouse and pen, with drop indicator and edge scroll), context menu,
+  Alt+Up/Down, Delete, Mod+A. Global in `App.vue` (not in text fields): Mod+Z, Mod+Shift+Z / Mod+Y,
+  Mod+D, Mod+] / Mod+[ (rotate; Mod+R would hit the default menu's reload). Undo/redo buttons in the
+  notebook header. Deleted pages keep their source listed in `board.json` so undo works.

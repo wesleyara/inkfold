@@ -21,15 +21,33 @@ const onHashChange = (): void => {
   hash.value = window.location.hash
 }
 
-/** File shortcuts, available on every screen. */
+/** Typing in a field keeps its own undo and keys. */
+const isTextField = (target: EventTarget | null): boolean =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
+
+/** File and edit shortcuts, available on every screen. */
 function onKeydown(event: KeyboardEvent): void {
   const defaultName = t('notebook.defaultFileName')
+  const open = notebook.isOpen
+  const editing = open && !isTextField(event.target)
+  const pages = (): string[] => notebook.targetPageIds()
   const actions: [string, () => unknown][] = [
     ['Mod+N', () => notebook.create()],
     ['Mod+O', () => notebook.open()],
-    ['Mod+Shift+N', () => notebook.isOpen && notebook.addBlankPageQuick()],
-    ['Mod+Shift+S', () => notebook.isOpen && notebook.save({ defaultName, saveAs: true })],
-    ['Mod+S', () => notebook.isOpen && notebook.save({ defaultName })],
+    ['Mod+Shift+N', () => open && notebook.addBlankPageQuick()],
+    ['Mod+Shift+S', () => open && notebook.save({ defaultName, saveAs: true })],
+    ['Mod+S', () => open && notebook.save({ defaultName })],
+    ...(editing
+      ? ([
+          ['Mod+Z', () => notebook.undo()],
+          ['Mod+Shift+Z', () => notebook.redo()],
+          ['Mod+Y', () => notebook.redo()],
+          ['Mod+D', () => notebook.duplicatePages(pages())],
+          ['Mod+]', () => notebook.rotatePages(pages(), 90)],
+          ['Mod+[', () => notebook.rotatePages(pages(), -90)],
+        ] satisfies [string, () => unknown][])
+      : []),
   ]
   const match = actions.find(([shortcut]) => matchesShortcut(event, shortcut))
   if (!match) return

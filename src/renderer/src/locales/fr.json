@@ -113,6 +113,14 @@
     "insertBlank": "Insérer une page vierge",
     "insertBlankAfter": "Insérer une page vierge après la page {number}"
   },
+  "pages": {
+    "duplicate": "Dupliquer",
+    "rotateRight": "Pivoter dans le sens horaire",
+    "rotateLeft": "Pivoter dans le sens antihoraire",
+    "moveUp": "Monter",
+    "moveDown": "Descendre",
+    "delete": "Supprimer la page | Supprimer la page | Supprimer {count} pages"
+  },
   "errors": {
     "openTitle": "Impossible d'ouvrir le carnet",
     "notFound": "Le fichier a été déplacé ou supprimé.",

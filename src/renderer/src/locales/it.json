@@ -113,6 +113,14 @@
     "insertBlank": "Inserisci una pagina vuota",
     "insertBlankAfter": "Inserisci una pagina vuota dopo la pagina {number}"
   },
+  "pages": {
+    "duplicate": "Duplica",
+    "rotateRight": "Ruota in senso orario",
+    "rotateLeft": "Ruota in senso antiorario",
+    "moveUp": "Sposta su",
+    "moveDown": "Sposta giù",
+    "delete": "Elimina pagina | Elimina pagina | Elimina {count} pagine"
+  },
   "errors": {
     "openTitle": "Impossibile aprire il quaderno",
     "notFound": "Il file è stato spostato o eliminato.",

@@ -297,4 +297,139 @@ describe('notebook store', () => {
       expect(await store.addBlankPageQuick()).toBeNull()
     })
   })
+  describe('page operations', () => {
+    async function withPages(...ids: string[]) {
+      const store = useNotebookStore()
+      await store.open('/file.inkfold')
+      store.board!.pages.push(...ids.map(blankPage))
+      return store
+    }
+    const order = (store: ReturnType<typeof useNotebookStore>) =>
+      store.board!.pages.map((p) => p.id)
+
+    it('reorders pages, and undo/redo bring the order back', async () => {
+      const store = await withPages('a', 'b', 'c', 'd')
+      store.movePages(['c', 'd'], 0)
+      expect(order(store)).toEqual(['c', 'd', 'a', 'b'])
+      expect(store.currentPageIndex).toBe(0)
+      expect(store.selection).toEqual(['c', 'd'])
+      expect(store.canUndo).toBe(true)
+
+      expect(store.undo()).toBe(true)
+      expect(order(store)).toEqual(['a', 'b', 'c', 'd'])
+      expect(store.canRedo).toBe(true)
+      expect(store.redo()).toBe(true)
+      expect(order(store)).toEqual(['c', 'd', 'a', 'b'])
+    })
+
+    it('does not record a move that changes nothing', async () => {
+      const store = await withPages('a', 'b')
+      store.movePages(['a'], 0)
+      expect(store.canUndo).toBe(false)
+      store.movePagesBy(['a'], -1)
+      expect(store.canUndo).toBe(false)
+      store.movePagesBy(['a'], 1)
+      expect(order(store)).toEqual(['b', 'a'])
+      expect(store.currentPageIndex).toBe(1)
+    })
+
+    it('duplicates pages with their strokes and selects the copies', async () => {
+      const store = await withPages('a', 'b')
+      store.board!.objects.push({
+        id: 's',
+        type: 'stroke',
+        page: 'a',
+        tool: 'pen',
+        color: '#000000',
+        width: 1,
+        points: [[0, 0, 1]],
+      })
+      store.duplicatePages(['a'])
+      const copy = store.board!.pages[1]!
+      expect(order(store)).toEqual(['a', copy.id, 'b'])
+      expect(store.board!.objects.map((o) => o.page)).toEqual(['a', copy.id])
+      expect(store.selection).toEqual([copy.id])
+      expect(store.currentPageIndex).toBe(1)
+      store.undo()
+      expect(order(store)).toEqual(['a', 'b'])
+      expect(store.board!.objects).toHaveLength(1)
+    })
+
+    it('deletes pages with their strokes; undo restores both and the current page', async () => {
+      const store = await withPages('a', 'b', 'c')
+      store.board!.objects.push({ id: 'x', type: 'sticker', page: 'b' })
+      store.currentPageIndex = 1
+      store.deletePages(['b'])
+      expect(order(store)).toEqual(['a', 'c'])
+      expect(store.board!.objects).toEqual([])
+      expect(store.currentPageIndex).toBe(1)
+      store.undo()
+      expect(order(store)).toEqual(['a', 'b', 'c'])
+      expect(store.board!.objects).toHaveLength(1)
+      expect(store.currentPageIndex).toBe(1)
+    })
+
+    it('deleting the last page moves to the new last page', async () => {
+      const store = await withPages('a', 'b')
+      store.currentPageIndex = 1
+      store.deletePages(['b'])
+      expect(store.currentPageIndex).toBe(0)
+      store.deletePages(['a'])
+      expect(store.board!.pages).toEqual([])
+    })
+
+    it('rotates pages both ways and undoes it', async () => {
+      const store = await withPages('a', 'b')
+      store.rotatePages(['a', 'b'], 90)
+      store.rotatePages(['b'], 90)
+      expect(store.board!.pages.map((p) => p.rotation)).toEqual([90, 180])
+      store.rotatePages(['a'], -90)
+      expect(store.board!.pages[0]!.rotation).toBe(0)
+      store.undo()
+      store.undo()
+      expect(store.board!.pages.map((p) => p.rotation)).toEqual([90, 90])
+    })
+
+    it('marks the notebook changed, so the edit autosaves', async () => {
+      const store = await withPages('a', 'b')
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS)
+      api.saveNotebook.mockClear()
+      store.movePages(['b'], 0)
+      expect(store.saveState).toBe('dirty')
+      await vi.advanceTimersByTimeAsync(AUTOSAVE_DELAY_MS)
+      const [, sent] = api.saveNotebook.mock.calls[0] as [string, Board]
+      expect(sent.pages.map((p) => p.id)).toEqual(['b', 'a'])
+      store.undo()
+      expect(store.saveState).toBe('dirty')
+    })
+
+    it('targets the selection only while it includes the current page', async () => {
+      const store = await withPages('a', 'b', 'c')
+      store.selectPages(['c', 'a'])
+      expect(store.selection).toEqual(['a', 'c'])
+      store.currentPageIndex = 0
+      expect(store.targetPageIds()).toEqual(['a', 'c'])
+      store.currentPageIndex = 1
+      expect(store.targetPageIds()).toEqual(['b'])
+    })
+
+    it('records imports and blank pages too', async () => {
+      const store = await withPages('a')
+      await store.addBlankPageQuick()
+      expect(store.board!.pages).toHaveLength(2)
+      store.undo()
+      expect(order(store)).toEqual(['a'])
+      store.redo()
+      expect(store.board!.pages).toHaveLength(2)
+    })
+
+    it('starts every notebook with an empty history', async () => {
+      const store = await withPages('a', 'b')
+      store.movePages(['b'], 0)
+      await store.open('/other.inkfold')
+      expect(store.canUndo).toBe(false)
+      expect(store.selection).toEqual([])
+      expect(store.undo()).toBe(false)
+    })
+  })
 })

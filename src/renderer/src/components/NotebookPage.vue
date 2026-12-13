@@ -3,7 +3,16 @@
  * Open notebook screen: file actions and save status on top, the thumbnail strip and the page
  * viewer below. Editing tools land in their own cards.
  */
-import { ArrowLeft, FilePlus, FilePlus2, PanelLeft, Save, SlidersHorizontal } from 'lucide-vue-next'
+import {
+  ArrowLeft,
+  FilePlus,
+  FilePlus2,
+  PanelLeft,
+  Redo2,
+  Save,
+  SlidersHorizontal,
+  Undo2,
+} from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { PAGE_TEMPLATES } from '@shared/page-template'
@@ -125,6 +134,22 @@ const saveOptions = (): { defaultName: string } => ({
         {{ t('notebook.pageCount', pageCount) }}
       </span>
       <div class="notebook__actions">
+        <IconButton
+          :label="t('common.undo')"
+          shortcut="Mod+Z"
+          :disabled="!notebook.canUndo"
+          @click="notebook.undo()"
+        >
+          <Undo2 />
+        </IconButton>
+        <IconButton
+          :label="t('common.redo')"
+          shortcut="Mod+Shift+Z"
+          :disabled="!notebook.canRedo"
+          @click="notebook.redo()"
+        >
+          <Redo2 />
+        </IconButton>
         <DropdownMenu align="end">
           <template #trigger>
             <Button size="sm" variant="ghost" data-testid="add-page-menu">

@@ -113,6 +113,14 @@
     "insertBlank": "Insert a blank page",
     "insertBlankAfter": "Insert a blank page after page {number}"
   },
+  "pages": {
+    "duplicate": "Duplicate",
+    "rotateRight": "Rotate clockwise",
+    "rotateLeft": "Rotate counter-clockwise",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "delete": "Delete page | Delete page | Delete {count} pages"
+  },
   "errors": {
     "openTitle": "Could not open the notebook",
     "notFound": "The file was moved or deleted.",
