@@ -113,5 +113,16 @@ e2e spec. See the `testing` skill.
   export card). `BlankPage` has optional `background` and `spacing`. `lib/blank-pages.ts` adds the page
   (size inherited from the neighbor page, else A4; or A4/Letter); the store's `insertBlankPage` /
   `addBlankPageQuick` remember the last options in `board.preferences.blankPage`. UI: "Blank page" menu
-  and `AddBlankPageDialog.vue` in `NotebookPage.vue`, shortcut Mod+Shift+N in `App.vue`. The "+"
-  between thumbnails waits for the thumbnail strip (viewer card) and should call `insertBlankPage`.
+  and `AddBlankPageDialog.vue` in `NotebookPage.vue`, shortcut Mod+Shift+N in `App.vue`; the "+"
+  between thumbnails (`ThumbnailStrip.vue`) calls `insertBlankPage` after that page.
+- **Viewer (F1):** `PageViewer.vue` (continuous scroll or single page, zoom, pan) and
+  `ThumbnailStrip.vue` (collapsible, current page, "+" to insert). Both are virtualized with the pure
+  geometry in `lib/viewer-layout.ts` (layout, visible range, current page, fit zoom, zoom anchor that
+  keeps the point under the cursor). `composables/useViewerContext.ts` (provided by
+  `NotebookPage.vue`) shares one `lib/page-renderer.ts` (pdf.js docs per source, page sizes,
+  `lib/bitmap-cache.ts` LRU bounded by pixels) and per-page strokes. `PageCanvas.vue` draws bitmap +
+  committed ink (placeholder polylines from `lib/page-canvas.ts` until the ink card). Each viewer page
+  also holds an empty active-stroke canvas and objects layer. Mode, zoom and panel state live in
+  `stores/viewer.ts` (localStorage, not the notebook). Shortcuts: Mod+= / Mod+- / Mod+0 (fit width),
+  Ctrl+wheel or pinch to zoom, Space+drag or middle button to pan, Home/End, PageUp/PageDown in single
+  page mode. `currentPageIndex` in the notebook store follows the scroll and drives it.

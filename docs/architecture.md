@@ -53,9 +53,20 @@ tracks the save state and autosaves; it sends only the board back when saving. T
 - **i18n:** vue-i18n with one JSON file per locale in `locales/`; see [i18n.md](i18n.md).
 - **Dev catalog:** `#/catalog` shows every base component; it is excluded from production builds.
 
-## Page rendering layers (planned)
+## Page viewer
 
-Each notebook page is drawn as stacked layers, so that the cost of each stays low:
+`PageViewer.vue` and `ThumbnailStrip.vue` mount only the pages near the visible area. The geometry
+(page positions, visible range, current page, fit zoom and the anchor that keeps the point under the
+cursor still while zooming) is pure code in `lib/viewer-layout.ts`. One `PageRenderer`
+(`lib/page-renderer.ts`) per open notebook loads each source PDF once, reads page sizes before
+drawing and keeps rendered bitmaps in an LRU cache bounded by pixel count. Bitmaps are rendered at
+the device pixel ratio, rounded up to a width step so small zoom changes reuse them; while a sharper
+one renders, the best cached copy is shown stretched.
+
+## Page rendering layers
+
+Each notebook page is drawn as stacked layers, so that the cost of each stays low. The viewer
+already stacks them; the ink and objects layers are filled by their own features:
 
 1. **PDF layer:** the source page rendered by pdf.js (or a blank-page pattern), cached as a bitmap.
 2. **Ink layer:** committed strokes, stored as vectors (points, pressure, style) and drawn with

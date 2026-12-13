@@ -94,6 +94,25 @@
     "confirm": "Aggiungi pagina",
     "failed": "Impossibile aggiungere la pagina. Riprova."
   },
+  "viewer": {
+    "region": "Pagine del quaderno",
+    "toolbar": "Vista",
+    "continuous": "Scorrimento continuo",
+    "single": "Pagina singola",
+    "zoomIn": "Aumenta zoom",
+    "zoomOut": "Riduci zoom",
+    "zoomPercent": "{percent}%",
+    "fitWidth": "Adatta alla larghezza",
+    "fitPage": "Adatta alla pagina",
+    "previousPage": "Pagina precedente",
+    "nextPage": "Pagina successiva",
+    "pageOf": "{current} / {count}",
+    "pageOfLabel": "Pagina {current} di {count}",
+    "pageLabel": "Pagina {number}",
+    "thumbnails": "Miniature delle pagine",
+    "insertBlank": "Inserisci una pagina vuota",
+    "insertBlankAfter": "Inserisci una pagina vuota dopo la pagina {number}"
+  },
   "errors": {
     "openTitle": "Impossibile aprire il quaderno",
     "notFound": "Il file è stato spostato o eliminato.",

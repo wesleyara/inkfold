@@ -14,6 +14,8 @@ const FIXTURES = [
   { file: 'sample-a.pdf', title: 'Sample A', pages: 3, size: [595.28, 841.89] }, // A4
   { file: 'sample-b.pdf', title: 'Sample B', pages: 2, size: [612, 792] }, // Letter
   { file: 'sample-c.pdf', title: 'Sample C', pages: 5, size: [595.28, 841.89] },
+  // A long document for the viewer's scrolling and virtualization test.
+  { file: 'long.pdf', title: 'Long', pages: 200, size: [595.28, 841.89] },
 ]
 
 async function build({ title, pages, size }) {

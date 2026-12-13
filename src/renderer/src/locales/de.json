@@ -94,6 +94,25 @@
     "confirm": "Seite hinzufügen",
     "failed": "Die Seite konnte nicht hinzugefügt werden. Versuche es erneut."
   },
+  "viewer": {
+    "region": "Seiten des Notizbuchs",
+    "toolbar": "Ansicht",
+    "continuous": "Fortlaufend scrollen",
+    "single": "Einzelseite",
+    "zoomIn": "Vergrößern",
+    "zoomOut": "Verkleinern",
+    "zoomPercent": "{percent} %",
+    "fitWidth": "An Breite anpassen",
+    "fitPage": "An Seite anpassen",
+    "previousPage": "Vorherige Seite",
+    "nextPage": "Nächste Seite",
+    "pageOf": "{current} / {count}",
+    "pageOfLabel": "Seite {current} von {count}",
+    "pageLabel": "Seite {number}",
+    "thumbnails": "Seitenminiaturen",
+    "insertBlank": "Leere Seite einfügen",
+    "insertBlankAfter": "Leere Seite nach Seite {number} einfügen"
+  },
   "errors": {
     "openTitle": "Notizbuch konnte nicht geöffnet werden",
     "notFound": "Die Datei wurde verschoben oder gelöscht.",

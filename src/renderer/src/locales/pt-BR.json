@@ -94,6 +94,25 @@
     "confirm": "Adicionar página",
     "failed": "Não foi possível adicionar a página. Tente novamente."
   },
+  "viewer": {
+    "region": "Páginas do caderno",
+    "toolbar": "Visualização",
+    "continuous": "Rolagem contínua",
+    "single": "Página única",
+    "zoomIn": "Aumentar zoom",
+    "zoomOut": "Diminuir zoom",
+    "zoomPercent": "{percent}%",
+    "fitWidth": "Ajustar à largura",
+    "fitPage": "Ajustar à página",
+    "previousPage": "Página anterior",
+    "nextPage": "Próxima página",
+    "pageOf": "{current} / {count}",
+    "pageOfLabel": "Página {current} de {count}",
+    "pageLabel": "Página {number}",
+    "thumbnails": "Miniaturas das páginas",
+    "insertBlank": "Inserir uma página em branco",
+    "insertBlankAfter": "Inserir uma página em branco depois da página {number}"
+  },
   "errors": {
     "openTitle": "Não foi possível abrir o caderno",
     "notFound": "O arquivo foi movido ou excluído.",

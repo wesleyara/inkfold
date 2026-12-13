@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
- * Open notebook screen. For now a shell with the file actions and save status; the page viewer
- * and editing tools land in their own cards.
+ * Open notebook screen: file actions and save status on top, the thumbnail strip and the page
+ * viewer below. Editing tools land in their own cards.
  */
-import { ArrowLeft, FilePlus, FilePlus2, Save, SlidersHorizontal } from 'lucide-vue-next'
+import { ArrowLeft, FilePlus, FilePlus2, PanelLeft, Save, SlidersHorizontal } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { PAGE_TEMPLATES } from '@shared/page-template'
@@ -14,13 +14,19 @@ import {
   DropdownMenuSeparator,
   IconButton,
 } from '@/components/ui'
+import { provideViewerContext } from '@/composables/useViewerContext'
 import { useNotebookStore } from '@/stores/notebook'
+import { useViewerStore } from '@/stores/viewer'
 import AddBlankPageDialog from './AddBlankPageDialog.vue'
 import ImportPdfDialog, { type IncomingPdf } from './ImportPdfDialog.vue'
 import LanguageMenu from './LanguageMenu.vue'
+import PageViewer from './PageViewer.vue'
+import ThumbnailStrip from './ThumbnailStrip.vue'
 
 const { t } = useI18n()
 const notebook = useNotebookStore()
+const viewer = useViewerStore()
+provideViewerContext()
 
 const title = computed(() => notebook.name ?? t('notebook.untitled'))
 const pageCount = computed(() => notebook.board?.pages.length ?? 0)
@@ -98,6 +104,14 @@ const saveOptions = (): { defaultName: string } => ({
       <IconButton :label="t('notebook.close')" @click="notebook.close(saveOptions())">
         <ArrowLeft />
       </IconButton>
+      <IconButton
+        :label="t('viewer.thumbnails')"
+        :pressed="viewer.thumbnailsOpen"
+        data-testid="toggle-thumbnails"
+        @click="viewer.thumbnailsOpen = !viewer.thumbnailsOpen"
+      >
+        <PanelLeft />
+      </IconButton>
       <h1 class="notebook__title">{{ title }}</h1>
       <span
         class="notebook__status"
@@ -106,6 +120,9 @@ const saveOptions = (): { defaultName: string } => ({
         data-testid="save-status"
       >
         {{ t(STATUS_KEYS[notebook.saveState]) }}
+      </span>
+      <span class="notebook__count" data-testid="page-count">
+        {{ t('notebook.pageCount', pageCount) }}
       </span>
       <div class="notebook__actions">
         <DropdownMenu align="end">
@@ -159,12 +176,13 @@ const saveOptions = (): { defaultName: string } => ({
       {{ t('errors.saveFailed', { message: notebook.saveError }) }}
     </p>
 
-    <main class="notebook__canvas">
-      <p class="notebook__count" data-testid="page-count">
-        {{ t('notebook.pageCount', pageCount) }}
-      </p>
-      <p v-if="pageCount === 0" class="notebook__empty">{{ t('notebook.noPages') }}</p>
-    </main>
+    <div class="notebook__body">
+      <ThumbnailStrip v-if="viewer.thumbnailsOpen && pageCount > 0" />
+      <PageViewer v-if="pageCount > 0" />
+      <main v-else class="notebook__empty">
+        <p>{{ t('notebook.noPages') }}</p>
+      </main>
+    </div>
 
     <AddBlankPageDialog v-model:open="blankOpen" />
     <ImportPdfDialog v-model:open="importOpen" :incoming="incoming" @pick="pickPdfs" />
@@ -223,15 +241,20 @@ const saveOptions = (): { defaultName: string } => ({
   font-size: var(--text-base);
 }
 
-.notebook__canvas {
+.notebook__body {
   display: flex;
   flex: 1;
-  flex-direction: column;
+  min-height: 0;
+}
+
+.notebook__empty {
+  display: flex;
+  flex: 1;
   align-items: center;
   justify-content: center;
-  gap: var(--space-2);
   background: var(--color-canvas);
   color: var(--color-text-muted);
+  font-size: var(--text-lg);
 }
 
 .notebook__drop {
@@ -250,7 +273,8 @@ const saveOptions = (): { defaultName: string } => ({
 }
 
 .notebook__count {
-  color: var(--color-text);
-  font-size: var(--text-lg);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
 }
 </style>

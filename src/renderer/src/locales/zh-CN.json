@@ -94,6 +94,25 @@
     "confirm": "添加页面",
     "failed": "无法添加页面，请重试。"
   },
+  "viewer": {
+    "region": "笔记本页面",
+    "toolbar": "视图",
+    "continuous": "连续滚动",
+    "single": "单页",
+    "zoomIn": "放大",
+    "zoomOut": "缩小",
+    "zoomPercent": "{percent}%",
+    "fitWidth": "适合宽度",
+    "fitPage": "适合页面",
+    "previousPage": "上一页",
+    "nextPage": "下一页",
+    "pageOf": "{current} / {count}",
+    "pageOfLabel": "第 {current} 页，共 {count} 页",
+    "pageLabel": "第 {number} 页",
+    "thumbnails": "页面缩略图",
+    "insertBlank": "插入空白页",
+    "insertBlankAfter": "在第 {number} 页后插入空白页"
+  },
   "errors": {
     "openTitle": "无法打开笔记本",
     "notFound": "文件已被移动或删除。",
