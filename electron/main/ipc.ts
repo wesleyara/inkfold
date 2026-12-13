@@ -4,6 +4,7 @@ import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import type { CloseReply, IpcChannel, IpcInvokeMap } from '@shared/ipc'
 import { isAppLocale } from '@shared/locales'
 import { NOTEBOOK_EXTENSION } from '@shared/notebook'
+import { sanitizePreferences } from '@shared/preferences'
 import { createNotebookService } from './notebook-service'
 import { createRecentsStore } from './recents'
 import { createSettingsStore } from './settings'
@@ -72,6 +73,11 @@ export function registerIpcHandlers({ onCloseReply }: IpcHandlerDeps): void {
   handle('settings:set-locale', async (locale) => {
     if (locale !== null && !isAppLocale(locale)) throw new Error(`Unsupported locale: ${locale}`)
     await settings.update({ locale })
+  })
+
+  handle('settings:get-preferences', async () => (await settings.get()).preferences)
+  handle('settings:set-preferences', async (preferences) => {
+    await settings.update({ preferences: sanitizePreferences(preferences) })
   })
 
   handle('notebook:create', () => notebooks.create())

@@ -7,7 +7,7 @@ import { Button } from '@/components/ui'
 import { useNotebookStore } from '@/stores/notebook'
 import { useRecentsStore } from '@/stores/recents'
 import BrandMark from './BrandMark.vue'
-import LanguageMenu from './LanguageMenu.vue'
+import PreferencesButton from './PreferencesButton.vue'
 import OpenErrorAlert from './OpenErrorAlert.vue'
 import RecentNotebookCard from './RecentNotebookCard.vue'
 
@@ -33,7 +33,7 @@ async function removeFromList(path: string): Promise<void> {
   <div class="home">
     <header class="home__bar">
       <span class="home__brand"><BrandMark />{{ t('app.name') }}</span>
-      <LanguageMenu />
+      <PreferencesButton />
     </header>
     <main class="home__main">
       <h1 class="home__title">{{ t('home.recent') }}</h1>

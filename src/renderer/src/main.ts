@@ -3,6 +3,7 @@ import { createApp } from 'vue'
 import App from './App.vue'
 import { createAppI18n, createLocaleController, type LocaleBackend } from './i18n'
 import { LOCALE_CONTROLLER } from './i18n/useLocale'
+import { usePreferencesStore } from './stores/preferences'
 import './styles/base.css'
 
 /** Outside Electron (plain Vite preview) there is no preload API: keep the choice in memory. */
@@ -16,7 +17,10 @@ async function bootstrap(): Promise<void> {
   const locale = createLocaleController(i18n, window.api ?? browserBackend)
   await locale.init()
 
-  createApp(App).use(createPinia()).use(i18n).provide(LOCALE_CONTROLLER, locale).mount('#app')
+  const pinia = createPinia()
+  await usePreferencesStore(pinia).load()
+
+  createApp(App).use(pinia).use(i18n).provide(LOCALE_CONTROLLER, locale).mount('#app')
 }
 
 void bootstrap()

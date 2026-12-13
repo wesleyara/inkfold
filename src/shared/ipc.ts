@@ -2,6 +2,7 @@
 
 import type { AppLocale } from './locales'
 import type { Board, NotebookErrorCode } from './notebook'
+import type { Preferences } from './preferences'
 
 export interface LocaleInfo {
   /** OS locale as reported by Electron's `app.getLocale()`. */
@@ -80,6 +81,8 @@ export interface IpcInvokeMap {
   'file:write': { args: [path: string, data: Uint8Array]; result: void }
   'settings:get-locale': { args: []; result: LocaleInfo }
   'settings:set-locale': { args: [locale: AppLocale | null]; result: void }
+  'settings:get-preferences': { args: []; result: Preferences }
+  'settings:set-preferences': { args: [preferences: Preferences]; result: void }
   'notebook:create': { args: []; result: NotebookHandle }
   /** Without a path, shows the open dialog; `null` when the user cancels it. */
   'notebook:open': { args: [path?: string]; result: OpenNotebookResult | null }
@@ -107,6 +110,8 @@ export const IPC_CHANNELS = [
   'file:write',
   'settings:get-locale',
   'settings:set-locale',
+  'settings:get-preferences',
+  'settings:set-preferences',
   'notebook:create',
   'notebook:open',
   'notebook:save',
@@ -129,6 +134,8 @@ export interface InkfoldApi {
   writeFile(path: string, data: Uint8Array): Promise<void>
   getLocaleInfo(): Promise<LocaleInfo>
   setLocale(locale: AppLocale | null): Promise<void>
+  getPreferences(): Promise<Preferences>
+  setPreferences(preferences: Preferences): Promise<void>
   createNotebook(): Promise<NotebookHandle>
   openNotebook(path?: string): Promise<OpenNotebookResult | null>
   saveNotebook(

@@ -28,6 +28,9 @@ pnpm dev
 | `pnpm test:e2e`   | Builds the app and runs end-to-end tests (Playwright, Electron)  |
 | `pnpm fixtures`   | Regenerates the sample PDFs in `tests/fixtures/`                 |
 
+On Linux, `pnpm test:e2e` runs inside a virtual display when `xvfb` is installed, so no window
+shows up. Set `E2E_HEADED=1` to watch the tests.
+
 ## Layout
 
 ```

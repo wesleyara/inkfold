@@ -14,11 +14,12 @@ export interface LaunchedApp {
 
 /**
  * Launches the built app with an isolated `userData` folder, so tests never touch real settings.
+ * Pass `keep` (a folder the test removes itself) to restart the app on the same one.
  * Set `E2E_PACKAGED` to a packaged executable (e.g. `dist/linux-unpacked/inkfold`) to run the
  * specs against the installer's app instead of `out/`.
  */
-export async function launchApp(): Promise<LaunchedApp> {
-  const userData = mkdtempSync(join(tmpdir(), 'inkfold-e2e-'))
+export async function launchApp(keep?: string): Promise<LaunchedApp> {
+  const userData = keep ?? mkdtempSync(join(tmpdir(), 'inkfold-e2e-'))
   const packaged = process.env['E2E_PACKAGED']
   const app = await electron.launch({
     ...(packaged ? { executablePath: resolve(root, packaged) } : {}),
@@ -43,7 +44,7 @@ export async function launchApp(): Promise<LaunchedApp> {
         })
         .catch(() => {})
       await app.close().catch(() => {})
-      rmSync(userData, { recursive: true, force: true })
+      if (!keep) rmSync(userData, { recursive: true, force: true })
     },
   }
 }

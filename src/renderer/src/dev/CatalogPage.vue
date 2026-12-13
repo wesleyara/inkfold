@@ -39,6 +39,7 @@ import {
   Kbd,
   Popover,
   Slider,
+  Select,
   Tabs,
   Toggle,
   ToolGroup,
@@ -82,6 +83,12 @@ const width = ref(2.5)
 const opacity = ref(40)
 
 const tab = ref<'pdf' | 'blank' | 'markdown'>('pdf')
+const choice = ref<'fine' | 'medium' | 'bold'>('medium')
+const choices = [
+  { value: 'fine' as const, label: 'Fine' },
+  { value: 'medium' as const, label: 'Medium' },
+  { value: 'bold' as const, label: 'Bold' },
+]
 const tabs = [
   { value: 'pdf' as const, label: 'From PDF' },
   { value: 'blank' as const, label: 'Blank page' },
@@ -253,6 +260,12 @@ const tokens = [
         <Toggle v-model:pressed="snap" size="sm">Snap</Toggle>
         <Toggle disabled>Disabled</Toggle>
       </div>
+    </section>
+
+    <section class="section">
+      <h2>Select</h2>
+      <Select v-model="choice" :options="choices" label="Width" />
+      <Select v-model="choice" :options="choices" label="Width (disabled)" disabled />
     </section>
 
     <section class="section">

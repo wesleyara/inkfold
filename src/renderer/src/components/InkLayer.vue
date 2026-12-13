@@ -4,7 +4,8 @@
  * its own canvas and hands the result to the notebook when the pen is lifted. It is also the
  * eraser, previewing what is left until the gesture ends.
  *
- * Touch is left to the viewer (scroll, pinch), and so are the middle button and Space+drag (pan).
+ * What each input does comes from the preferences (`@shared/input`). Presses that pan are left to
+ * the viewer, and so are the middle button and Space+drag.
  */
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import {
@@ -17,11 +18,13 @@ import {
   type InkTool,
   type Point,
 } from '@shared/ink'
+import { inputSource, resolveAction, type InputAction } from '@shared/input'
 import type { NotebookPage, StrokeObject, StrokePoint } from '@shared/notebook'
 import type { PageSize } from '@shared/page-template'
 import { fillOutline, pageTransform, rotatedSize, toPagePoint } from '@/lib/page-canvas'
 import { useInkStore } from '@/stores/ink'
 import { useNotebookStore } from '@/stores/notebook'
+import { usePreferencesStore } from '@/stores/preferences'
 
 const props = defineProps<{
   page: NotebookPage
@@ -42,6 +45,7 @@ const emit = defineEmits<{
 }>()
 
 const ink = useInkStore()
+const preferences = usePreferencesStore()
 const notebook = useNotebookStore()
 const canvas = ref<HTMLCanvasElement | null>(null)
 
@@ -71,6 +75,8 @@ const penNear = ref(false)
 let cursor: Point | null = null
 
 const idle = computed(() => ink.tool === 'hand' || props.panning)
+/** What the left mouse button does, which decides the cursor. */
+const mouseAction = computed<InputAction>(() => resolveAction('mouse', preferences.input, ink.tool))
 
 // ---------------------------------------------------------------------------------------------
 // The canvas
@@ -117,7 +123,7 @@ function paintStroke(drawing: Drawing): void {
 
 /** The eraser's circle: a mid gray shows on white and on dark paper, whatever the app theme. */
 function paintCursor(): void {
-  const surface = cursor && ink.tool === 'eraser' ? prepare() : null
+  const surface = cursor ? prepare() : null
   if (!surface || !cursor) return wipe()
   const { ctx, scale } = surface
   ctx.lineWidth = window.devicePixelRatio || 1
@@ -156,9 +162,11 @@ function coalesced(event: PointerEvent): PointerEvent[] {
   return events.length > 0 ? events : [event]
 }
 
-/** The other end of a pen: button 5 (bit 32 of `buttons`). */
-const isPenEraser = (event: PointerEvent): boolean =>
-  event.pointerType === 'pen' && (event.button === 5 || (event.buttons & 32) !== 0)
+/** What this press (or hover) does; `null` for buttons the drawing surface never takes. */
+function actionOf(event: PointerEvent): InputAction | null {
+  const source = inputSource(event)
+  return source && resolveAction(source, preferences.input, ink.tool)
+}
 
 function eraseTo(erasing: Erasing, to: Point): void {
   const from = erasing.last
@@ -174,17 +182,35 @@ function eraseTo(erasing: Erasing, to: Point): void {
   if (changed) emit('preview', [...erasing.groups.values()].flat())
 }
 
+/** A finger's gesture, which a second finger turns into a pinch: nothing is drawn or erased. */
+function onSecondFinger(event: PointerEvent): void {
+  if (!gesture || event.pointerType !== 'touch' || event.pointerId === gesture.pointer) return
+  stopWatchingFingers()
+  gesture = null
+  cursor = null
+  wipe()
+  emit('preview', null)
+}
+
+const stopWatchingFingers = (): void =>
+  window.removeEventListener('pointerdown', onSecondFinger, true)
+
 function onPointerDown(event: PointerEvent): void {
-  if (gesture || !props.size || idle.value || event.pointerType === 'touch') return
-  const penEraser = isPenEraser(event)
-  if (event.button !== 0 && !penEraser) return
+  if (gesture || !props.size || idle.value) return
+  // Only the first finger draws; the others make a pinch.
+  if (event.pointerType === 'touch' && !event.isPrimary) return
+  const action = actionOf(event)
+  // Panning is the viewer's job.
+  if (!action || action === 'pan') return
   // Tells the viewer the press is taken; it also stops text selection and the focus change.
   event.preventDefault()
+  if (action === 'none') return
   const el = canvas.value!
   el.setPointerCapture(event.pointerId)
   el.closest<HTMLElement>('[tabindex]')?.focus({ preventScroll: true })
-  const tool = penEraser ? 'eraser' : ink.tool
-  if (tool === 'hand') return
+  if (event.pointerType === 'touch') window.addEventListener('pointerdown', onSecondFinger, true)
+  // `draw` never resolves with the eraser or the hand active: those became `erase` and `pan`.
+  const tool = action === 'erase' ? 'eraser' : (ink.tool as InkTool)
   if (tool === 'eraser') {
     const at = pagePoint(event)
     gesture = {
@@ -229,10 +255,10 @@ function onPointerMove(event: PointerEvent): void {
   if (!props.size) return
   if (!gesture) {
     // Hovering: only the eraser shows where it would act.
-    if (ink.tool === 'eraser' && !idle.value && event.pointerType !== 'touch') {
-      cursor = pagePoint(event)
-      paintCursor()
-    }
+    if (event.pointerType === 'touch') return
+    const erases = !idle.value && actionOf(event) === 'erase'
+    cursor = erases ? pagePoint(event) : null
+    paintCursor()
     return
   }
   if (event.pointerId !== gesture.pointer) return
@@ -252,6 +278,7 @@ let clearFrame = 0
 function finish(): void {
   const done = gesture
   if (!done) return
+  stopWatchingFingers()
   gesture = null
   if (done.kind === 'erase') {
     notebook.eraseStrokes(new Map([...done.changed].map((id) => [id, done.groups.get(id)!])))
@@ -294,7 +321,9 @@ function onPointerLeave(event: PointerEvent): void {
 watch(
   () => [ink.tool, ink.eraserSize] as const,
   () => {
-    if (!gesture && cursor) paintCursor()
+    if (gesture || !cursor) return
+    if (ink.tool !== 'eraser') cursor = null
+    paintCursor()
   },
 )
 
@@ -323,7 +352,9 @@ onBeforeUnmount(() => {
     class="ink-layer"
     :class="{
       'ink-layer--idle': idle,
-      'ink-layer--eraser': ink.tool === 'eraser',
+      'ink-layer--eraser': mouseAction === 'erase',
+      'ink-layer--pan': mouseAction === 'pan',
+      'ink-layer--touch-taken': preferences.input.touch !== 'pan',
       'ink-layer--pen-near': penNear,
     }"
     :style="{ mixBlendMode: blend }"
@@ -353,7 +384,13 @@ onBeforeUnmount(() => {
   cursor: none;
 }
 
-.ink-layer--pen-near {
+.ink-layer--pan {
+  cursor: grab;
+}
+
+/* A finger draws, erases or is ignored: the browser must not scroll with it. */
+.ink-layer--pen-near,
+.ink-layer--touch-taken {
   touch-action: none;
 }
 
