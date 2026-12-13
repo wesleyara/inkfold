@@ -139,7 +139,7 @@
     "tool_pen": "Stift",
     "tool_highlighter": "Textmarker",
     "tool_eraser": "Radierer",
-    "tool_hand": "Seite verschieben",
+    "tool_hand": "Ansicht verschieben",
     "options": "Werkzeugoptionen",
     "color": "Farbe",
     "customColor": "Eigene Farbe",
@@ -160,7 +160,7 @@
     "color_white": "Weiß",
     "color_yellow": "Gelb",
     "color_blue": "Blau",
-    "color_mint": "Mint",
-    "color_pink": "Rosa"
+    "color_pink": "Rosa",
+    "color_orange": "Orange"
   }
 }

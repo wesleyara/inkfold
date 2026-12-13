@@ -139,7 +139,7 @@
     "tool_pen": "钢笔",
     "tool_highlighter": "荧光笔",
     "tool_eraser": "橡皮擦",
-    "tool_hand": "移动页面",
+    "tool_hand": "平移",
     "options": "工具选项",
     "color": "颜色",
     "customColor": "自定义颜色",
@@ -160,7 +160,7 @@
     "color_white": "白色",
     "color_yellow": "黄色",
     "color_blue": "蓝色",
-    "color_mint": "薄荷绿",
-    "color_pink": "粉色"
+    "color_pink": "粉色",
+    "color_orange": "橙色"
   }
 }

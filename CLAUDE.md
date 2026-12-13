@@ -129,9 +129,9 @@ e2e spec. See the `testing` skill.
 - **Ink (F1):** pure `src/shared/ink.ts` (perfect-freehand outline, highlighter blend, both erasers;
   reuse it for export). `InkLayer.vue` is the per-page drawing surface: Pointer Events with coalesced
   and predicted points, its own canvas for the live stroke, button 0 or the pen's eraser end; touch,
-  middle button and Space+drag stay with the viewer. Pressure is only taken from `pointerType` `pen`
-  (else 0.5). `InkToolbar.vue` (floating, top) and `stores/ink.ts` (tool, colors, widths, eraser
-  mode, pressure toggle; localStorage, not the notebook). Shortcuts P / H / E; "Move page" (hand)
+  middle button and Space+drag stay with the viewer. Pressure comes from any
+  non-touch pointer (a mouse reports 0.5), unless turned off. `InkToolbar.vue` (floating, top) and `stores/ink.ts` (tool, colors, widths, eraser
+  mode, pressure toggle; localStorage, not the notebook). Shortcuts P / H / E; "Pan" (hand)
   drags instead of drawing. Committed ink is drawn by `PageCanvas.vue` (highlighter canvas under the
   pen, CSS blend) and `drawInk` for thumbnails. Stroke objects are immutable and `markRaw`ed, so the
   store's deep watcher never walks their points; `addStroke` / `eraseStrokes` are the edits.

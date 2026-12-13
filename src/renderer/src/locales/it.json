@@ -139,7 +139,7 @@
     "tool_pen": "Penna",
     "tool_highlighter": "Evidenziatore",
     "tool_eraser": "Gomma",
-    "tool_hand": "Sposta pagina",
+    "tool_hand": "Scorri la vista",
     "options": "Opzioni dello strumento",
     "color": "Colore",
     "customColor": "Colore personalizzato",
@@ -160,7 +160,7 @@
     "color_white": "Bianco",
     "color_yellow": "Giallo",
     "color_blue": "Blu",
-    "color_mint": "Menta",
-    "color_pink": "Rosa"
+    "color_pink": "Rosa",
+    "color_orange": "Arancione"
   }
 }

@@ -25,6 +25,7 @@ import {
 import { ref } from 'vue'
 import {
   Button,
+  ColorInput,
   ColorSwatchGroup,
   ContextMenu,
   ContextMenuItem,
@@ -207,6 +208,7 @@ const tokens = [
         <div class="panel__row">
           <span class="panel__label">Ink</span>
           <ColorSwatchGroup v-model="ink" :options="inkColors" label="Ink color" />
+          <ColorInput v-model="ink" label="Custom ink color" />
         </div>
         <div class="panel__row">
           <span class="panel__label">Highlighter</span>

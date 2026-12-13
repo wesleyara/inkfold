@@ -4,11 +4,13 @@ import { TooltipProvider } from 'reka-ui'
 import { describe, expect, it } from 'vitest'
 import { defineComponent, h, nextTick, ref, type Component } from 'vue'
 import Button from './Button.vue'
+import ColorInput from './ColorInput.vue'
 import ColorSwatch from './ColorSwatch.vue'
 import ColorSwatchGroup from './ColorSwatchGroup.vue'
 import IconButton from './IconButton.vue'
 import Input from './Input.vue'
 import Kbd from './Kbd.vue'
+import Popover from './Popover.vue'
 import Slider from './Slider.vue'
 import ToolGroup from './ToolGroup.vue'
 import Toolbar from './Toolbar.vue'
@@ -238,5 +240,32 @@ describe('Input', () => {
     expect(input.attributes('aria-label')).toBe('Search')
     await input.setValue('contract')
     expect(wrapper.emitted('update:modelValue')?.[0]).toEqual(['contract'])
+  })
+})
+
+describe('ColorInput', () => {
+  it('is a named native color picker', async () => {
+    const wrapper = mount(ColorInput, { props: { label: 'Custom color', modelValue: '#2c55c9' } })
+    expect(wrapper.attributes('type')).toBe('color')
+    expect(wrapper.attributes('aria-label')).toBe('Custom color')
+    await wrapper.setValue('#c0392b')
+    expect(wrapper.emitted('update:modelValue')?.[0]).toEqual(['#c0392b'])
+  })
+})
+
+describe('Popover', () => {
+  it('opens a named panel from its trigger', async () => {
+    const wrapper = mount(Popover, {
+      attachTo: document.body,
+      props: { label: 'Tool options' },
+      slots: { trigger: () => h(Button, null, { default: () => 'Open' }), default: () => 'Body' },
+    })
+    expect(document.querySelector('.popover')).toBeNull()
+    await wrapper.get('button').trigger('click')
+    await flushPromises()
+    const panel = document.querySelector('.popover')!
+    expect(panel.getAttribute('aria-label')).toBe('Tool options')
+    expect(panel.textContent).toContain('Body')
+    wrapper.unmount()
   })
 })

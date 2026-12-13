@@ -27,9 +27,10 @@ export const INK_COLORS: Record<InkTool, readonly { id: string; color: string }[
   ],
   highlighter: [
     { id: 'yellow', color: '#ffe066' },
+    { id: 'green', color: '#a3e3a0' },
     { id: 'blue', color: '#9cd3ff' },
-    { id: 'mint', color: '#a3e3a0' },
-    { id: 'pink', color: '#ffadd2' },
+    { id: 'pink', color: '#ffb3c7' },
+    { id: 'orange', color: '#ffc58a' },
   ],
 }
 

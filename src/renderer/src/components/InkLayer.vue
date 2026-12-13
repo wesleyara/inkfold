@@ -113,7 +113,7 @@ function paintStroke(drawing: Drawing, predicted: StrokePoint[] = []): void {
   fillOutline(surface.ctx, strokeOutline({ tool, width, points }), color, surface.scale)
 }
 
-/** The eraser's circle, in the text color so it shows on any theme's paper. */
+/** The eraser's circle: a mid gray shows on white and on dark paper, whatever the app theme. */
 function paintCursor(): void {
   const surface = cursor && ink.tool === 'eraser' ? prepare() : null
   if (!surface || !cursor) return wipe()
@@ -141,10 +141,9 @@ function pagePoint(event: PointerEvent): Point {
 }
 
 function sample(event: PointerEvent): StrokePoint {
-  const pressure =
-    event.pointerType === 'pen' && ink.pressure && event.pressure > 0
-      ? event.pressure
-      : DEFAULT_PRESSURE
+  // Not limited to `pen`: some tablet drivers report as a mouse but still send pressure, and a
+  // real mouse reports 0.5 anyway.
+  const pressure = ink.pressure && event.pressure > 0 ? event.pressure : DEFAULT_PRESSURE
   const [x, y] = pagePoint(event)
   return inkPoint(x, y, pressure)
 }

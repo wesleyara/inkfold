@@ -5,9 +5,11 @@ import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   Button,
+  ColorInput,
   ColorSwatchGroup,
   Popover,
   Slider,
+  Toggle,
   ToolGroup,
   Toolbar,
   ToolSeparator,
@@ -92,10 +94,10 @@ const eraserModes = ['stroke', 'area'] as const
       <fieldset v-if="inkTool" class="ink-options__group">
         <legend>{{ t('ink.color') }}</legend>
         <ColorSwatchGroup v-model="color" :options="palette" :label="t('ink.color')" />
-        <label class="ink-options__row">
-          {{ t('ink.customColor') }}
-          <input v-model="color" type="color" class="ink-options__custom" />
-        </label>
+        <div class="ink-options__row">
+          <span aria-hidden="true">{{ t('ink.customColor') }}</span>
+          <ColorInput v-model="color" :label="t('ink.customColor')" />
+        </div>
       </fieldset>
 
       <div v-else class="ink-options__choices" role="radiogroup" :aria-label="t('ink.eraserMode')">
@@ -136,10 +138,9 @@ const eraserModes = ['stroke', 'area'] as const
         </div>
       </fieldset>
 
-      <label v-if="ink.tool === 'pen'" class="ink-options__row">
+      <Toggle v-if="ink.tool === 'pen'" v-model:pressed="ink.pressure" size="sm">
         {{ t('ink.pressure') }}
-        <input v-model="ink.pressure" type="checkbox" class="ink-options__check" />
-      </label>
+      </Toggle>
     </Popover>
   </Toolbar>
 </template>
@@ -179,20 +180,6 @@ const eraserModes = ['stroke', 'area'] as const
   justify-content: space-between;
   gap: var(--space-2);
   font-size: var(--text-sm);
-}
-
-.ink-options__custom {
-  width: var(--control-lg);
-  height: var(--control-sm);
-  padding: 0;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-bg-elevated);
-  cursor: pointer;
-}
-
-.ink-options__check {
-  accent-color: var(--color-accent);
 }
 
 .ink-options__choices {

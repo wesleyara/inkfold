@@ -139,7 +139,7 @@
     "tool_pen": "Bolígrafo",
     "tool_highlighter": "Marcador",
     "tool_eraser": "Borrador",
-    "tool_hand": "Mover página",
+    "tool_hand": "Desplazar la vista",
     "options": "Opciones de la herramienta",
     "color": "Color",
     "customColor": "Color personalizado",
@@ -160,7 +160,7 @@
     "color_white": "Blanco",
     "color_yellow": "Amarillo",
     "color_blue": "Azul",
-    "color_mint": "Menta",
-    "color_pink": "Rosa"
+    "color_pink": "Rosa",
+    "color_orange": "Naranja"
   }
 }

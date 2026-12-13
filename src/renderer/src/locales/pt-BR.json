@@ -139,7 +139,7 @@
     "tool_pen": "Caneta",
     "tool_highlighter": "Marca-texto",
     "tool_eraser": "Borracha",
-    "tool_hand": "Mover página",
+    "tool_hand": "Arrastar a tela",
     "options": "Opções da ferramenta",
     "color": "Cor",
     "customColor": "Cor personalizada",
@@ -160,7 +160,7 @@
     "color_white": "Branco",
     "color_yellow": "Amarelo",
     "color_blue": "Azul",
-    "color_mint": "Menta",
-    "color_pink": "Rosa"
+    "color_pink": "Rosa",
+    "color_orange": "Laranja"
   }
 }

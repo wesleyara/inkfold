@@ -143,7 +143,7 @@ test('erases part of a stroke or the whole of it', async () => {
 
 test('does not draw with the hand tool or while Space pans', async () => {
   const { window } = launched
-  await window.getByRole('button', { name: 'Move page' }).click()
+  await window.getByRole('button', { name: 'Pan' }).click()
   await drag([0.2, 0.25], [0.8, 0.25])
   await window.keyboard.press('p')
   await window.getByTestId('viewer').focus()

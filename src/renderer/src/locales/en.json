@@ -139,7 +139,7 @@
     "tool_pen": "Pen",
     "tool_highlighter": "Highlighter",
     "tool_eraser": "Eraser",
-    "tool_hand": "Move page",
+    "tool_hand": "Pan",
     "options": "Tool options",
     "color": "Color",
     "customColor": "Custom color",
@@ -160,7 +160,7 @@
     "color_white": "White",
     "color_yellow": "Yellow",
     "color_blue": "Blue",
-    "color_mint": "Mint",
-    "color_pink": "Pink"
+    "color_pink": "Pink",
+    "color_orange": "Orange"
   }
 }

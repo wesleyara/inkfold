@@ -139,7 +139,7 @@
     "tool_pen": "Stylo",
     "tool_highlighter": "Surligneur",
     "tool_eraser": "Gomme",
-    "tool_hand": "Déplacer la page",
+    "tool_hand": "Faire défiler la vue",
     "options": "Options de l’outil",
     "color": "Couleur",
     "customColor": "Couleur personnalisée",
@@ -160,7 +160,7 @@
     "color_white": "Blanc",
     "color_yellow": "Jaune",
     "color_blue": "Bleu",
-    "color_mint": "Menthe",
-    "color_pink": "Rose"
+    "color_pink": "Rose",
+    "color_orange": "Orange"
   }
 }

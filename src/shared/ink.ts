@@ -21,8 +21,11 @@ export const DEFAULT_PRESSURE = 0.5
 /** Alpha appended to highlighter colors (`#rrggbb` + this). */
 export const HIGHLIGHTER_ALPHA = '8c'
 
+/** How much the pressure changes the width of a pen stroke. */
+const PEN_THINNING = 0.6
+
 const OUTLINE_OPTIONS: Record<InkTool, StrokeOptions> = {
-  pen: { thinning: 0.6, smoothing: 0.5, streamline: 0.3 },
+  pen: { thinning: PEN_THINNING, smoothing: 0.5, streamline: 0.3 },
   highlighter: { thinning: 0, smoothing: 0.5, streamline: 0.3 },
 }
 
@@ -89,20 +92,25 @@ function segmentDistance(a: Point, b: Point, c: Point, d: Point): number {
 const xy = (p: StrokePoint): Point => [p[0], p[1]]
 
 /**
- * How close to a stroke's center line an eraser of `radius` moving from `from` to `to` must come
- * to touch its ink.
+ * How close an eraser of `radius` must come to the center line of the segment `a`-`b` to touch its
+ * ink. A pressed pen draws wider than `width` (same formula as perfect-freehand).
  */
-const reachOf = (stroke: StrokeObject, radius: number): number => radius + stroke.width / 2
+function reachOf(stroke: StrokeObject, a: StrokePoint, b: StrokePoint, radius: number): number {
+  const thinning = stroke.tool === 'pen' ? PEN_THINNING : 0
+  return radius + stroke.width * (0.5 - thinning * (0.5 - Math.max(a[2], b[2])))
+}
 
 /** Whether the eraser, moving from `from` to `to`, touches the stroke. */
 export function hitsStroke(stroke: StrokeObject, from: Point, to: Point, radius: number): boolean {
-  const reach = reachOf(stroke, radius)
   const { points } = stroke
-  if (points.length === 1) return pointSegmentDistance(xy(points[0]!), from, to) <= reach
-  for (let i = 1; i < points.length; i += 1) {
-    if (segmentDistance(xy(points[i - 1]!), xy(points[i]!), from, to) <= reach) return true
+  const first = points[0]
+  if (points.length === 1) {
+    return pointSegmentDistance(xy(first!), from, to) <= reachOf(stroke, first!, first!, radius)
   }
-  return false
+  return points.slice(1).some((b, i) => {
+    const a = points[i]!
+    return segmentDistance(xy(a), xy(b), from, to) <= reachOf(stroke, a, b, radius)
+  })
 }
 
 const between = (a: StrokePoint, b: StrokePoint, t: number): StrokePoint =>
@@ -171,7 +179,6 @@ export function eraseArea(
   radius: number,
   newId: () => string,
 ): StrokeObject[] | null {
-  const reach = reachOf(stroke, radius)
   const { points } = stroke
   const first = points[0]
   if (!first) return null
@@ -183,7 +190,7 @@ export function eraseArea(
   for (let i = 1; i < points.length; i += 1) {
     const a = points[i - 1]!
     const b = points[i]!
-    const erased = erasedInterval(a, b, from, to, reach)
+    const erased = erasedInterval(a, b, from, to, reachOf(stroke, a, b, radius))
     if (!erased) {
       piece.push(b)
       continue

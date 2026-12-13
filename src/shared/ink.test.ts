@@ -22,10 +22,14 @@ const stroke = (points: StrokePoint[], extra: Partial<StrokeObject> = {}): Strok
 })
 
 /** A horizontal stroke from x = 0 to x = 100, stored as just its two ends. */
-const line = stroke([
-  [0, 0, 0.2],
-  [100, 0, 0.8],
-])
+const line = stroke(
+  [
+    [0, 0, 0.2],
+    [100, 0, 0.8],
+  ],
+  // The highlighter's width does not depend on pressure, which keeps the distances round.
+  { tool: 'highlighter' },
+)
 
 const ids = (): (() => string) => {
   let n = 0
@@ -89,6 +93,19 @@ describe('hitsStroke', () => {
     expect(hitsStroke(line, [150, -40], [150, 40], 1)).toBe(false)
   })
 
+  it('reaches as far as the ink of a pressed pen goes', () => {
+    const points: StrokePoint[] = [
+      [0, 0, 1],
+      [100, 0, 1],
+    ]
+    // at full pressure the pen draws 1.6 times its width
+    const heavy = stroke(points, { width: 10 })
+    expect(hitsStroke(heavy, [50, 10], [50, 10], 2)).toBe(true)
+    expect(hitsStroke(heavy, [50, 10.1], [50, 10.1], 2)).toBe(false)
+    const flat = stroke(points, { width: 10, tool: 'highlighter' })
+    expect(hitsStroke(flat, [50, 7.1], [50, 7.1], 2)).toBe(false)
+  })
+
   it('hits a dot', () => {
     const dot = stroke([[10, 10, 0.5]])
     expect(hitsStroke(dot, [10, 13], [10, 13], 2)).toBe(true)
@@ -108,7 +125,7 @@ describe('eraseArea', () => {
       [55, 0, 0.53],
       [100, 0, 0.8],
     ])
-    expect(pieces[0]).toMatchObject({ page: 'p', color: '#000000', width: 2, tool: 'pen' })
+    expect(pieces[0]).toMatchObject({ page: 'p', color: '#000000', width: 2, tool: 'highlighter' })
   })
 
   it('trims an end', () => {

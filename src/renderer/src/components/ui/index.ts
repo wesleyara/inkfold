@@ -1,4 +1,5 @@
 export { default as Button } from './Button.vue'
+export { default as ColorInput } from './ColorInput.vue'
 export { default as ColorSwatch } from './ColorSwatch.vue'
 export { default as ColorSwatchGroup } from './ColorSwatchGroup.vue'
 export { default as ContextMenu } from './ContextMenu.vue'
