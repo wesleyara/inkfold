@@ -101,7 +101,7 @@ Field rules (checked when a notebook is opened):
 | object `page` | Must name a page. Order in the array is drawing order.                                                                                 |
 | `stroke`      | `tool` is `pen` or `highlighter`; `color` is `#rrggbb` or `#rrggbbaa`; `width` > 0.                                                    |
 | other objects | Object kinds this build does not know are kept untouched, so saving does not lose them.                                                |
-| `preferences` | Object; keys are defined by the features that use them (`blankPage`: last blank page options).                                         |
+| `preferences` | Object; keys are defined by the features that use them (`blankPage`: options last used in the blank page dialog).                      |
 | collections   | `sources`, `pages`, `objects` and `tags` may be omitted (read as empty); unknown top-level keys are dropped.                           |
 
 ### Strokes

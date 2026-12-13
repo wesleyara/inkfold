@@ -22,11 +22,13 @@ import type { PageSize, PageTemplate } from '@shared/page-template'
 import {
   addBlankPage,
   BLANK_PREFERENCE_KEY,
+  DEFAULT_BLANK_OPTIONS,
   displayedSize,
   neighborIndex,
   parseBlankOptions,
   type BlankPageOptions,
 } from '@/lib/blank-pages'
+import { usePreferencesStore } from './preferences'
 import { createDebounced } from '@/lib/debounce'
 import { History } from '@/lib/history'
 import { addPdfPages, type InsertPosition, type PdfPageSelection } from '@/lib/import-pages'
@@ -485,16 +487,16 @@ export const useNotebookStore = defineStore('notebook', () => {
     )
   }
 
-  /** Options last used to add a blank page in this notebook (or the defaults). */
+  /** Options last used in the blank page dialog of this notebook (or the defaults). */
   const blankPageOptions = computed(() =>
     parseBlankOptions(board.value?.preferences[BLANK_PREFERENCE_KEY]),
   )
 
   /** Displayed size of the page a new page at `position` sits next to, or `null` if unknown. */
-  async function neighborSize(position: InsertPosition): Promise<PageSize | null> {
+  async function neighborSize(position: InsertPosition, at: number): Promise<PageSize | null> {
     const current = board.value
     if (!current) return null
-    const index = neighborIndex(current.pages.length, position, currentPageIndex.value)
+    const index = neighborIndex(current.pages.length, position, at)
     const page = index === null ? undefined : current.pages[index]
     if (!page) return null
     if (page.type === 'blank') return displayedSize(page)
@@ -511,17 +513,18 @@ export const useNotebookStore = defineStore('notebook', () => {
   }
 
   /**
-   * Adds one blank page with a template and remembers `options` as the notebook's defaults.
+   * Adds one blank page, `position` relative to the page at `at` (default: the current one).
+   * `remember` keeps `options` as what the notebook's dialog starts from.
    * Returns the index of the new page, or `null` if no notebook is open.
    */
   async function insertBlankPage(
     options: BlankPageOptions,
     position: InsertPosition,
+    { at = currentPageIndex.value, remember = false } = {},
   ): Promise<number | null> {
     if (!board.value) return null
-    // Read before awaiting: the neighbor is the page the user is on right now.
-    const at = currentPageIndex.value
-    const size = await neighborSize(position)
+    // `at` is read before awaiting: the neighbor is the page the user is on right now.
+    const size = await neighborSize(position, at)
     const current = board.value
     if (!current) return null
     const index = record('Add blank page', (b) => {
@@ -529,18 +532,22 @@ export const useNotebookStore = defineStore('notebook', () => {
       currentPageIndex.value = added
       return added
     })
-    current.preferences[BLANK_PREFERENCE_KEY] = { ...options }
+    if (remember) current.preferences[BLANK_PREFERENCE_KEY] = { ...options }
     return index ?? null
   }
 
   /**
-   * Adds a blank page after the current one using the notebook's last options; `template`
-   * overrides the template. This is what the shortcut and the quick menu items do.
+   * Adds a blank page after the page at `at` (default: the current one) without the dialog: white
+   * paper, default spacing, the neighbor's size and `template`, else the default one.
    */
-  async function addBlankPageQuick(template?: PageTemplate): Promise<number | null> {
+  async function addBlankPageQuick(
+    template: PageTemplate = usePreferencesStore().blankTemplate,
+    at?: number,
+  ): Promise<number | null> {
     if (!board.value) return null
-    const options = { ...blankPageOptions.value, ...(template ? { template } : {}) }
-    return insertBlankPage(options, board.value.pages.length > 0 ? 'after' : 'end')
+    const options = { ...DEFAULT_BLANK_OPTIONS, template }
+    const position = board.value.pages.length > 0 ? 'after' : 'end'
+    return insertBlankPage(options, position, { at })
   }
 
   /**

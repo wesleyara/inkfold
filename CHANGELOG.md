@@ -22,6 +22,10 @@ All notable changes to Inkfold. The project follows [semantic versioning](https:
 - add a Pens tab to the preferences: up to three side buttons and the eraser end, each with its own
   action (move, erase, zoom, pen or highlighter while held, switch to the eraser, undo, redo), a
   place to test the pen and automatic detection of its buttons
+- choose the default blank page template, and pick a template from the "+" between thumbnails and
+  from their context menu
+- add blank pages as plain white paper by default, instead of repeating the last options of the
+  dialog
 
 ### Fixed
 

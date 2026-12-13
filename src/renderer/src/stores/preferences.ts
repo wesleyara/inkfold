@@ -1,5 +1,5 @@
 /**
- * App preferences (theme, page inversion, what each input and the pen do), saved by the main process.
+ * App preferences (theme, page inversion, what each input and the pen do, default page), saved by the main process.
  * `load()` runs before the app mounts, so they are there on the first paint.
  */
 
@@ -14,6 +14,7 @@ import {
   type InputSource,
   type PenSettings,
 } from '@shared/input'
+import type { PageTemplate } from '@shared/page-template'
 import { DEFAULT_PREFERENCES, type Preferences, type ThemePreference } from '@shared/preferences'
 
 /** Where the theme lived before the preferences moved to the main process. */
@@ -27,12 +28,15 @@ export const usePreferencesStore = defineStore('preferences', () => {
   /** Replaced, never mutated, so it stays a plain object that IPC can clone. */
   const pen = shallowRef<PenSettings>(DEFAULT_PREFERENCES.pen)
 
+  const blankTemplate = ref<PageTemplate>(DEFAULT_PREFERENCES.blankTemplate)
+
   function persist(): void {
     const preferences: Preferences = {
       theme: theme.value,
       invertPages: invertPages.value,
       input: { ...input.value },
       pen: pen.value,
+      blankTemplate: blankTemplate.value,
     }
     // Without the preload (plain Vite preview) the choice only lasts for the session.
     window.api?.setPreferences(preferences).catch((error: unknown) => console.error(error))
@@ -46,6 +50,7 @@ export const usePreferencesStore = defineStore('preferences', () => {
         invertPages.value = saved.invertPages
         input.value = { ...saved.input }
         pen.value = saved.pen
+        blankTemplate.value = saved.blankTemplate
       }
     } catch (error) {
       console.error(error)
@@ -81,16 +86,23 @@ export const usePreferencesStore = defineStore('preferences', () => {
     persist()
   }
 
+  function setBlankTemplate(value: PageTemplate): void {
+    blankTemplate.value = value
+    persist()
+  }
+
   return {
     theme,
     invertPages,
     input,
     pen,
+    blankTemplate,
     load,
     setTheme,
     setInvertPages,
     setInput,
     applyPreset,
     setPen,
+    setBlankTemplate,
   }
 })

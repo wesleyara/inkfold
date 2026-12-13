@@ -26,13 +26,13 @@ export interface BlankPageOptions {
 }
 
 export const DEFAULT_BLANK_OPTIONS: BlankPageOptions = {
-  template: 'lined',
+  template: 'plain',
   size: 'inherit',
   background: DEFAULT_BACKGROUND,
   spacing: DEFAULT_SPACING,
 }
 
-/** Key of `board.preferences` where the last used options are kept. */
+/** Key of `board.preferences` where the options last used in the dialog are kept. */
 export const BLANK_PREFERENCE_KEY = 'blankPage'
 
 /** Reads saved options leniently: anything missing or invalid falls back to the default. */

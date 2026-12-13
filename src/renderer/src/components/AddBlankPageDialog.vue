@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * Dialog to add a blank page: template, size, paper color, pattern spacing and where it goes.
- * Starts from the options last used in this notebook.
+ * Starts from the options last used in this dialog in this notebook. With `at`, the page goes after
+ * that page and the position is not asked.
  */
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -16,6 +17,7 @@ import { Button, ColorSwatchGroup, Dialog, Slider } from '@/components/ui'
 import { DEFAULT_BLANK_OPTIONS, type BlankPageOptions, type BlankSize } from '@/lib/blank-pages'
 import type { InsertPosition } from '@/lib/import-pages'
 import { useNotebookStore } from '@/stores/notebook'
+import { usePreferencesStore } from '@/stores/preferences'
 import TemplatePreview from './TemplatePreview.vue'
 
 /** Paper colors on offer; the first is the default white. */
@@ -23,13 +25,19 @@ const PAPERS = ['#ffffff', '#fff8e1', '#eef4ff', '#eef7ee', '#f1f3f5', '#23272f'
 const SIZES: BlankSize[] = ['inherit', 'a4', 'letter']
 
 const open = defineModel<boolean>('open', { default: false })
+const props = defineProps<{
+  /** Index of the page to insert after; `null` lets the user choose. */
+  at?: number | null
+}>()
 const emit = defineEmits<{ added: [index: number] }>()
 
 const { t } = useI18n()
 const notebook = useNotebookStore()
+const preferences = usePreferencesStore()
 
 const options = ref<BlankPageOptions>({ ...DEFAULT_BLANK_OPTIONS })
 const position = ref<InsertPosition>('end')
+const asDefault = ref(false)
 const adding = ref(false)
 const failed = ref(false)
 
@@ -48,7 +56,9 @@ async function confirm(): Promise<void> {
     const index = await notebook.insertBlankPage(
       { ...options.value },
       hasPages.value ? position.value : 'end',
+      { at: props.at ?? undefined, remember: true },
     )
+    if (asDefault.value) preferences.setBlankTemplate(options.value.template)
     open.value = false
     if (index !== null) emit('added', index)
   } catch (error) {
@@ -63,6 +73,7 @@ watch(open, (isOpen) => {
   if (!isOpen) return
   options.value = { ...notebook.blankPageOptions }
   position.value = hasPages.value ? 'after' : 'end'
+  asDefault.value = false
   failed.value = false
 })
 </script>
@@ -101,6 +112,10 @@ watch(open, (isOpen) => {
             <span>{{ t(`blank.template_${template}`) }}</span>
           </label>
         </div>
+        <label class="blank__choice">
+          <input v-model="asDefault" type="checkbox" />
+          {{ t('blank.setDefault') }}
+        </label>
       </fieldset>
 
       <fieldset class="blank__group">
@@ -135,7 +150,7 @@ watch(open, (isOpen) => {
         </div>
       </div>
 
-      <fieldset v-if="hasPages" class="blank__group">
+      <fieldset v-if="hasPages && at == null" class="blank__group">
         <legend>{{ t('import.position') }}</legend>
         <label
           v-for="value in ['end', 'before', 'after'] as const"

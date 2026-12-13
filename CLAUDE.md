@@ -119,10 +119,14 @@ e2e spec. See the `testing` skill.
   `buildPattern` in `src/shared/page-template.ts`; drawn on canvas by `lib/page-template-canvas.ts`
   (also used by thumbnails and the dialog previews) and into PDFs by `page-template-pdf.ts` (used by
   the export). `BlankPage` has optional `background` and `spacing`. `lib/blank-pages.ts` adds the page
-  (size inherited from the neighbor page, else A4; or A4/Letter); the store's `insertBlankPage` /
-  `addBlankPageQuick` remember the last options in `board.preferences.blankPage`. UI: "Blank page" menu
-  and `AddBlankPageDialog.vue` in `NotebookPage.vue`, shortcut Mod+Shift+N in `App.vue`; the "+"
-  between thumbnails (`ThumbnailStrip.vue`) calls `insertBlankPage` after that page.
+  (size inherited from the neighbor page, else A4; or A4/Letter). Quick adds (`addBlankPageQuick`:
+  menu entries and Mod+Shift+N) use white paper, default spacing and the neighbor's size, with the
+  app preference `blankTemplate` (default `plain`) unless a template was picked. Only the dialog
+  ("More options…", with "use as default") writes and reads `board.preferences.blankPage`.
+  `BlankPageMenuItems.vue` is the one list of entries, used by the header menu
+  (`NotebookPage.vue`), the "+" between thumbnails and the thumbnail context submenu
+  (`ContextMenuSub` in `components/ui/`); the last two insert after that thumbnail, also via the
+  dialog (`AddBlankPageDialog.vue`, `at` prop).
 - **Viewer (F1):** `PageViewer.vue` (continuous scroll or single page, zoom, pan) and
   `ThumbnailStrip.vue` (collapsible, current page, "+" to insert). Both are virtualized with the pure
   geometry in `lib/viewer-layout.ts` (layout, visible range, current page, fit zoom, zoom anchor that

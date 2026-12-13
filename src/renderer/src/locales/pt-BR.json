@@ -85,7 +85,7 @@
   },
   "blank": {
     "action": "Página em branco",
-    "addAnother": "Adicionar outra página",
+    "addDefault": "Adicionar página ({template})",
     "options": "Mais opções…",
     "title": "Adicionar página em branco",
     "description": "Escolha um modelo para uma página de rascunho.",
@@ -107,6 +107,7 @@
     "paper_f1f3f5": "Cinza claro",
     "paper_23272f": "Escuro",
     "spacing": "Espaçamento",
+    "setDefault": "Usar este modelo como padrão",
     "confirm": "Adicionar página",
     "failed": "Não foi possível adicionar a página. Tente novamente."
   },

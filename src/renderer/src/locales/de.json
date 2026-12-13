@@ -85,7 +85,7 @@
   },
   "blank": {
     "action": "Leere Seite",
-    "addAnother": "Weitere Seite hinzufügen",
+    "addDefault": "Seite hinzufügen ({template})",
     "options": "Weitere Optionen…",
     "title": "Leere Seite hinzufügen",
     "description": "Wähle eine Vorlage für eine Notizseite.",
@@ -107,6 +107,7 @@
     "paper_f1f3f5": "Hellgrau",
     "paper_23272f": "Dunkel",
     "spacing": "Abstand",
+    "setDefault": "Diese Vorlage als Standard verwenden",
     "confirm": "Seite hinzufügen",
     "failed": "Die Seite konnte nicht hinzugefügt werden. Versuche es erneut."
   },

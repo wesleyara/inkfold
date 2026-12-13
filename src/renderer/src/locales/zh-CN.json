@@ -85,7 +85,7 @@
   },
   "blank": {
     "action": "空白页",
-    "addAnother": "再添加一页",
+    "addDefault": "添加页面（{template}）",
     "options": "更多选项…",
     "title": "添加空白页",
     "description": "为草稿页选择一个模板。",
@@ -107,6 +107,7 @@
     "paper_f1f3f5": "浅灰",
     "paper_23272f": "深色",
     "spacing": "间距",
+    "setDefault": "将此模板设为默认",
     "confirm": "添加页面",
     "failed": "无法添加页面，请重试。"
   },

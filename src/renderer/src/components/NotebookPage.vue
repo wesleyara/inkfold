@@ -11,24 +11,17 @@ import {
   PanelLeft,
   Redo2,
   Save,
-  SlidersHorizontal,
   Undo2,
 } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { PAGE_TEMPLATES } from '@shared/page-template'
-import {
-  Button,
-  DropdownMenu,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  IconButton,
-} from '@/components/ui'
+import { Button, DropdownMenu, IconButton } from '@/components/ui'
 import { provideViewerContext } from '@/composables/useViewerContext'
 import { useNotebookStore } from '@/stores/notebook'
 import { useRecentsStore } from '@/stores/recents'
 import { useViewerStore } from '@/stores/viewer'
 import AddBlankPageDialog from './AddBlankPageDialog.vue'
+import BlankPageMenuItems from './BlankPageMenuItems.vue'
 import ExportPdfDialog from './ExportPdfDialog.vue'
 import ImportPdfDialog, { type IncomingPdf } from './ImportPdfDialog.vue'
 import OpenErrorAlert from './OpenErrorAlert.vue'
@@ -58,6 +51,13 @@ const STATUS_KEYS = {
 } as const
 
 const blankOpen = ref(false)
+/** Page the dialog inserts after, when it was opened from a thumbnail. */
+const blankAt = ref<number | null>(null)
+
+function openBlankDialog(at: number | null = null): void {
+  blankAt.value = at
+  blankOpen.value = true
+}
 const importOpen = ref(false)
 const exportOpen = ref(false)
 const incoming = ref<IncomingPdf[]>([])
@@ -168,22 +168,12 @@ const saveOptions = (): { defaultName: string } => ({
               {{ t('blank.action') }}
             </Button>
           </template>
-          <DropdownMenuItem shortcut="Mod+Shift+N" @select="notebook.addBlankPageQuick()">
-            {{ t('blank.addAnother') }}
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem
-            v-for="template in PAGE_TEMPLATES"
-            :key="template"
-            @select="notebook.addBlankPageQuick(template)"
-          >
-            {{ t(`blank.template_${template}`) }}
-          </DropdownMenuItem>
-          <DropdownMenuSeparator />
-          <DropdownMenuItem @select="blankOpen = true">
-            <template #icon><SlidersHorizontal aria-hidden="true" /></template>
-            {{ t('blank.options') }}
-          </DropdownMenuItem>
+          <BlankPageMenuItems
+            menu="dropdown"
+            shortcut="Mod+Shift+N"
+            @add="notebook.addBlankPageQuick($event)"
+            @more="openBlankDialog()"
+          />
         </DropdownMenu>
         <Button size="sm" variant="ghost" @click="pickPdfs">
           <template #icon><FilePlus2 aria-hidden="true" /></template>
@@ -226,14 +216,17 @@ const saveOptions = (): { defaultName: string } => ({
     </p>
 
     <div class="notebook__body">
-      <ThumbnailStrip v-if="viewer.thumbnailsOpen && pageCount > 0" />
+      <ThumbnailStrip
+        v-if="viewer.thumbnailsOpen && pageCount > 0"
+        @more-blank-options="openBlankDialog"
+      />
       <PageViewer v-if="pageCount > 0" />
       <main v-else class="notebook__empty">
         <p>{{ t('notebook.noPages') }}</p>
       </main>
     </div>
 
-    <AddBlankPageDialog v-model:open="blankOpen" />
+    <AddBlankPageDialog v-model:open="blankOpen" :at="blankAt" />
     <ExportPdfDialog v-model:open="exportOpen" />
     <ImportPdfDialog v-model:open="importOpen" :incoming="incoming" @pick="pickPdfs" />
 

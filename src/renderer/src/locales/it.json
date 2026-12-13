@@ -85,7 +85,7 @@
   },
   "blank": {
     "action": "Pagina bianca",
-    "addAnother": "Aggiungi un'altra pagina",
+    "addDefault": "Aggiungi pagina ({template})",
     "options": "Altre opzioni…",
     "title": "Aggiungi una pagina bianca",
     "description": "Scegli un modello per una pagina di brutta.",
@@ -107,6 +107,7 @@
     "paper_f1f3f5": "Grigio chiaro",
     "paper_23272f": "Scuro",
     "spacing": "Spaziatura",
+    "setDefault": "Usa questo modello come predefinito",
     "confirm": "Aggiungi pagina",
     "failed": "Impossibile aggiungere la pagina. Riprova."
   },

@@ -85,7 +85,7 @@
   },
   "blank": {
     "action": "Blank page",
-    "addAnother": "Add another page",
+    "addDefault": "Add page ({template})",
     "options": "More options…",
     "title": "Add a blank page",
     "description": "Pick a template for a scratch page.",
@@ -107,6 +107,7 @@
     "paper_f1f3f5": "Light gray",
     "paper_23272f": "Dark",
     "spacing": "Spacing",
+    "setDefault": "Use this template as the default",
     "confirm": "Add page",
     "failed": "Could not add the page. Try again."
   },

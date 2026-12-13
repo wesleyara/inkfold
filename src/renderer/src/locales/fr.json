@@ -85,7 +85,7 @@
   },
   "blank": {
     "action": "Page blanche",
-    "addAnother": "Ajouter une autre page",
+    "addDefault": "Ajouter une page ({template})",
     "options": "Plus d'options…",
     "title": "Ajouter une page blanche",
     "description": "Choisissez un modèle pour une page de brouillon.",
@@ -107,6 +107,7 @@
     "paper_f1f3f5": "Gris clair",
     "paper_23272f": "Sombre",
     "spacing": "Espacement",
+    "setDefault": "Utiliser ce modèle par défaut",
     "confirm": "Ajouter la page",
     "failed": "Impossible d'ajouter la page. Réessayez."
   },

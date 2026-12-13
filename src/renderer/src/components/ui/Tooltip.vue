@@ -14,6 +14,9 @@ const props = withDefaults(
   { side: 'bottom' },
 )
 
+// Attrs and listeners go to the child, so another trigger (a menu) can wrap the tooltip.
+defineOptions({ inheritAttrs: false })
+
 const open = ref(false)
 /**
  * Reka's `disabled` neither closes a tooltip already on screen nor cancels a pending one, so what
@@ -27,7 +30,7 @@ const shown = computed({
 
 <template>
   <TooltipRoot v-model:open="shown" :disabled="disabled">
-    <TooltipTrigger as-child>
+    <TooltipTrigger as-child v-bind="$attrs">
       <slot />
     </TooltipTrigger>
     <TooltipPortal>

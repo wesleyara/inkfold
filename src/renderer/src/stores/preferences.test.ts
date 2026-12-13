@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { InkfoldApi } from '@shared/ipc'
-import { DEFAULT_PREFERENCES, type Preferences } from '@shared/preferences'
+import { DEFAULT_PREFERENCES, sanitizePreferences, type Preferences } from '@shared/preferences'
 import { LEGACY_THEME_KEY, usePreferencesStore } from './preferences'
 
 const setPreferences = vi.fn<(preferences: Preferences) => Promise<void>>(async () => {})
@@ -23,6 +23,24 @@ describe('preferences store', () => {
     expect(store.theme).toBe('dark')
     expect(store.invertPages).toBe(true)
     expect(setPreferences).not.toHaveBeenCalled()
+  })
+
+  it('keeps the default blank page template', async () => {
+    saved = { ...DEFAULT_PREFERENCES, blankTemplate: 'grid' }
+    const store = usePreferencesStore()
+    expect(store.blankTemplate).toBe('plain')
+    await store.load()
+    expect(store.blankTemplate).toBe('grid')
+    store.setBlankTemplate('dotted')
+    expect(setPreferences).toHaveBeenLastCalledWith({
+      ...DEFAULT_PREFERENCES,
+      blankTemplate: 'dotted',
+    })
+  })
+
+  it('reads an unknown blank page template as the default', () => {
+    expect(sanitizePreferences({ blankTemplate: 'music' }).blankTemplate).toBe('plain')
+    expect(sanitizePreferences({ blankTemplate: 'grid' }).blankTemplate).toBe('grid')
   })
 
   it('saves every change', () => {

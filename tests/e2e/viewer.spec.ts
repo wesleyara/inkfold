@@ -91,6 +91,7 @@ test('the "+" between thumbnails inserts a blank page there', async () => {
   const { window } = launched
   await importPages('sample-a.pdf', '1-3', 3)
   await window.getByRole('button', { name: 'Insert a blank page after page 1' }).click()
+  await window.getByRole('menuitem', { name: 'Add page (Plain)' }).click()
   await expect(window.getByTestId('page-count')).toHaveText('4 pages')
   await expect(window.getByTestId('page-position')).toHaveText('2 / 4')
   await expect(renderedPage(window, 1)).toHaveCount(1)

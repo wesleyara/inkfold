@@ -30,6 +30,7 @@ import {
   ContextMenu,
   ContextMenuItem,
   ContextMenuSeparator,
+  ContextMenuSub,
   Dialog,
   DropdownMenu,
   DropdownMenuItem,
@@ -338,6 +339,10 @@ const tokens = [
             <template #icon><Copy /></template>
             Copy
           </ContextMenuItem>
+          <ContextMenuSub label="Insert page">
+            <ContextMenuItem>Plain</ContextMenuItem>
+            <ContextMenuItem>Grid</ContextMenuItem>
+          </ContextMenuSub>
           <ContextMenuSeparator />
           <ContextMenuItem danger>
             <template #icon><Trash2 /></template>
