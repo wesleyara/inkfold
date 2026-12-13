@@ -4,6 +4,7 @@
  */
 
 import { isStroke, type Board, type NotebookPage, type StrokeObject } from '@shared/notebook'
+import { drawStrokes, pageTransform, rotatedSize } from './page-canvas'
 import { drawPageTemplate } from './page-template-canvas'
 
 /** Thumbnail width in CSS pixels (the image is rendered at 2x). */
@@ -16,10 +17,6 @@ export function thumbnailKey(board: Board): string | null {
   if (!page) return null
   const strokes = board.objects.filter((o) => o.page === page.id)
   return JSON.stringify([page, strokes])
-}
-
-function rotatedSize(width: number, height: number, rotation: number): [number, number] {
-  return rotation % 180 === 0 ? [width, height] : [height, width]
 }
 
 async function renderPdfPage(
@@ -42,26 +39,11 @@ async function renderPdfPage(
     canvas.width = Math.round(viewport.width)
     canvas.height = Math.round(viewport.height)
     await page.render({ canvas, viewport }).promise
-    const unrotated = page.getViewport({ scale: 1, rotation: 0 })
-    return [unrotated.width, unrotated.height]
+    // Strokes live in the page as the PDF shows it (its own /Rotate applied), before the user's rotation.
+    const shown = page.getViewport({ scale: 1 })
+    return [shown.width, shown.height]
   } finally {
     await task.destroy()
-  }
-}
-
-function drawStrokes(ctx: CanvasRenderingContext2D, strokes: StrokeObject[], scale: number): void {
-  ctx.lineCap = 'round'
-  ctx.lineJoin = 'round'
-  for (const stroke of strokes) {
-    const [first, ...rest] = stroke.points
-    if (!first) continue
-    ctx.strokeStyle = stroke.color
-    ctx.lineWidth = Math.max(stroke.width * scale, 0.75)
-    ctx.beginPath()
-    ctx.moveTo(first[0] * scale, first[1] * scale)
-    for (const [x, y] of rest) ctx.lineTo(x * scale, y * scale)
-    if (rest.length === 0) ctx.lineTo(first[0] * scale + 0.01, first[1] * scale)
-    ctx.stroke()
   }
 }
 
@@ -82,7 +64,7 @@ export async function renderThumbnail(
     pageSize = await renderPdfPage(canvas, bytes, page.sourcePage, page.rotation)
   } else {
     pageSize = page.size
-    const [w, h] = rotatedSize(page.size[0], page.size[1], page.rotation)
+    const [w, h] = rotatedSize(page.size, page.rotation)
     canvas.width = THUMBNAIL_WIDTH * PIXEL_RATIO
     canvas.height = Math.round((canvas.width * h) / w)
   }
@@ -90,12 +72,8 @@ export async function renderThumbnail(
   const ctx = canvas.getContext('2d')
   if (!ctx) return null
   // Strokes are stored in unrotated page coordinates: rotate the drawing to match the page.
-  const [w] = rotatedSize(pageSize[0], pageSize[1], page.rotation)
-  const scale = canvas.width / w
   ctx.save()
-  ctx.translate(canvas.width / 2, canvas.height / 2)
-  ctx.rotate((page.rotation * Math.PI) / 180)
-  ctx.translate((-pageSize[0] * scale) / 2, (-pageSize[1] * scale) / 2)
+  const scale = pageTransform(ctx, pageSize, page.rotation, canvas.width, canvas.height)
   // A blank page's template is drawn in page coordinates, so it turns with the page.
   if (page.type === 'blank') {
     drawPageTemplate(ctx, page.size, scale, page.template, page.background, page.spacing)

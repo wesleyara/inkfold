@@ -1,0 +1,624 @@
+<script setup lang="ts">
+/**
+ * The page viewer: continuous vertical scroll or one page at a time, zoom (fit width, fit page,
+ * Ctrl+wheel, pinch, shortcuts) that keeps the point under the cursor still, and pan with
+ * Space+drag or the middle button.
+ *
+ * Only the pages near the viewport are mounted. Each mounted page stacks its layers: the page
+ * bitmap and committed ink (`PageCanvas`), the active stroke canvas and the objects layer (both
+ * empty until the ink and objects cards fill them).
+ */
+import {
+  ChevronDown,
+  ChevronUp,
+  GalleryVertical,
+  RectangleVertical,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-vue-next'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  IconButton,
+  ToolGroup,
+  Toolbar,
+  ToolSeparator,
+} from '@/components/ui'
+import { useViewerContext } from '@/composables/useViewerContext'
+import {
+  anchorAt,
+  clampZoom,
+  computeLayout,
+  currentPageAt,
+  DEFAULT_LAYOUT_OPTIONS,
+  fitPageZoom,
+  fitWidthZoom,
+  scrollForAnchor,
+  stepZoom,
+  visibleRange,
+  ZOOM_PRESETS,
+  type ViewerLayout,
+} from '@/lib/viewer-layout'
+import { useNotebookStore } from '@/stores/notebook'
+import { useViewerStore, type ViewMode, type ZoomMode } from '@/stores/viewer'
+import PageCanvas from './PageCanvas.vue'
+
+const { t } = useI18n()
+const notebook = useNotebookStore()
+const viewer = useViewerStore()
+const { sizes, strokesByPage } = useViewerContext()
+
+const scroller = ref<HTMLElement | null>(null)
+const viewport = reactive({ width: 0, height: 0, scrollTop: 0, scrollLeft: 0 })
+
+const pages = computed(() => notebook.board?.pages ?? [])
+const pageCount = computed(() => pages.value.length)
+const current = computed(() =>
+  Math.min(Math.max(notebook.currentPageIndex, 0), Math.max(pageCount.value - 1, 0)),
+)
+
+/** Indices (in the board) of the pages laid out: all of them, or only the current one. */
+const laidOut = computed<number[]>(() => {
+  if (pageCount.value === 0) return []
+  if (viewer.mode === 'single') return [current.value]
+  return pages.value.map((_, i) => i)
+})
+
+const zoom = computed(() => {
+  const all = sizes.value
+  if (viewport.width <= 0 || all.length === 0 || viewer.zoomMode === 'custom') return viewer.zoom
+  const shown = viewer.mode === 'single' ? [all[current.value]!] : all
+  if (viewer.zoomMode === 'fit-width') {
+    // The widest page fits; narrower ones get margins.
+    const widest = shown.reduce((a, b) => (b[0] > a[0] ? b : a))
+    return fitWidthZoom(widest, viewport.width)
+  }
+  return Math.min(...shown.map((size) => fitPageZoom(size, viewport.width, viewport.height)))
+})
+
+const layout = computed<ViewerLayout>(() =>
+  computeLayout(
+    laidOut.value.map((i) => sizes.value[i]!),
+    zoom.value,
+    viewport.width,
+  ),
+)
+
+/** Mounted pages: the visible ones plus one screen above and below. */
+const mounted = computed(() => {
+  const [start, end] = visibleRange(
+    layout.value,
+    viewport.scrollTop,
+    viewport.height,
+    viewport.height,
+  )
+  return layout.value.rects.slice(start, end).map((rect) => {
+    const index = laidOut.value[rect.index]!
+    const page = pages.value[index]!
+    return { rect, index, page, strokes: strokesByPage.value.get(page.id) ?? [] }
+  })
+})
+
+// ---------------------------------------------------------------------------------------------
+// Scrolling and the current page
+
+/** Current page index last reported by (or applied to) the scroll position. */
+let reported = -1
+/** A scroll position set by code; its scroll event must not move the current page. */
+let programmaticTop: number | null = null
+
+function setScroll(left: number, top: number): void {
+  const el = scroller.value
+  if (!el) return
+  el.scrollLeft = left
+  el.scrollTop = top
+  programmaticTop = el.scrollTop
+  viewport.scrollLeft = el.scrollLeft
+  viewport.scrollTop = el.scrollTop
+}
+
+let scrollFrame = 0
+function onScroll(): void {
+  cancelAnimationFrame(scrollFrame)
+  scrollFrame = requestAnimationFrame(() => {
+    const el = scroller.value
+    if (!el) return
+    viewport.scrollTop = el.scrollTop
+    viewport.scrollLeft = el.scrollLeft
+    if (programmaticTop !== null && Math.abs(el.scrollTop - programmaticTop) < 1) return
+    programmaticTop = null
+    if (viewer.mode !== 'continuous') return
+    const at = currentPageAt(layout.value, el.scrollTop, el.clientHeight)
+    const index = laidOut.value[at]
+    if (index !== undefined && index !== notebook.currentPageIndex) {
+      reported = index
+      notebook.currentPageIndex = index
+    }
+  })
+}
+
+function scrollToPage(index: number): void {
+  if (viewer.mode === 'single') {
+    setScroll(viewport.scrollLeft, 0)
+    return
+  }
+  const rect = layout.value.rects[laidOut.value.indexOf(index)]
+  if (rect) setScroll(viewport.scrollLeft, rect.top - DEFAULT_LAYOUT_OPTIONS.padding)
+}
+
+function goToPage(index: number): void {
+  if (pageCount.value === 0) return
+  notebook.currentPageIndex = Math.min(Math.max(index, 0), pageCount.value - 1)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Keeping the view still when the layout changes (zoom, resize, pages added, sizes loaded)
+
+/** Viewport point to keep still on the next layout change; the center when `null`. */
+let pendingView: { x: number; y: number } | null = null
+let savedAnchor: { pageId: string; u: number; v: number; x: number; y: number } | null = null
+let previousLaidOut: number[] = []
+
+watch(
+  layout,
+  (_next, prev) => {
+    const el = scroller.value
+    const view = pendingView ?? { x: viewport.width / 2, y: viewport.height / 2 }
+    pendingView = null
+    savedAnchor = null
+    if (!el || !prev) return
+    const anchor = anchorAt(prev, el.scrollLeft + view.x, el.scrollTop + view.y)
+    const index = anchor ? previousLaidOut[anchor.index] : undefined
+    const page = index === undefined ? undefined : pages.value[index]
+    // `pages` may already be the new list: only trust the anchor if the page is still there.
+    if (anchor && page) savedAnchor = { pageId: page.id, u: anchor.u, v: anchor.v, ...view }
+  },
+  { flush: 'pre' },
+)
+
+watch(
+  layout,
+  (next) => {
+    previousLaidOut = laidOut.value
+    const anchor = savedAnchor
+    savedAnchor = null
+    if (!anchor) return
+    const at = laidOut.value.findIndex((i) => pages.value[i]?.id === anchor.pageId)
+    if (at < 0) return
+    const scroll = scrollForAnchor(
+      next,
+      { index: at, u: anchor.u, v: anchor.v },
+      anchor.x,
+      anchor.y,
+      viewport.width,
+      viewport.height,
+    )
+    if (scroll) setScroll(scroll.left, scroll.top)
+  },
+  { flush: 'post' },
+)
+
+// Runs after the layout watchers (created later), so a jump to a page wins over the anchor.
+watch(
+  () => notebook.currentPageIndex,
+  (index) => {
+    if (index === reported) return
+    reported = index
+    scrollToPage(index)
+  },
+  { flush: 'post' },
+)
+
+watch(
+  () => viewer.mode,
+  () => nextTick(() => scrollToPage(current.value)),
+)
+
+// ---------------------------------------------------------------------------------------------
+// Zoom
+
+/** Changes the zoom, keeping the viewport point `view` (default: the center) still. */
+function zoomTo(value: number, view?: { x: number; y: number }): void {
+  pendingView = view ?? null
+  viewer.setZoom(value)
+  // If the zoom did not actually change, the point must not leak into a later layout change.
+  void nextTick(() => (pendingView = null))
+}
+
+/** Switches to a fit mode and frames the current page, which is what fitting is for. */
+function setZoomMode(mode: ZoomMode): void {
+  viewer.zoomMode = mode
+  void nextTick(() => scrollToPage(current.value))
+}
+
+const zoomIn = (): void => zoomTo(stepZoom(zoom.value, 1))
+const zoomOut = (): void => zoomTo(stepZoom(zoom.value, -1))
+const zoomLabel = computed(() => t('viewer.zoomPercent', { percent: Math.round(zoom.value * 100) }))
+
+function viewPoint(event: { clientX: number; clientY: number }): { x: number; y: number } {
+  const box = scroller.value!.getBoundingClientRect()
+  return { x: event.clientX - box.left, y: event.clientY - box.top }
+}
+
+/** Wheel distance to the next page in single page mode, and the pause between flips. */
+const FLIP_DISTANCE = 120
+const FLIP_PAUSE_MS = 350
+let flipAccumulated = 0
+let lastFlip = 0
+
+function onWheel(event: WheelEvent): void {
+  const lines = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? viewport.height : 1
+  const deltaY = event.deltaY * lines
+  if (event.ctrlKey || event.metaKey) {
+    // Ctrl+wheel, and trackpad pinch (which Chromium reports as Ctrl+wheel).
+    event.preventDefault()
+    zoomTo(clampZoom(zoom.value * Math.exp(-deltaY * 0.002)), viewPoint(event))
+    return
+  }
+  if (viewer.mode !== 'single' || deltaY === 0) return
+  const el = scroller.value!
+  const atTop = el.scrollTop <= 0
+  const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 1
+  if ((deltaY > 0 && !atBottom) || (deltaY < 0 && !atTop)) {
+    flipAccumulated = 0
+    return
+  }
+  event.preventDefault()
+  flipAccumulated += deltaY
+  const now = performance.now()
+  if (Math.abs(flipAccumulated) < FLIP_DISTANCE || now - lastFlip < FLIP_PAUSE_MS) return
+  goToPage(current.value + Math.sign(flipAccumulated))
+  flipAccumulated = 0
+  lastFlip = now
+}
+
+// ---------------------------------------------------------------------------------------------
+// Pan (Space+drag, middle button) and touch pinch
+
+const spaceHeld = ref(false)
+const panning = ref(false)
+let pan: { id: number; x: number; y: number; left: number; top: number } | null = null
+const touches = new Map<number, { x: number; y: number }>()
+let pinch: { distance: number; zoom: number } | null = null
+
+function touchDistance(): number {
+  const [a, b] = [...touches.values()]
+  return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0
+}
+
+function touchMiddle(): { clientX: number; clientY: number } {
+  const [a, b] = [...touches.values()]
+  return { clientX: (a!.x + b!.x) / 2, clientY: (a!.y + b!.y) / 2 }
+}
+
+function onPointerDown(event: PointerEvent): void {
+  const el = scroller.value
+  if (!el) return
+  if (event.pointerType === 'touch') {
+    touches.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    if (touches.size === 2) pinch = { distance: touchDistance(), zoom: zoom.value }
+    return
+  }
+  if (event.button === 1 || (event.button === 0 && spaceHeld.value)) {
+    event.preventDefault()
+    el.setPointerCapture(event.pointerId)
+    pan = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      left: el.scrollLeft,
+      top: el.scrollTop,
+    }
+    panning.value = true
+  }
+}
+
+function onPointerMove(event: PointerEvent): void {
+  if (event.pointerType === 'touch' && touches.has(event.pointerId)) {
+    touches.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    if (pinch && touches.size === 2 && pinch.distance > 0) {
+      zoomTo((pinch.zoom * touchDistance()) / pinch.distance, viewPoint(touchMiddle()))
+    }
+    return
+  }
+  if (!pan || event.pointerId !== pan.id) return
+  const el = scroller.value!
+  el.scrollLeft = pan.left - (event.clientX - pan.x)
+  el.scrollTop = pan.top - (event.clientY - pan.y)
+}
+
+function onPointerUp(event: PointerEvent): void {
+  if (touches.delete(event.pointerId) && touches.size < 2) pinch = null
+  if (pan && event.pointerId === pan.id) {
+    pan = null
+    panning.value = false
+  }
+}
+
+const isEditable = (target: EventTarget | null): boolean =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(target.tagName))
+
+// ---------------------------------------------------------------------------------------------
+// Keyboard
+
+/** Viewer shortcuts, active while the notebook is on screen. */
+function onWindowKeydown(event: KeyboardEvent): void {
+  const onViewer =
+    event.target === document.body ||
+    (event.target instanceof Node && !!scroller.value?.contains(event.target))
+  if (event.key === ' ' && onViewer && !isEditable(event.target)) {
+    // Space alone pans with the mouse instead of scrolling a screen.
+    if (!event.repeat) spaceHeld.value = true
+    event.preventDefault()
+    return
+  }
+  const mod = (event.ctrlKey || event.metaKey) && !event.altKey
+  if (!mod) return
+  if (event.key === '=' || event.key === '+') zoomIn()
+  else if (event.key === '-' || event.key === '_') zoomOut()
+  else if (event.key === '0' && !event.shiftKey) setZoomMode('fit-width')
+  else return
+  event.preventDefault()
+}
+
+function onWindowKeyup(event: KeyboardEvent): void {
+  if (event.key === ' ') spaceHeld.value = false
+}
+
+const releaseSpace = (): void => {
+  spaceHeld.value = false
+}
+
+/** Page keys while the viewer has focus. */
+function onKeydown(event: KeyboardEvent): void {
+  if (event.ctrlKey || event.metaKey || event.altKey) return
+  const single = viewer.mode === 'single'
+  const el = scroller.value!
+  const noHorizontalScroll = el.scrollWidth <= el.clientWidth
+  let target: number | null = null
+  if (event.key === 'Home') target = 0
+  else if (event.key === 'End') target = pageCount.value - 1
+  else if (single && event.key === 'PageDown') target = current.value + 1
+  else if (single && event.key === 'PageUp') target = current.value - 1
+  else if (single && noHorizontalScroll && event.key === 'ArrowRight') target = current.value + 1
+  else if (single && noHorizontalScroll && event.key === 'ArrowLeft') target = current.value - 1
+  if (target === null) return
+  event.preventDefault()
+  goToPage(target)
+}
+
+// ---------------------------------------------------------------------------------------------
+
+let resizeObserver: ResizeObserver | null = null
+
+function measure(): void {
+  const el = scroller.value
+  if (!el) return
+  viewport.width = el.clientWidth
+  viewport.height = el.clientHeight
+}
+
+onMounted(() => {
+  measure()
+  previousLaidOut = laidOut.value
+  reported = notebook.currentPageIndex
+  void nextTick(() => scrollToPage(current.value))
+  resizeObserver = new ResizeObserver(() => measure())
+  if (scroller.value) resizeObserver.observe(scroller.value)
+  window.addEventListener('keydown', onWindowKeydown)
+  window.addEventListener('keyup', onWindowKeyup)
+  window.addEventListener('blur', releaseSpace)
+})
+
+onBeforeUnmount(() => {
+  resizeObserver?.disconnect()
+  cancelAnimationFrame(scrollFrame)
+  window.removeEventListener('keydown', onWindowKeydown)
+  window.removeEventListener('keyup', onWindowKeyup)
+  window.removeEventListener('blur', releaseSpace)
+})
+
+const modeItems = computed(() => [
+  { value: 'continuous' as ViewMode, label: t('viewer.continuous'), icon: GalleryVertical },
+  { value: 'single' as ViewMode, label: t('viewer.single'), icon: RectangleVertical },
+])
+
+defineExpose({ zoomTo, goToPage })
+</script>
+
+<template>
+  <div class="viewer">
+    <div
+      ref="scroller"
+      class="viewer__scroller"
+      :class="{
+        'viewer__scroller--grab': spaceHeld && !panning,
+        'viewer__scroller--grabbing': panning,
+      }"
+      tabindex="0"
+      role="region"
+      :aria-label="t('viewer.region')"
+      data-testid="viewer"
+      :data-zoom="zoom.toFixed(4)"
+      @scroll.passive="onScroll"
+      @wheel="onWheel"
+      @keydown="onKeydown"
+      @pointerdown="onPointerDown"
+      @pointermove="onPointerMove"
+      @pointerup="onPointerUp"
+      @pointercancel="onPointerUp"
+      @mousedown.middle.prevent
+      @auxclick.prevent
+    >
+      <div
+        class="viewer__content"
+        :style="{ width: `${layout.width}px`, height: `${layout.height}px` }"
+      >
+        <div
+          v-for="item in mounted"
+          :key="item.page.id"
+          class="viewer__page"
+          :style="{
+            transform: `translate(${item.rect.left}px, ${item.rect.top}px)`,
+            width: `${item.rect.width}px`,
+            height: `${item.rect.height}px`,
+          }"
+          :data-page-index="item.index"
+          data-testid="viewer-page"
+          :aria-label="t('viewer.pageLabel', { number: item.index + 1 })"
+          role="img"
+        >
+          <PageCanvas
+            :page="item.page"
+            :width="item.rect.width"
+            :height="item.rect.height"
+            :strokes="item.strokes"
+          />
+          <!-- Active stroke layer: the stroke being drawn (ink card). -->
+          <canvas class="viewer__layer" aria-hidden="true" />
+          <!-- Objects layer: shapes, text and other objects (objects cards). -->
+          <div class="viewer__layer" aria-hidden="true" />
+        </div>
+      </div>
+    </div>
+
+    <div v-if="pageCount > 0" class="viewer__toolbar">
+      <Toolbar :label="t('viewer.toolbar')">
+        <ToolGroup v-model="viewer.mode" :items="modeItems" tooltip-side="top" />
+        <ToolSeparator />
+        <IconButton
+          :label="t('viewer.zoomOut')"
+          shortcut="Mod+-"
+          tooltip-side="top"
+          @click="zoomOut"
+        >
+          <ZoomOut />
+        </IconButton>
+        <DropdownMenu side="top" align="center">
+          <template #trigger>
+            <Button size="sm" variant="ghost" class="viewer__zoom" data-testid="zoom-menu">
+              {{ zoomLabel }}
+            </Button>
+          </template>
+          <DropdownMenuItem shortcut="Mod+0" @select="setZoomMode('fit-width')">
+            {{ t('viewer.fitWidth') }}
+          </DropdownMenuItem>
+          <DropdownMenuItem @select="setZoomMode('fit-page')">
+            {{ t('viewer.fitPage') }}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem v-for="preset in ZOOM_PRESETS" :key="preset" @select="zoomTo(preset)">
+            {{ t('viewer.zoomPercent', { percent: Math.round(preset * 100) }) }}
+          </DropdownMenuItem>
+        </DropdownMenu>
+        <IconButton :label="t('viewer.zoomIn')" shortcut="Mod+=" tooltip-side="top" @click="zoomIn">
+          <ZoomIn />
+        </IconButton>
+        <ToolSeparator />
+        <IconButton
+          :label="t('viewer.previousPage')"
+          tooltip-side="top"
+          :disabled="current === 0"
+          @click="goToPage(current - 1)"
+        >
+          <ChevronUp />
+        </IconButton>
+        <span
+          class="viewer__position"
+          data-testid="page-position"
+          :aria-label="t('viewer.pageOfLabel', { current: current + 1, count: pageCount })"
+        >
+          {{ t('viewer.pageOf', { current: current + 1, count: pageCount }) }}
+        </span>
+        <IconButton
+          :label="t('viewer.nextPage')"
+          tooltip-side="top"
+          :disabled="current >= pageCount - 1"
+          @click="goToPage(current + 1)"
+        >
+          <ChevronDown />
+        </IconButton>
+      </Toolbar>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.viewer {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.viewer__scroller {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  background: var(--color-canvas);
+  /* One finger scrolls natively; two-finger pinch is handled as zoom. */
+  touch-action: pan-x pan-y;
+  overscroll-behavior: contain;
+}
+
+.viewer__scroller:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.viewer__scroller--grab {
+  cursor: grab;
+}
+
+.viewer__scroller--grabbing {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.viewer__content {
+  position: relative;
+}
+
+.viewer__page {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-shadow: var(--shadow-page);
+  contain: strict;
+}
+
+.viewer__layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.viewer__toolbar {
+  position: absolute;
+  bottom: var(--space-4);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1;
+}
+
+.viewer__zoom {
+  min-width: 4rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.viewer__position {
+  min-width: 4.5rem;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+</style>

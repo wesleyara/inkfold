@@ -94,6 +94,25 @@
     "confirm": "Add page",
     "failed": "Could not add the page. Try again."
   },
+  "viewer": {
+    "region": "Notebook pages",
+    "toolbar": "View",
+    "continuous": "Continuous scroll",
+    "single": "Single page",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "zoomPercent": "{percent}%",
+    "fitWidth": "Fit width",
+    "fitPage": "Fit page",
+    "previousPage": "Previous page",
+    "nextPage": "Next page",
+    "pageOf": "{current} / {count}",
+    "pageOfLabel": "Page {current} of {count}",
+    "pageLabel": "Page {number}",
+    "thumbnails": "Page thumbnails",
+    "insertBlank": "Insert a blank page",
+    "insertBlankAfter": "Insert a blank page after page {number}"
+  },
   "errors": {
     "openTitle": "Could not open the notebook",
     "notFound": "The file was moved or deleted.",

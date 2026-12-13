@@ -55,7 +55,7 @@ onBeforeUnmount(() => {
 <template>
   <TooltipProvider :delay-duration="500" :skip-delay-duration="200">
     <component :is="CatalogPage" v-if="CatalogPage && hash === '#/catalog'" />
-    <NotebookPage v-else-if="notebook.isOpen" />
+    <NotebookPage v-else-if="notebook.isOpen" :key="notebook.id ?? undefined" />
     <HomePage v-else />
   </TooltipProvider>
 </template>

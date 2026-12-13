@@ -94,6 +94,25 @@
     "confirm": "Ajouter la page",
     "failed": "Impossible d'ajouter la page. Réessayez."
   },
+  "viewer": {
+    "region": "Pages du cahier",
+    "toolbar": "Affichage",
+    "continuous": "Défilement continu",
+    "single": "Page unique",
+    "zoomIn": "Zoom avant",
+    "zoomOut": "Zoom arrière",
+    "zoomPercent": "{percent} %",
+    "fitWidth": "Ajuster à la largeur",
+    "fitPage": "Ajuster à la page",
+    "previousPage": "Page précédente",
+    "nextPage": "Page suivante",
+    "pageOf": "{current} / {count}",
+    "pageOfLabel": "Page {current} sur {count}",
+    "pageLabel": "Page {number}",
+    "thumbnails": "Miniatures des pages",
+    "insertBlank": "Insérer une page vierge",
+    "insertBlankAfter": "Insérer une page vierge après la page {number}"
+  },
   "errors": {
     "openTitle": "Impossible d'ouvrir le carnet",
     "notFound": "Le fichier a été déplacé ou supprimé.",
