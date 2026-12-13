@@ -70,7 +70,7 @@ export const DEFAULT_INK_PREFERENCES: InkPreferences = {
   tool: 'pen',
   pen: { color: '#2c55c9', width: 2.4 },
   highlighter: { color: '#ffe066', width: 14 },
-  eraserMode: 'stroke',
+  eraserMode: 'area',
   eraserSize: 16,
   pressure: true,
 }
@@ -144,5 +144,11 @@ export const useInkStore = defineStore('ink', () => {
     }
   })
 
-  return { tool, pen, highlighter, eraserMode, eraserSize, pressure }
+  /** Switches to the other eraser type, picking up the eraser. */
+  function toggleEraserMode(): void {
+    eraserMode.value = eraserMode.value === 'area' ? 'stroke' : 'area'
+    tool.value = 'eraser'
+  }
+
+  return { tool, pen, highlighter, eraserMode, eraserSize, pressure, toggleEraserMode }
 })

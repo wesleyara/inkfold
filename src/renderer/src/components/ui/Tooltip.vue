@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { TooltipArrow, TooltipContent, TooltipPortal, TooltipRoot, TooltipTrigger } from 'reka-ui'
+import { computed, ref } from 'vue'
 import Kbd from './Kbd.vue'
 
-withDefaults(
+const props = withDefaults(
   defineProps<{
     content: string
     /** Optional platform-neutral shortcut shown in mono next to the text. */
@@ -12,10 +13,20 @@ withDefaults(
   }>(),
   { side: 'bottom' },
 )
+
+const open = ref(false)
+/**
+ * Reka's `disabled` neither closes a tooltip already on screen nor cancels a pending one, so what
+ * is shown depends on it here.
+ */
+const shown = computed({
+  get: () => open.value && !props.disabled,
+  set: (value) => (open.value = value),
+})
 </script>
 
 <template>
-  <TooltipRoot :disabled="disabled">
+  <TooltipRoot v-model:open="shown" :disabled="disabled">
     <TooltipTrigger as-child>
       <slot />
     </TooltipTrigger>

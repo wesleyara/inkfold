@@ -8,17 +8,30 @@ import {
   ColorInput,
   ColorSwatchGroup,
   Popover,
+  SizePresetGroup,
   Slider,
   Toggle,
   ToolGroup,
   Toolbar,
   ToolSeparator,
 } from '@/components/ui'
+import type { EraserMode } from '@shared/ink'
+import { SHORTCUTS } from '@/lib/shortcuts'
 import { INK_COLORS, useInkStore, WIDTHS, type Tool } from '@/stores/ink'
+import StrokeEraserIcon from './StrokeEraserIcon.vue'
 
 const { t } = useI18n()
 const ink = useInkStore()
 const open = ref(false)
+
+const eraserModes = computed(() =>
+  (['area', 'stroke'] as const).map((mode) => ({
+    value: mode,
+    label: t(`ink.eraser_${mode}`),
+    icon: mode === 'area' ? Eraser : StrokeEraserIcon,
+  })),
+)
+const eraser = computed(() => eraserModes.value.find((mode) => mode.value === ink.eraserMode)!)
 
 const tools = computed(() => [
   { value: 'pen' as Tool, label: t('ink.tool_pen'), icon: PenLine, shortcut: 'P' },
@@ -28,7 +41,17 @@ const tools = computed(() => [
     icon: Highlighter,
     shortcut: 'H',
   },
-  { value: 'eraser' as Tool, label: t('ink.tool_eraser'), icon: Eraser, shortcut: 'E' },
+  {
+    value: 'eraser' as Tool,
+    label: eraser.value.label,
+    icon: eraser.value.icon,
+    shortcut: SHORTCUTS.eraser,
+    variants: {
+      label: t('ink.eraserMode'),
+      selected: ink.eraserMode,
+      options: eraserModes.value,
+    },
+  },
   { value: 'hand' as Tool, label: t('ink.tool_hand'), icon: Hand },
 ])
 
@@ -59,12 +82,33 @@ const width = computed({
   },
 })
 
-const eraserModes = ['stroke', 'area'] as const
+/** The options title names the eraser in use, not just "Eraser". */
+const title = computed(() =>
+  ink.tool === 'eraser' ? eraser.value.label : t(`ink.tool_${ink.tool}`),
+)
+
+function setVariant(_tool: Tool, mode: string): void {
+  ink.eraserMode = mode as EraserMode
+}
+
+const eraserSizes = computed(() =>
+  WIDTHS.eraser.presets.map(({ id, width }) => ({ value: width, label: t(`ink.width_${id}`) })),
+)
 </script>
 
 <template>
   <Toolbar :label="t('ink.toolbar')" data-testid="ink-toolbar">
-    <ToolGroup v-model="ink.tool" :items="tools" />
+    <ToolGroup v-model="ink.tool" :items="tools" @variant="setVariant" />
+    <template v-if="ink.tool === 'eraser'">
+      <ToolSeparator />
+      <SizePresetGroup
+        v-model="ink.eraserSize"
+        :options="eraserSizes"
+        :label="t('ink.size')"
+        :max="WIDTHS.eraser.max"
+      />
+      <output class="ink-toolbar__value" data-testid="eraser-size">{{ ink.eraserSize }}</output>
+    </template>
     <template v-if="inkTool">
       <ToolSeparator />
       <ColorSwatchGroup
@@ -89,7 +133,7 @@ const eraserModes = ['stroke', 'area'] as const
         </Button>
       </template>
 
-      <strong class="ink-options__title">{{ t(`ink.tool_${ink.tool}`) }}</strong>
+      <strong class="ink-options__title">{{ title }}</strong>
 
       <fieldset v-if="inkTool" class="ink-options__group">
         <legend>{{ t('ink.color') }}</legend>
@@ -99,20 +143,6 @@ const eraserModes = ['stroke', 'area'] as const
           <ColorInput v-model="color" :label="t('ink.customColor')" />
         </div>
       </fieldset>
-
-      <div v-else class="ink-options__choices" role="radiogroup" :aria-label="t('ink.eraserMode')">
-        <Button
-          v-for="mode in eraserModes"
-          :key="mode"
-          size="sm"
-          :variant="ink.eraserMode === mode ? 'primary' : 'secondary'"
-          role="radio"
-          :aria-checked="ink.eraserMode === mode"
-          @click="ink.eraserMode = mode"
-        >
-          {{ t(`ink.eraser_${mode}`) }}
-        </Button>
-      </div>
 
       <fieldset class="ink-options__group">
         <legend>{{ inkTool ? t('ink.width') : t('ink.size') }}</legend>
@@ -148,6 +178,15 @@ const eraserModes = ['stroke', 'area'] as const
 <style scoped>
 .ink-toolbar__quick {
   padding: 0 var(--space-1);
+}
+
+.ink-toolbar__value {
+  min-width: 2ch;
+  padding: 0 var(--space-1);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  text-align: right;
 }
 </style>
 

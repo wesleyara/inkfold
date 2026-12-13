@@ -11,9 +11,11 @@ import IconButton from './IconButton.vue'
 import Input from './Input.vue'
 import Kbd from './Kbd.vue'
 import Popover from './Popover.vue'
+import SizePresetGroup from './SizePresetGroup.vue'
 import Select from './Select.vue'
 import Slider from './Slider.vue'
 import ToolGroup from './ToolGroup.vue'
+import Tooltip from './Tooltip.vue'
 import Toolbar from './Toolbar.vue'
 
 /** Mounts `render` inside the providers the app installs at the root. */
@@ -288,6 +290,118 @@ describe('Select', () => {
     const trigger = wrapper.get('[role="combobox"]')
     expect(trigger.attributes('aria-label')).toBe('Theme')
     expect(trigger.text()).toContain('Dark')
+    wrapper.unmount()
+  })
+})
+
+describe('ToolGroup variants', () => {
+  type Tool = 'pen' | 'eraser'
+
+  function mountWithVariants() {
+    const tool = ref<Tool>('pen')
+    const picked: string[] = []
+    const items = [
+      { value: 'pen' as Tool, label: 'Pen', icon: PenLine },
+      {
+        value: 'eraser' as Tool,
+        label: 'Eraser',
+        icon: Eraser,
+        variants: {
+          label: 'Eraser type',
+          selected: 'area',
+          options: [
+            { value: 'area', label: 'Standard', icon: Eraser },
+            { value: 'stroke', label: 'Strokes', icon: Eraser },
+          ],
+        },
+      },
+    ]
+    const wrapper = mountInApp(() =>
+      h(Toolbar, { label: 'Tools' }, () =>
+        h(ToolGroup, {
+          items,
+          modelValue: tool.value,
+          'onUpdate:modelValue': (v: string) => (tool.value = v as Tool),
+          onVariant: (_tool: string, variant: string) => picked.push(variant),
+        }),
+      ),
+    )
+    const radios = () => [...document.querySelectorAll<HTMLElement>('[role="radio"]')]
+    return { wrapper, tool, picked, radios }
+  }
+
+  it('selects on the first click and opens the variants on the next one', async () => {
+    const { wrapper, tool, picked, radios } = mountWithVariants()
+    const eraser = wrapper.get('[aria-label="Eraser"]')
+
+    await eraser.trigger('click')
+    await flushPromises()
+    expect(tool.value).toBe('eraser')
+    expect(radios()).toHaveLength(0)
+
+    await eraser.trigger('click')
+    await flushPromises()
+    expect(radios().map((r) => r.getAttribute('aria-checked'))).toEqual(['true', 'false'])
+    radios()[1]!.click()
+    await flushPromises()
+    expect(picked).toEqual(['stroke'])
+    wrapper.unmount()
+  })
+
+  it('opens with the side button, selecting the tool', async () => {
+    const { wrapper, tool, radios } = mountWithVariants()
+    await wrapper.get('[aria-label="Eraser"]').trigger('contextmenu')
+    await flushPromises()
+    expect(tool.value).toBe('eraser')
+    expect(radios()).toHaveLength(2)
+    wrapper.unmount()
+  })
+})
+
+describe('Tooltip', () => {
+  it('shows nothing once disabled, even if it was open', async () => {
+    const disabled = ref(false)
+    const wrapper = mountInApp(() =>
+      h(
+        Tooltip,
+        { content: 'Eraser', disabled: disabled.value },
+        { default: () => h('button', 'Trigger') },
+      ),
+    )
+    await wrapper.get('button').trigger('focus')
+    await flushPromises()
+    expect(document.querySelector('.tooltip')).not.toBeNull()
+
+    disabled.value = true
+    await flushPromises()
+    expect(document.querySelector('.tooltip')).toBeNull()
+    wrapper.unmount()
+  })
+})
+
+describe('SizePresetGroup', () => {
+  it('marks the current size and keeps it when clicked again', async () => {
+    const size = ref(16)
+    const wrapper = mountInApp(() =>
+      h(Toolbar, { label: 'Tools' }, () =>
+        h(SizePresetGroup, {
+          options: [
+            { value: 8, label: 'Fine' },
+            { value: 16, label: 'Medium' },
+          ],
+          label: 'Size',
+          max: 60,
+          modelValue: size.value,
+          'onUpdate:modelValue': (v: number) => (size.value = v),
+        }),
+      ),
+    )
+    const medium = wrapper.get('[aria-label="Medium"]')
+    expect(medium.attributes('aria-pressed')).toBe('true')
+    await medium.trigger('click')
+    expect(size.value).toBe(16)
+    await wrapper.get('[aria-label="Fine"]').trigger('click')
+    expect(size.value).toBe(8)
     wrapper.unmount()
   })
 })

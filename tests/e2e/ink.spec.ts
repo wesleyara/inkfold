@@ -163,26 +163,101 @@ test('keeps the pressure of a pen', async () => {
   expect(Math.max(...pressures)).toBeCloseTo(1, 1)
 })
 
+/** Opens the eraser types from the active eraser's own button and picks one. */
+async function pickEraser(current: string, type: string): Promise<void> {
+  const { window } = launched
+  await window.getByRole('button', { name: current }).click()
+  await window.getByRole('radio', { name: type }).click()
+  await expect(window.getByRole('button', { name: type })).toHaveAttribute('aria-pressed', 'true')
+}
+
 test('erases part of a stroke or the whole of it', async () => {
   const { window } = launched
   await drag([0.2, 0.25], [0.8, 0.25])
-  await saved(1)
+  const [original] = await saved(1)
 
+  // The standard eraser is the default: the stroke is cut in two.
   await window.keyboard.press('e')
-  await window.getByRole('button', { name: 'Tool options' }).click()
-  await window.getByRole('radio', { name: 'Area' }).click()
-  await window.keyboard.press('Escape')
   await drag([0.5, 0.2], [0.5, 0.3])
-  await saved(2)
+  const pieces = await saved(2)
+  expect(pieces[0]!.points[0]).toEqual(original!.points[0])
   await window.keyboard.press('Control+Z')
-  await saved(1)
+  expect((await saved(1))[0]).toEqual(original)
 
-  await window.getByRole('button', { name: 'Tool options' }).click()
-  await window.getByRole('radio', { name: 'Whole strokes' }).click()
-  await window.keyboard.press('Escape')
+  await pickEraser('Standard eraser', 'Stroke eraser')
   await drag([0.5, 0.2], [0.5, 0.3])
   await saved(0)
   await expect.poll(() => painted('pen')).toBe(false)
+  await window.keyboard.press('Control+Z')
+  expect((await saved(1))[0]).toEqual(original)
+})
+
+test('the eraser size is on the toolbar and changes what is erased', async () => {
+  const { window } = launched
+  await drag([0.2, 0.25], [0.8, 0.25])
+  await saved(1)
+  await window.keyboard.press('e')
+
+  /** Width of the gap a vertical pass leaves in the stroke, in page points. */
+  const gap = async (size: string): Promise<number> => {
+    await window.getByRole('button', { name: size }).click()
+    await drag([0.5, 0.2], [0.5, 0.3])
+    const [left, right] = await saved(2)
+    const width = right!.points[0]![0] - left!.points.at(-1)![0]
+    await window.keyboard.press('Control+Z')
+    await saved(1)
+    return width
+  }
+  const fine = await gap('Fine')
+  await expect(window.getByTestId('eraser-size')).toHaveText('8')
+  const bold = await gap('Bold')
+  await expect(window.getByTestId('eraser-size')).toHaveText('32')
+  // Each gap is the eraser's diameter plus the pen's width.
+  expect(bold - fine).toBeCloseTo(24, 0)
+})
+
+test('holding the eraser opens its types, and Shift+E switches them', async () => {
+  const { window } = launched
+  const eraser = window.getByRole('button', { name: 'Standard eraser' })
+  await eraser.click({ delay: 700 })
+  await expect(window.getByRole('radio', { name: 'Stroke eraser' })).toBeVisible()
+  await window.keyboard.press('Escape')
+  await expect(window.getByRole('radio', { name: 'Stroke eraser' })).toBeHidden()
+
+  await window.keyboard.press('p')
+  await window.keyboard.press('Shift+E')
+  await expect(window.getByRole('button', { name: 'Stroke eraser' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+})
+
+test('the eraser type and size survive a restart', async () => {
+  const userData = mkdtempSync(join(tmpdir(), 'inkfold-e2e-eraser-'))
+  /** The toolbar comes with the first page. */
+  const start = async (): Promise<LaunchedApp> => {
+    const app = await launchApp(userData)
+    await app.window.getByRole('button', { name: 'New notebook' }).click()
+    await app.window.keyboard.press('Control+Shift+N')
+    return app
+  }
+  try {
+    let restarted = await start()
+    await restarted.window.keyboard.press('Shift+E')
+    await restarted.window.getByRole('button', { name: 'Fine' }).click()
+    await restarted.close()
+
+    restarted = await start()
+    const { window } = restarted
+    await expect(window.getByRole('button', { name: 'Stroke eraser' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    await expect(window.getByTestId('eraser-size')).toHaveText('8')
+    await restarted.close()
+  } finally {
+    rmSync(userData, { recursive: true, force: true })
+  }
 })
 
 test('does not draw with the hand tool or while Space pans', async () => {

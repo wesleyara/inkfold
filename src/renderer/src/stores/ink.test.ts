@@ -45,4 +45,13 @@ describe('ink store', () => {
       highlighter: { color: '#9cd3ff', width: 14 },
     })
   })
+
+  it('switches the eraser type, picking up the eraser', () => {
+    const ink = useInkStore()
+    expect(ink.eraserMode).toBe('area')
+    ink.toggleEraserMode()
+    expect([ink.tool, ink.eraserMode]).toEqual(['eraser', 'stroke'])
+    ink.toggleEraserMode()
+    expect(ink.eraserMode).toBe('area')
+  })
 })
