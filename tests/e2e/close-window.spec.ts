@@ -86,6 +86,8 @@ test('an unsaved new notebook asks first, and Cancel keeps the window', async ()
   await expect(window.getByTestId('page-count')).toHaveText('1 page')
 
   await closeWindow()
+  // A key press does not wait for the dialog, unlike a click on one of its buttons.
+  await expect(dialog).toBeVisible()
   await window.keyboard.press('Escape')
   await expect(dialog).toBeHidden()
 
