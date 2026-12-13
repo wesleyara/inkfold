@@ -16,7 +16,9 @@ fileAssociations:
     name: Inkfold notebook
     description: Inkfold notebook
     role: Editor
-    icon: icon
+    # Windows document icon (resources/document.ico). No `mimeType` here: the XML it would generate
+    # has no magic rule; ours is shipped below (deb.fpm).
+    icon: document
 linux:
   target: [AppImage, deb]
   category: Office
@@ -27,6 +29,18 @@ linux:
   mimeTypes: [application/x-inkfold]
 deb:
   packageName: inkfold
+  # MIME type (with the magic rule) and document icon. The .desktop entry gets `linux.mimeTypes`.
+  fpm:
+    - resources/linux/inkfold-mime.xml=/usr/share/mime/packages/inkfold.xml
+    - resources/document.svg=/usr/share/icons/hicolor/scalable/mimetypes/application-x-inkfold.svg
+    - resources/linux/icons/16x16.png=/usr/share/icons/hicolor/16x16/mimetypes/application-x-inkfold.png
+    - resources/linux/icons/24x24.png=/usr/share/icons/hicolor/24x24/mimetypes/application-x-inkfold.png
+    - resources/linux/icons/32x32.png=/usr/share/icons/hicolor/32x32/mimetypes/application-x-inkfold.png
+    - resources/linux/icons/48x48.png=/usr/share/icons/hicolor/48x48/mimetypes/application-x-inkfold.png
+    - resources/linux/icons/64x64.png=/usr/share/icons/hicolor/64x64/mimetypes/application-x-inkfold.png
+    - resources/linux/icons/128x128.png=/usr/share/icons/hicolor/128x128/mimetypes/application-x-inkfold.png
+    - resources/linux/icons/256x256.png=/usr/share/icons/hicolor/256x256/mimetypes/application-x-inkfold.png
+    - resources/linux/icons/512x512.png=/usr/share/icons/hicolor/512x512/mimetypes/application-x-inkfold.png
 win:
   target: [{ target: nsis, arch: [x64] }]
   icon: icon.ico

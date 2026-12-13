@@ -20,10 +20,12 @@ function handle<C extends IpcChannel>(channel: C, handler: Handler<C>): void {
 
 export interface IpcHandlerDeps {
   onCloseReply: (requestId: number, reply: CloseReply) => void
+  takeOpenRequest: () => string | null
 }
 
-export function registerIpcHandlers({ onCloseReply }: IpcHandlerDeps): void {
+export function registerIpcHandlers({ onCloseReply, takeOpenRequest }: IpcHandlerDeps): void {
   handle('app:close-reply', (requestId, reply) => onCloseReply(requestId, reply))
+  handle('app:take-open-request', () => takeOpenRequest())
 
   const settings = createSettingsStore(join(app.getPath('userData'), 'settings.json'))
 

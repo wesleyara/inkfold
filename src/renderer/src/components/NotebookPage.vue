@@ -26,16 +26,24 @@ import {
 } from '@/components/ui'
 import { provideViewerContext } from '@/composables/useViewerContext'
 import { useNotebookStore } from '@/stores/notebook'
+import { useRecentsStore } from '@/stores/recents'
 import { useViewerStore } from '@/stores/viewer'
 import AddBlankPageDialog from './AddBlankPageDialog.vue'
 import ExportPdfDialog from './ExportPdfDialog.vue'
 import ImportPdfDialog, { type IncomingPdf } from './ImportPdfDialog.vue'
+import OpenErrorAlert from './OpenErrorAlert.vue'
 import PageViewer from './PageViewer.vue'
 import PreferencesButton from './PreferencesButton.vue'
 import ThumbnailStrip from './ThumbnailStrip.vue'
 
 const { t } = useI18n()
 const notebook = useNotebookStore()
+const recents = useRecentsStore()
+
+async function removeRecent(path: string): Promise<void> {
+  notebook.clearOpenError()
+  await recents.remove(path)
+}
 const viewer = useViewerStore()
 provideViewerContext()
 
@@ -204,6 +212,15 @@ const saveOptions = (): { defaultName: string } => ({
       </div>
     </header>
 
+    <!-- A file opened from the system can fail while another notebook is open. -->
+    <OpenErrorAlert
+      v-if="notebook.openError"
+      class="notebook__open-error"
+      :error="notebook.openError"
+      @dismiss="notebook.clearOpenError()"
+      @remove="removeRecent"
+    />
+
     <p v-if="notebook.saveError" class="notebook__error" role="alert">
       {{ t('errors.saveFailed', { message: notebook.saveError }) }}
     </p>
@@ -272,6 +289,10 @@ const saveOptions = (): { defaultName: string } => ({
   border-bottom: 1px solid var(--color-error);
   color: var(--color-error);
   font-size: var(--text-base);
+}
+
+.notebook__open-error {
+  margin: var(--space-2) var(--space-3);
 }
 
 .notebook__body {

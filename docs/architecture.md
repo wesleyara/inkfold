@@ -29,12 +29,27 @@ areas, so channels, arguments and results are type-checked end to end:
 
 Current invoke channels: `app:close-reply`, `dialog:open-file`, `dialog:save-file`, `dialog:open-pdfs`, `file:read`, `file:write`,
 `settings:get-locale`, `settings:set-locale`, `settings:get-preferences`, `settings:set-preferences`, `notebook:create`, `notebook:open`, `notebook:save`,
-`notebook:close`, `notebook:add-source`, `recents:list`, `recents:remove` and `recents:set-thumbnail`. To add one, extend `IpcInvokeMap` and
+`notebook:close`, `notebook:add-source`, `recents:list`, `recents:remove`, `recents:set-thumbnail` and `app:take-open-request`. To add one, extend `IpcInvokeMap` and
 `IPC_CHANNELS`, implement the handler in `ipc.ts`, and expose it in the preload and `InkfoldApi`.
 
-The only event channel is `app:before-close`. The preload exposes it as
-`window.api.onBeforeClose(handler)`, which returns an unsubscribe function and never passes
-Electron's event object to the page.
+The event channels are `app:before-close` and `app:open-requested`. The preload exposes them as
+`window.api.onBeforeClose(handler)` and `onOpenRequested(handler)`, which return an unsubscribe
+function and never pass Electron's event object to the page.
+
+## Opening files from the system
+
+The app runs as a single instance (`requestSingleInstanceLock`). On start, `electron/main/index.ts`
+looks for an existing file in the command line (`open-request.ts`; paths or `file://` URLs, any
+extension). A second start sends that path to the running instance and quits. Main keeps the last
+request until the renderer takes it with `app:take-open-request`: on mount, and on each
+`app:open-requested` (`composables/useOpenRequests.ts`). It opens through the store's `open`, so
+unsaved changes are saved or asked about first; a request that arrives while another switch is
+running is dropped, and only the first of several files is opened. The lock is per `userData`
+folder, so `pnpm dev` does not start while the installed app is running.
+
+The `.deb` registers the type and its document icon (`deb.fpm` in `electron-builder.yml`); on
+Windows the NSIS installer registers the extension with `resources/document.ico`. The document icons
+are generated from `resources/document.svg` by `scripts/make-document-icons.mjs`.
 
 ## Closing the window
 

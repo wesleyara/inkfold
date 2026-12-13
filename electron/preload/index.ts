@@ -28,6 +28,8 @@ function on<C extends IpcEventChannel>(
 const api: InkfoldApi = {
   onBeforeClose: (handler) => on('app:before-close', handler),
   replyClose: (requestId, reply) => invoke('app:close-reply', requestId, reply),
+  onOpenRequested: (handler) => on('app:open-requested', handler),
+  takeOpenRequest: () => invoke('app:take-open-request'),
   openFileDialog: (options) => invoke('dialog:open-file', options),
   saveFileDialog: (options) => invoke('dialog:save-file', options),
   openPdfsDialog: () => invoke('dialog:open-pdfs'),

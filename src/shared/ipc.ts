@@ -66,6 +66,8 @@ export type CloseReply = 'wait' | 'close' | 'cancel'
 export interface IpcEventMap {
   /** The window is closing or the app is quitting; answer with `app:close-reply`. */
   'app:before-close': { args: [requestId: number] }
+  /** The system asked to open a notebook; get it with `app:take-open-request`. */
+  'app:open-requested': { args: [] }
 }
 
 export type IpcEventChannel = keyof IpcEventMap
@@ -73,6 +75,8 @@ export type IpcEventChannel = keyof IpcEventMap
 /** Invoke channels: renderer -> main, with a response. */
 export interface IpcInvokeMap {
   'app:close-reply': { args: [requestId: number, reply: CloseReply]; result: void }
+  /** The notebook the system asked to open (double click), once; `null` when there is none. */
+  'app:take-open-request': { args: []; result: string | null }
   'dialog:open-file': { args: [options?: OpenFileOptions]; result: string | null }
   'dialog:save-file': { args: [options?: SaveFileOptions]; result: string | null }
   /** Lets the user pick one or more PDFs; an empty list when cancelled. */
@@ -103,6 +107,7 @@ export type IpcChannel = keyof IpcInvokeMap
 
 export const IPC_CHANNELS = [
   'app:close-reply',
+  'app:take-open-request',
   'dialog:open-file',
   'dialog:save-file',
   'dialog:open-pdfs',
@@ -127,6 +132,9 @@ export interface InkfoldApi {
   /** Calls `handler` when the window wants to close; returns a function that unsubscribes. */
   onBeforeClose(handler: (requestId: number) => void): () => void
   replyClose(requestId: number, reply: CloseReply): Promise<void>
+  /** Calls `handler` when there is a notebook to take; returns a function that unsubscribes. */
+  onOpenRequested(handler: () => void): () => void
+  takeOpenRequest(): Promise<string | null>
   openFileDialog(options?: OpenFileOptions): Promise<string | null>
   saveFileDialog(options?: SaveFileOptions): Promise<string | null>
   openPdfsDialog(): Promise<string[]>

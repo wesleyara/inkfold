@@ -9,10 +9,22 @@ A notebook is a single self-contained file with the `.inkfold` extension: a ZIP 
 
 ```
 notebook.inkfold
+├── mimetype                # "application/x-inkfold", first entry, stored uncompressed
 ├── board.json              # notebook structure (schema below), deflated
 └── sources/
     └── <hash>.pdf          # each imported PDF, copied in, stored uncompressed
 ```
+
+### Recognizing the file
+
+The system type is `application/x-inkfold`. As in EPUB and ODF, the first entry is `mimetype`,
+stored without compression or extra field, so the type can be read from the file's first bytes even
+without the extension: `PK\x03\x04` at offset 0 and `mimetypeapplication/x-inkfold` at offset 30.
+The Linux package declares that rule in
+[`resources/linux/inkfold-mime.xml`](../resources/linux/inkfold-mime.xml). The app does not require
+the entry: notebooks saved by older builds, without it, open and get it on their next save.
+
+### Sources
 
 Source PDFs are copied into the archive and named by the SHA-256 of the stored bytes (lowercase
 hex), so a notebook keeps working when the original files move or disappear. Only sources listed in
