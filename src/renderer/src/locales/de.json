@@ -23,6 +23,27 @@
     "missing": "Datei nicht gefunden",
     "removeFromList": "Aus der Liste entfernen"
   },
+  "recents": {
+    "more": "Weitere Aktionen für {name}",
+    "open": "Öffnen",
+    "reveal": "Im Ordner anzeigen",
+    "rename": "Umbenennen…",
+    "duplicate": "Duplizieren",
+    "copyPath": "Pfad kopieren",
+    "trash": "In den Papierkorb…",
+    "copyName": "{name} (Kopie)",
+    "renameTitle": "Notizbuch umbenennen",
+    "name": "Name",
+    "renameConfirm": "Umbenennen",
+    "nameInvalid": "Dieser Name kann nicht für eine Datei verwendet werden.",
+    "nameExists": "Im Ordner gibt es bereits eine Datei mit diesem Namen.",
+    "renameFailed": "Das Notizbuch konnte nicht umbenannt werden: {message}",
+    "duplicateFailed": "Das Notizbuch konnte nicht dupliziert werden: {message}",
+    "trashTitle": "In den Papierkorb verschieben?",
+    "trashDescription": "„{name}“ wird in den Papierkorb des Systems verschoben. Von dort kann es wiederhergestellt werden.",
+    "trashConfirm": "In den Papierkorb",
+    "trashFailed": "Das Notizbuch konnte nicht in den Papierkorb verschoben werden: {message}"
+  },
   "settings": {
     "language": "Sprache",
     "followSystem": "Systemstandard ({language})"

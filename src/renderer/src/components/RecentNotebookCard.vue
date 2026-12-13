@@ -1,15 +1,41 @@
 <script setup lang="ts">
-/** One entry of the recent notebooks list: thumbnail, name, last opened date and path. */
-import { FileQuestion, NotebookText, X } from 'lucide-vue-next'
-import { computed } from 'vue'
+/**
+ * One entry of the recent notebooks list: thumbnail, name, last opened date and path. Its actions
+ * come from a right click, the "⋯" button, or Shift+F10 / the menu key.
+ */
+import { Ellipsis, FileQuestion, NotebookText, X } from 'lucide-vue-next'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { RecentNotebook } from '@shared/ipc'
-import { IconButton } from '@/components/ui'
+import { ContextMenu, DropdownMenu, IconButton } from '@/components/ui'
+import RecentMenuItems, { type RecentAction } from './RecentMenuItems.vue'
 
 const props = defineProps<{ item: RecentNotebook }>()
-defineEmits<{ open: []; remove: [] }>()
+const emit = defineEmits<{
+  open: []
+  reveal: []
+  rename: []
+  duplicate: []
+  copyPath: []
+  remove: []
+  trash: []
+}>()
 
 const { t, locale } = useI18n()
+
+const menuOpen = ref(false)
+
+function onAction(action: RecentAction): void {
+  // `emit` is typed per event name, so a union needs the cast.
+  ;(emit as (event: RecentAction) => void)(action)
+}
+
+/** Handled here (and the native `contextmenu` cancelled) so the keyboard opens a single menu. */
+function onKeydown(event: KeyboardEvent): void {
+  if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return
+  event.preventDefault()
+  menuOpen.value = true
+}
 
 const date = computed(() =>
   new Intl.DateTimeFormat(locale.value, { dateStyle: 'medium', timeStyle: 'short' }).format(
@@ -19,32 +45,51 @@ const date = computed(() =>
 </script>
 
 <template>
-  <article class="recent" :class="{ 'recent--missing': !item.exists }">
-    <button type="button" class="recent__open" :title="item.path" @click="$emit('open')">
-      <span class="recent__thumb">
-        <img v-if="item.thumbnail && item.exists" :src="item.thumbnail" alt="" />
-        <FileQuestion v-else-if="!item.exists" aria-hidden="true" />
-        <NotebookText v-else aria-hidden="true" />
-      </span>
-      <span class="recent__name">{{ item.name }}</span>
-      <span class="recent__meta">
-        {{ item.exists ? t('home.openedAt', { date }) : t('home.missing') }}
-      </span>
-      <span class="recent__path"
-        ><bdi dir="ltr">{{ item.path }}</bdi></span
-      >
-    </button>
-    <span class="recent__remove">
-      <IconButton
-        size="sm"
-        variant="secondary"
-        :label="t('home.removeRecent', { name: item.name })"
-        @click="$emit('remove')"
-      >
-        <X />
-      </IconButton>
-    </span>
-  </article>
+  <ContextMenu>
+    <template #trigger>
+      <article class="recent" :class="{ 'recent--missing': !item.exists }" @keydown="onKeydown">
+        <button type="button" class="recent__open" :title="item.path" @click="$emit('open')">
+          <span class="recent__thumb">
+            <img v-if="item.thumbnail && item.exists" :src="item.thumbnail" alt="" />
+            <FileQuestion v-else-if="!item.exists" aria-hidden="true" />
+            <NotebookText v-else aria-hidden="true" />
+          </span>
+          <span class="recent__name">{{ item.name }}</span>
+          <span class="recent__meta">
+            {{ item.exists ? t('home.openedAt', { date }) : t('home.missing') }}
+          </span>
+          <span class="recent__path"
+            ><bdi dir="ltr">{{ item.path }}</bdi></span
+          >
+        </button>
+        <span class="recent__actions">
+          <span class="recent__remove">
+            <IconButton
+              size="sm"
+              variant="secondary"
+              :label="t('home.removeRecent', { name: item.name })"
+              @click="$emit('remove')"
+            >
+              <X />
+            </IconButton>
+          </span>
+          <DropdownMenu v-model:open="menuOpen" align="end">
+            <template #trigger>
+              <IconButton
+                size="sm"
+                variant="secondary"
+                :label="t('recents.more', { name: item.name })"
+              >
+                <Ellipsis />
+              </IconButton>
+            </template>
+            <RecentMenuItems menu="dropdown" :missing="!item.exists" @action="onAction" />
+          </DropdownMenu>
+        </span>
+      </article>
+    </template>
+    <RecentMenuItems menu="context" :missing="!item.exists" @action="onAction" />
+  </ContextMenu>
 </template>
 
 <style scoped>
@@ -127,10 +172,15 @@ const date = computed(() =>
   direction: rtl;
 }
 
-.recent__remove {
+.recent__actions {
   position: absolute;
   top: var(--space-3);
   right: var(--space-3);
+  display: flex;
+  gap: var(--space-1);
+}
+
+.recent__remove {
   opacity: 0;
   transition: opacity var(--duration-fast) var(--ease-out);
 }

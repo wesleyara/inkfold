@@ -23,6 +23,27 @@
     "missing": "File non trovato",
     "removeFromList": "Rimuovi dall'elenco"
   },
+  "recents": {
+    "more": "Altre azioni per {name}",
+    "open": "Apri",
+    "reveal": "Mostra nella cartella",
+    "rename": "Rinomina…",
+    "duplicate": "Duplica",
+    "copyPath": "Copia percorso",
+    "trash": "Sposta nel cestino…",
+    "copyName": "{name} (copia)",
+    "renameTitle": "Rinomina quaderno",
+    "name": "Nome",
+    "renameConfirm": "Rinomina",
+    "nameInvalid": "Questo nome non può essere usato per un file.",
+    "nameExists": "Nella cartella esiste già un file con questo nome.",
+    "renameFailed": "Impossibile rinominare il quaderno: {message}",
+    "duplicateFailed": "Impossibile duplicare il quaderno: {message}",
+    "trashTitle": "Spostare nel cestino?",
+    "trashDescription": "“{name}” verrà spostato nel cestino di sistema. Puoi ripristinarlo da lì.",
+    "trashConfirm": "Sposta nel cestino",
+    "trashFailed": "Impossibile spostare il quaderno nel cestino: {message}"
+  },
   "settings": {
     "language": "Lingua",
     "followSystem": "Predefinita di sistema ({language})"

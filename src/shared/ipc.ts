@@ -56,6 +56,11 @@ export interface RecentNotebook {
   exists: boolean
 }
 
+/** Outcome of renaming, duplicating or trashing a notebook file; `path` is the resulting file. */
+export type NotebookFileResult =
+  | { ok: true; path: string }
+  | { ok: false; error: 'exists' | 'invalid' | 'not-found' | 'failed'; message?: string }
+
 /**
  * Answer to a close request: `wait` acknowledges it (the renderer is alive and is saving or asking
  * the user), `close` lets the window close, `cancel` keeps it open.
@@ -101,6 +106,14 @@ export interface IpcInvokeMap {
   'recents:list': { args: []; result: RecentNotebook[] }
   'recents:remove': { args: [path: string]; result: void }
   'recents:set-thumbnail': { args: [path: string, dataUrl: string]; result: void }
+  /** Shows the file in the system's file manager. */
+  'recents:reveal': { args: [path: string]; result: void }
+  'recents:copy-path': { args: [path: string]; result: void }
+  /** Renames the file of a recent notebook (never over another one). */
+  'notebook:rename': { args: [path: string, name: string]; result: NotebookFileResult }
+  'notebook:duplicate': { args: [path: string, copyName: string]; result: NotebookFileResult }
+  /** Moves the file of a recent notebook to the system trash. */
+  'notebook:trash': { args: [path: string]; result: NotebookFileResult }
 }
 
 export type IpcChannel = keyof IpcInvokeMap
@@ -125,6 +138,11 @@ export const IPC_CHANNELS = [
   'recents:list',
   'recents:remove',
   'recents:set-thumbnail',
+  'recents:reveal',
+  'recents:copy-path',
+  'notebook:rename',
+  'notebook:duplicate',
+  'notebook:trash',
 ] as const satisfies readonly IpcChannel[]
 
 /** API exposed to the renderer as `window.api` via contextBridge. */
@@ -156,4 +174,9 @@ export interface InkfoldApi {
   listRecents(): Promise<RecentNotebook[]>
   removeRecent(path: string): Promise<void>
   setRecentThumbnail(path: string, dataUrl: string): Promise<void>
+  revealRecent(path: string): Promise<void>
+  copyRecentPath(path: string): Promise<void>
+  renameNotebook(path: string, name: string): Promise<NotebookFileResult>
+  duplicateNotebook(path: string, copyName: string): Promise<NotebookFileResult>
+  trashNotebook(path: string): Promise<NotebookFileResult>
 }

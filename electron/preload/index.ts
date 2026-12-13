@@ -47,6 +47,11 @@ const api: InkfoldApi = {
   listRecents: () => invoke('recents:list'),
   removeRecent: (path) => invoke('recents:remove', path),
   setRecentThumbnail: (path, dataUrl) => invoke('recents:set-thumbnail', path, dataUrl),
+  revealRecent: (path) => invoke('recents:reveal', path),
+  copyRecentPath: (path) => invoke('recents:copy-path', path),
+  renameNotebook: (path, name) => invoke('notebook:rename', path, name),
+  duplicateNotebook: (path, copyName) => invoke('notebook:duplicate', path, copyName),
+  trashNotebook: (path) => invoke('notebook:trash', path),
 }
 
 contextBridge.exposeInMainWorld('api', api)

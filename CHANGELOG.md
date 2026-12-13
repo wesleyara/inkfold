@@ -8,6 +8,8 @@ All notable changes to Inkfold. The project follows [semantic versioning](https:
 
 - add the `.inkfold` notebook format: new, open, save, save as and autosave
 - add the recent notebooks start screen with first-page thumbnails
+- add a menu to recent notebooks (right click, "⋯" or Shift+F10): open, show in folder, rename,
+  duplicate, copy path, remove from the list and move to the trash
 - draw on pages with a pressure sensitive pen and a highlighter, erase whole strokes or areas, and
   undo or redo without limit
 - export the notebook as a PDF: all pages or a range, with or without annotations, keeping the ink

@@ -29,7 +29,8 @@ areas, so channels, arguments and results are type-checked end to end:
 
 Current invoke channels: `app:close-reply`, `dialog:open-file`, `dialog:save-file`, `dialog:open-pdfs`, `file:read`, `file:write`,
 `settings:get-locale`, `settings:set-locale`, `settings:get-preferences`, `settings:set-preferences`, `notebook:create`, `notebook:open`, `notebook:save`,
-`notebook:close`, `notebook:add-source`, `recents:list`, `recents:remove`, `recents:set-thumbnail` and `app:take-open-request`. To add one, extend `IpcInvokeMap` and
+`notebook:close`, `notebook:add-source`, `recents:list`, `recents:remove`, `recents:set-thumbnail`, `recents:reveal`, `recents:copy-path`, `notebook:rename`,
+`notebook:duplicate`, `notebook:trash` and `app:take-open-request`. To add one, extend `IpcInvokeMap` and
 `IPC_CHANNELS`, implement the handler in `ipc.ts`, and expose it in the preload and `InkfoldApi`.
 
 The event channels are `app:before-close` and `app:open-requested`. The preload exposes them as

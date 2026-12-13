@@ -23,6 +23,27 @@
     "missing": "找不到文件",
     "removeFromList": "从列表中移除"
   },
+  "recents": {
+    "more": "{name} 的更多操作",
+    "open": "打开",
+    "reveal": "在文件夹中显示",
+    "rename": "重命名…",
+    "duplicate": "创建副本",
+    "copyPath": "复制路径",
+    "trash": "移到回收站…",
+    "copyName": "{name}（副本）",
+    "renameTitle": "重命名笔记本",
+    "name": "名称",
+    "renameConfirm": "重命名",
+    "nameInvalid": "此名称不能用作文件名。",
+    "nameExists": "文件夹中已存在同名文件。",
+    "renameFailed": "无法重命名笔记本：{message}",
+    "duplicateFailed": "无法创建笔记本副本：{message}",
+    "trashTitle": "移到回收站？",
+    "trashDescription": "“{name}”将移到系统回收站，可以从那里恢复。",
+    "trashConfirm": "移到回收站",
+    "trashFailed": "无法将笔记本移到回收站：{message}"
+  },
   "settings": {
     "language": "语言",
     "followSystem": "跟随系统（{language}）"

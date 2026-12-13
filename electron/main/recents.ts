@@ -85,6 +85,27 @@ export function createRecentsStore(file: string, now: () => Date = () => new Dat
         return [entry, ...entries.filter((e) => e.path !== path)]
       })
     },
+    /** Follows a renamed file, keeping its place and thumbnail. */
+    rename(from: string, to: string): Promise<void> {
+      return update((entries) =>
+        entries
+          .filter((e) => e.path === from || e.path !== to)
+          .map((e) => (e.path === from ? { ...e, path: to } : e)),
+      )
+    },
+    /** Adds a copy of `from` at the top of the list, with the same thumbnail. */
+    addCopy(from: string, to: string): Promise<void> {
+      return update((entries) => {
+        const thumbnail = entries.find((e) => e.path === from)?.thumbnail ?? null
+        const entry: RecentEntry = {
+          path: to,
+          name: notebookName(to),
+          lastOpenedAt: now().toISOString(),
+          thumbnail,
+        }
+        return [entry, ...entries.filter((e) => e.path !== to)]
+      })
+    },
     remove(path: string): Promise<void> {
       return update((entries) => entries.filter((e) => e.path !== path))
     },

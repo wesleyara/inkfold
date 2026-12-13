@@ -23,6 +23,27 @@
     "missing": "Fichier introuvable",
     "removeFromList": "Retirer de la liste"
   },
+  "recents": {
+    "more": "Plus d’actions pour {name}",
+    "open": "Ouvrir",
+    "reveal": "Afficher dans le dossier",
+    "rename": "Renommer…",
+    "duplicate": "Dupliquer",
+    "copyPath": "Copier le chemin",
+    "trash": "Mettre à la corbeille…",
+    "copyName": "{name} (copie)",
+    "renameTitle": "Renommer le carnet",
+    "name": "Nom",
+    "renameConfirm": "Renommer",
+    "nameInvalid": "Ce nom ne peut pas être utilisé pour un fichier.",
+    "nameExists": "Un fichier portant ce nom existe déjà dans le dossier.",
+    "renameFailed": "Impossible de renommer le carnet : {message}",
+    "duplicateFailed": "Impossible de dupliquer le carnet : {message}",
+    "trashTitle": "Mettre à la corbeille ?",
+    "trashDescription": "« {name} » sera placé dans la corbeille du système. Vous pourrez le restaurer depuis celle-ci.",
+    "trashConfirm": "Mettre à la corbeille",
+    "trashFailed": "Impossible de mettre le carnet à la corbeille : {message}"
+  },
   "settings": {
     "language": "Langue",
     "followSystem": "Langue du système ({language})"
