@@ -128,7 +128,8 @@ e2e spec. See the `testing` skill.
   page mode. `currentPageIndex` in the notebook store follows the scroll and drives it.
 - **Ink (F1):** pure `src/shared/ink.ts` (perfect-freehand outline, highlighter blend, both erasers;
   reuse it for export). `InkLayer.vue` is the per-page drawing surface: Pointer Events with coalesced
-  and predicted points, its own canvas for the live stroke, button 0 or the pen's eraser end; touch,
+  points (predicted ones are not drawn: they left loose tails when the pen turned), its own canvas for
+  the live stroke, button 0 or the pen's eraser end; touch,
   middle button and Space+drag stay with the viewer. Pressure comes from any
   non-touch pointer (a mouse reports 0.5), unless turned off. `InkToolbar.vue` (floating, top) and `stores/ink.ts` (tool, colors, widths, eraser
   mode, pressure toggle; localStorage, not the notebook). Shortcuts P / H / E; "Pan" (hand)

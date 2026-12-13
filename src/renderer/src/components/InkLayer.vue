@@ -104,12 +104,14 @@ function wipe(): void {
 
 const blend = ref<'normal' | 'multiply' | 'screen'>('normal')
 
-/** The stroke being drawn, plus the points the browser predicts the pen will reach next. */
-function paintStroke(drawing: Drawing, predicted: StrokePoint[] = []): void {
+/**
+ * The stroke being drawn: only where the pen has been. The browser's predicted events are not
+ * drawn, because they overshoot when the pen turns and show up as loose tails at the tip.
+ */
+function paintStroke(drawing: Drawing): void {
   const surface = prepare()
   if (!surface) return
-  const { tool, width, color } = drawing
-  const points = predicted.length > 0 ? [...drawing.points, ...predicted] : drawing.points
+  const { tool, width, color, points } = drawing
   fillOutline(surface.ctx, strokeOutline({ tool, width, points }), color, surface.scale)
 }
 
@@ -241,7 +243,7 @@ function onPointerMove(event: PointerEvent): void {
     return
   }
   for (const one of coalesced(event)) extend(gesture, one)
-  paintStroke(gesture, (event.getPredictedEvents?.() ?? []).map(sample))
+  paintStroke(gesture)
 }
 
 let clearFrame = 0

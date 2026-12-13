@@ -96,6 +96,50 @@ test('draws with the pen and the highlighter, with undo and redo', async () => {
   await saved(1)
 })
 
+test('draws only where the pen has been, not where it is predicted to go', async () => {
+  const { window } = launched
+  const from = await at(0.2, 0.25)
+  const to = await at(0.4, 0.25)
+  const guess = await at(0.4, 0.4)
+  await window.mouse.move(from.x, from.y)
+  await window.mouse.down()
+  await window.mouse.move(to.x, to.y, { steps: 4 })
+  const layer = window.locator('[data-page-index="0"] [data-testid="ink-layer"]')
+  // The browser guesses a turn that the pen never makes.
+  await layer.evaluate(
+    (canvas, { to, guess }) => {
+      const move = (at: { x: number; y: number }, predictedEvents: PointerEvent[] = []) =>
+        new PointerEvent('pointermove', {
+          pointerId: 1,
+          pointerType: 'mouse',
+          buttons: 1,
+          clientX: at.x,
+          clientY: at.y,
+          bubbles: true,
+          predictedEvents,
+        })
+      canvas.dispatchEvent(move(to, [move(guess)]))
+    },
+    { to, guess },
+  )
+  /** Whether the live canvas has ink in the horizontal band between two heights of the window. */
+  const inkBetween = (top: number, bottom: number): Promise<boolean> =>
+    layer.evaluate(
+      (canvas: HTMLCanvasElement, { top, bottom }) => {
+        const box = canvas.getBoundingClientRect()
+        const scale = canvas.height / box.height
+        const { data } = canvas
+          .getContext('2d')!
+          .getImageData(0, (top - box.top) * scale, canvas.width, (bottom - top) * scale)
+        return data.some((value, i) => i % 4 === 3 && value > 0)
+      },
+      { top, bottom },
+    )
+  expect(await inkBetween(from.y - 4, from.y + 4)).toBe(true)
+  expect(await inkBetween(from.y + 12, guess.y)).toBe(false)
+  await window.mouse.up()
+})
+
 test('keeps the pressure of a pen', async () => {
   const { window } = launched
   const session = await window.context().newCDPSession(window)
