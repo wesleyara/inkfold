@@ -13,6 +13,7 @@ import {
   sanitizeInputMapping,
   sanitizePenSettings,
   withButtonCount,
+  withDefaultActions,
   withDetection,
   withEraserEnd,
   type PenSettings,
@@ -129,7 +130,7 @@ describe('pen profile', () => {
     expect(withEraserEnd(pen, false).side).toEqual(['pan', 'erase', 'none'])
     expect(withEraserEnd(withEraserEnd(pen, false), true).side).toEqual(['pan', 'none', 'none'])
     expect(withEraserEnd({ ...pen, side: ['pan', 'undo', 'none'] }, false).side[1]).toBe('undo')
-    expect(defaultPenSettings('huion').side[1]).toBe('erase')
+    expect(defaultPenSettings('wacom').side[1]).toBe('erase')
   })
 
   it('adds and removes side buttons, keeping the codes', () => {
@@ -137,6 +138,14 @@ describe('pen profile', () => {
     expect(withButtonCount(swapped, 3).buttons).toEqual([1, 2, 3])
     expect(withButtonCount(swapped, 1).buttons).toEqual([1])
     expect(withButtonCount(swapped, 9).buttons).toHaveLength(3)
+  })
+
+  it('restores the actions without forgetting what the pen has', () => {
+    const detected = { ...pen, buttons: [1, 2], hasEraser: false, asMouse: true }
+    expect(withDefaultActions({ ...detected, side: ['undo', 'zoom', 'redo'] })).toEqual({
+      ...detected,
+      side: ['pan', 'erase', 'none'],
+    })
   })
 
   it('takes what was detected', () => {

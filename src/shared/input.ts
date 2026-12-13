@@ -101,11 +101,15 @@ export interface PenSettings {
 /** Without an eraser end, the second button takes its place. */
 const secondButtonDefault = (hasEraser: boolean): PenAction => (hasEraser ? 'none' : 'erase')
 
+/**
+ * Only the Wacom entry comes from checked hardware (One by Wacom CTL-472); the others share the
+ * generic guess until a pen of theirs is checked.
+ */
 const BRAND_PROFILES: Record<PenBrand, { count: number; hasEraser: boolean }> = {
   generic: { count: 2, hasEraser: true },
-  wacom: { count: 2, hasEraser: true },
-  xppen: { count: 2, hasEraser: false },
-  huion: { count: 2, hasEraser: false },
+  wacom: { count: 2, hasEraser: false },
+  xppen: { count: 2, hasEraser: true },
+  huion: { count: 2, hasEraser: true },
 }
 
 export function defaultPenSettings(brand: PenBrand = 'generic'): PenSettings {
@@ -117,6 +121,16 @@ export function defaultPenSettings(brand: PenBrand = 'generic'): PenSettings {
     asMouse: false,
     tip: 'draw',
     side: ['pan', secondButtonDefault(hasEraser), 'none'],
+    eraser: 'erase',
+  }
+}
+
+/** Default actions for the same pen: what it has, detected or not, stays. */
+export function withDefaultActions(pen: PenSettings): PenSettings {
+  return {
+    ...pen,
+    tip: 'draw',
+    side: ['pan', secondButtonDefault(pen.hasEraser), 'none'],
     eraser: 'erase',
   }
 }

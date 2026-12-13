@@ -9,6 +9,7 @@ import {
   PEN_BRANDS,
   PEN_TIP_ACTIONS,
   withButtonCount,
+  withDefaultActions,
   withDetection,
   withEraserEnd,
   type PenAction,
@@ -81,7 +82,7 @@ function detected(found: PenDetection): void {
 }
 
 function restore(): void {
-  preferences.setPen(defaultPenSettings(pen.value.brand))
+  preferences.setPen(withDefaultActions(pen.value))
   ink.pressure = true
 }
 </script>
