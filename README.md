@@ -14,10 +14,7 @@
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue.svg" /></a>
 </p>
 
-> **Status:** early development. The foundation (design system, i18n, tooling) is in place; the
-> editor itself is being built. Screenshots will land here once the first editor milestone ships.
-
-<!-- TODO: replace with a screenshot or GIF of the editor when F1 lands. -->
+<!-- TODO: add a screenshot or GIF of the editor. -->
 
 Inkfold is an open source desktop app (Electron + Vue) for people who study or work with PDFs and
 write with a pen tablet. Build a notebook from pages of several PDFs, add blank pages for scratch
@@ -25,20 +22,28 @@ work, write on top with pressure-sensitive ink, and export the result as a regul
 
 ## Features
 
-Planned for the first releases (see the [roadmap](#roadmap)):
-
-- Notebooks that mix pages from several PDFs and blank pages (plain, ruled, grid, dotted, graph)
-- Pressure-sensitive pen, translucent highlighter and eraser, with unlimited undo and redo
+- Notebooks that mix pages from several PDFs and blank pages (plain, lined, grid, dotted,
+  millimeter)
+- Pressure-sensitive pen, translucent highlighter and two kinds of eraser, with unlimited undo and
+  redo
+- Lasso to move, resize, recolor, copy and delete ink
 - Continuous or single-page view, zoom, pan and a thumbnail panel
 - Reorder, duplicate, delete and rotate pages at any time
 - A self-contained `.inkfold` notebook file with autosave
 - Export to PDF with vector strokes
+- Configurable pen buttons, mouse and touch
 - Light and dark themes
 - Seven languages: English, Português (Brasil), Español, Italiano, Français, Deutsch, 简体中文
 
+### Known limitation
+
+Pages from a PDF that is protected against changes (encrypted with an owner password) can be
+imported and annotated, but **an export that includes them fails**; export a range without them, if
+there are other pages. PDFs that need a password to open cannot be imported.
+
 ## Download
 
-Installers (AppImage and `.deb` for Linux, `.exe` for Windows) will be published on the
+Installers (AppImage and `.deb` for Linux, `.exe` for Windows) are on the
 [Releases](https://github.com/wesleyara/inkfold/releases) page.
 
 The Windows installer is not code signed yet, so SmartScreen may show "Windows protected your PC".
@@ -81,7 +86,9 @@ pdf-lib and perfect-freehand. Tests use Vitest and Playwright.
 
 - **F0 Foundation:** scaffold, design system, i18n, quality tooling, tests, CI and release
 - **F1 MVP:** notebook file, import pages from PDFs, blank pages, viewer, ink, preferences, export
-- **F2:** lasso selection, shapes and text, cropping regions, Markdown blocks
+  (done)
+- **F2:** lasso selection (done), shapes and text, cropping regions, Markdown blocks, export of
+  protected PDFs
 - **F3:** page tags, per-page timer, text search, side-by-side panes, PNG export
 
 ## Contributing

@@ -147,7 +147,8 @@ e2e spec. See the `testing` skill.
   `lib/bitmap-cache.ts` LRU bounded by pixels) and per-page strokes. `PageCanvas.vue` draws bitmap +
   committed ink. Each viewer page also holds an empty objects layer and the drawing surface (see Ink). Mode, zoom and panel state live in
   `stores/viewer.ts` (localStorage, not the notebook). Shortcuts: Mod+= / Mod+- / Mod+0 (fit width),
-  Ctrl+wheel or pinch to zoom, Space+drag or middle button to pan, Home/End, PageUp/PageDown in single
+  Ctrl+wheel or pinch to zoom (`wheelZoomFactor`: a trackpad pinch arrives as Ctrl+wheel with
+  fractional deltas and follows Chromium's `exp(-Σdelta/100)`; mouse notches zoom gently), Space+drag or middle button to pan, Home/End, PageUp/PageDown in single
   page mode. `currentPageIndex` in the notebook store follows the scroll and drives it.
 - **Ink (F1):** pure `src/shared/ink.ts` (perfect-freehand outline, highlighter blend, both erasers;
   also used by the export). `InkLayer.vue` is the per-page drawing surface: Pointer Events with coalesced

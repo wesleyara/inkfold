@@ -15,6 +15,7 @@ description: Use when creating a branch, committing, opening or updating a pull 
 4. **Push and open a PR into `develop`**, filling `.github/pull_request_template.md`. Merge with a
    **merge commit** (no squash, no rebase-merge). Add a screenshot for visible UI changes.
 5. Add user-facing changes under `## [Unreleased]` in `CHANGELOG.md` (Keep a Changelog sections).
+   It is the only source of the release notes: commits are used only when it is empty.
 
 ## Release (maintainers)
 

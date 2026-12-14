@@ -9,7 +9,8 @@ Versions follow [Semantic Versioning](https://semver.org). Release notes follow
 2. A maintainer cuts the release **from `develop`** with a clean working tree and `HEAD` equal to
    `origin/develop`. The release script bumps the version, rolls the `## [Unreleased]` section of
    the changelog into the new version, creates the `chore(release): vX.Y.Z` commit and an annotated
-   tag, and pushes them.
+   tag, and pushes them. Commit subjects make the notes only when `## [Unreleased]` is empty;
+   otherwise they are ignored, so write every user-facing change there.
 3. A pull request from `develop` to `main` is merged.
 4. The merge to `main` triggers the release workflow, which builds installers on a matrix of
    operating systems and publishes a GitHub Release with the notes and the installers attached.
@@ -39,6 +40,17 @@ To check an installer's app before a release, run the e2e suite against it:
 pnpm dist:linux
 E2E_BUILT=1 E2E_PACKAGED=dist/linux-unpacked/inkfold pnpm test:e2e
 ```
+
+`linux-unpacked` is what goes into both Linux installers. To test the AppImage's own contents,
+extract it and point `E2E_PACKAGED` at the binary inside:
+
+```bash
+(cd /tmp && "$OLDPWD"/dist/Inkfold-*-linux-x86_64.AppImage --appimage-extract)
+E2E_BUILT=1 E2E_PACKAGED=/tmp/squashfs-root/inkfold pnpm test:e2e
+```
+
+The Windows installer is built by the release workflow but not tested by CI yet: open it by hand
+before a release (or run `pnpm dist:win` and `E2E_PACKAGED` on Windows).
 
 ## Licenses and metadata
 
