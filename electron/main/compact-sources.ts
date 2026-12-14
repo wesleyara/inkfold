@@ -1,0 +1,144 @@
+/**
+ * Shrinks the source PDFs to the pages a notebook uses, for writing only.
+ *
+ * The file is a compacted copy of what is in memory: the session and the renderer keep the whole
+ * PDFs, so pages deleted and then brought back by undo are written again by the next save.
+ */
+
+import { PDFArray, PDFBool, PDFDict, PDFDocument, PDFName } from 'pdf-lib'
+import type { Board, NotebookPage, NotebookSource } from '@shared/notebook'
+import { sha256, type NotebookContents } from './notebook-archive'
+
+interface CompactedPdf {
+  hash: string
+  bytes: Uint8Array
+}
+
+/**
+ * The last result for each source PDF, keyed by the hash of the whole PDF, so autosave does not
+ * run pdf-lib again while the set of used pages stays the same. `pdf` is `null` when the PDF has
+ * to be kept whole.
+ */
+export type CompactionCache = Map<string, { pages: string; pdf: CompactedPdf | null }>
+
+/**
+ * Whether pdf.js draws the PDF using settings that live outside the pages and are not copied with
+ * them: layers hidden by default, and forms whose fields are drawn by the viewer.
+ */
+function dependsOnCatalog(document: PDFDocument): boolean {
+  const { catalog } = document
+  const layers = catalog
+    .lookupMaybe(PDFName.of('OCProperties'), PDFDict)
+    ?.lookupMaybe(PDFName.of('D'), PDFDict)
+  const hidden = layers?.lookupMaybe(PDFName.of('OFF'), PDFArray)
+  if (hidden && hidden.size() > 0) return true
+  // `BaseState /OFF` hides every layer that is not listed as on.
+  const baseState = layers?.get(PDFName.of('BaseState'))
+  if (baseState && baseState !== PDFName.of('ON')) return true
+  const form = catalog.lookupMaybe(PDFName.of('AcroForm'), PDFDict)
+  return form?.lookupMaybe(PDFName.of('NeedAppearances'), PDFBool) === PDFBool.True
+}
+
+/** A new PDF with the given pages (1-based, ascending) of `bytes`. Throws if it cannot be trusted. */
+async function extractPages(
+  bytes: Uint8Array,
+  pages: number[],
+  pageCount: number,
+): Promise<Uint8Array> {
+  // Encrypted PDFs throw here: pdf-lib cannot decrypt, so copying would write unreadable pages.
+  const source = await PDFDocument.load(bytes, {
+    updateMetadata: false,
+    throwOnInvalidObject: true,
+  })
+  const all = source.getPages()
+  if (all.length !== pageCount) throw new Error(`Expected ${pageCount} pages, found ${all.length}`)
+  if (dependsOnCatalog(source)) throw new Error('The PDF has settings outside its pages')
+
+  // A link to another page would drag that page, and everything it links to, into the copy.
+  const used = new Set(pages)
+  all.forEach((page, index) => {
+    if (!used.has(index + 1)) source.context.assign(page.ref, source.context.obj({}))
+  })
+
+  // No metadata of its own, so the same pages always produce the same bytes.
+  const target = await PDFDocument.create({ updateMetadata: false })
+  const copied = await target.copyPages(
+    source,
+    pages.map((page) => page - 1),
+  )
+  for (const page of copied) target.addPage(page)
+  return target.save()
+}
+
+async function compact(
+  source: NotebookSource,
+  bytes: Uint8Array,
+  pages: number[],
+  cache: CompactionCache,
+): Promise<CompactedPdf | null> {
+  const key = pages.join(',')
+  const cached = cache.get(source.hash)
+  if (cached?.pages === key) return cached.pdf
+
+  let pdf: CompactedPdf | null = null
+  try {
+    const extracted = await extractPages(bytes, pages, source.pageCount)
+    pdf = { hash: sha256(extracted), bytes: extracted }
+  } catch (error) {
+    console.warn(`Keeping the whole PDF "${source.name}":`, error)
+  }
+  cache.set(source.hash, { pages: key, pdf })
+  return pdf
+}
+
+/**
+ * The board and PDFs to write: each source holds only the pages some notebook page uses (their
+ * `sourcePage` is renumbered to match), and unused sources are left out. Source and page ids do
+ * not change, except that sources ending up with identical bytes are merged, as a board cannot
+ * list the same hash twice. `board` and `sources` are not modified.
+ */
+export async function compactSources(
+  board: Board,
+  sources: ReadonlyMap<string, Uint8Array>,
+  cache: CompactionCache = new Map(),
+): Promise<NotebookContents> {
+  const written: NotebookSource[] = []
+  const bytesByHash = new Map<string, Uint8Array>()
+  /** Per original source id: the id to write and how its page numbers change. */
+  const moves = new Map<string, { id: string; numbers: Map<number, number> | null }>()
+
+  for (const source of board.sources) {
+    const used = [
+      ...new Set(
+        board.pages.flatMap((page) =>
+          page.type === 'pdf' && page.source === source.id ? [page.sourcePage] : [],
+        ),
+      ),
+    ].sort((a, b) => a - b)
+    if (used.length === 0) continue
+
+    const original = sources.get(source.hash)
+    if (!original) throw new Error(`Missing bytes for source ${source.hash}`)
+
+    const pdf =
+      used.length === source.pageCount ? null : await compact(source, original, used, cache)
+    const hash = pdf?.hash ?? source.hash
+    const numbers = pdf ? new Map(used.map((page, index) => [page, index + 1])) : null
+
+    const twin = written.find((other) => other.hash === hash)
+    moves.set(source.id, { id: twin?.id ?? source.id, numbers })
+    if (twin) continue
+    written.push(pdf ? { ...source, hash, pageCount: used.length } : source)
+    bytesByHash.set(hash, pdf?.bytes ?? original)
+  }
+
+  const pages = board.pages.map((page): NotebookPage => {
+    if (page.type !== 'pdf') return page
+    const move = moves.get(page.source)
+    if (!move) return page
+    const sourcePage = move.numbers?.get(page.sourcePage) ?? page.sourcePage
+    return { ...page, source: move.id, sourcePage }
+  })
+
+  return { board: { ...board, sources: written, pages }, sources: bytesByHash }
+}

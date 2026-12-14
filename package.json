@@ -1,9 +1,23 @@
 {
   "name": "inkfold",
   "productName": "Inkfold",
-  "version": "0.1.1",
+  "version": "1.0.0",
   "private": true,
   "description": "Annotate PDFs and build notebooks with your pen tablet.",
+  "license": "MIT",
+  "author": {
+    "name": "Inkfold contributors",
+    "email": "89321125+wesleyara@users.noreply.github.com"
+  },
+  "homepage": "https://github.com/wesleyara/inkfold",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wesleyara/inkfold.git"
+  },
+  "bugs": {
+    "url": "https://github.com/wesleyara/inkfold/issues"
+  },
+  "desktopName": "inkfold.desktop",
   "type": "module",
   "main": "out/main/index.js",
   "packageManager": "pnpm@12.18.0",
@@ -18,7 +32,7 @@
     "typecheck": "vue-tsc --noEmit -p tsconfig.web.json && tsc --noEmit -p tsconfig.node.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test",
+    "test:e2e": "node scripts/e2e.mjs",
     "fixtures": "node scripts/make-fixtures.mjs",
     "prepare": "husky",
     "dist": "pnpm build && electron-builder",
@@ -32,9 +46,9 @@
     "@fontsource/archivo": "^5.3.1",
     "@fontsource/ibm-plex-sans": "^5.3.1",
     "@fontsource/jetbrains-mono": "^5.3.1",
+    "fflate": "^0.8.4",
     "lucide-vue-next": "^1.0.0",
     "pdf-lib": "^1.17.1",
-    "pdfjs-dist": "^6.5.438",
     "perfect-freehand": "^1.2.3",
     "pinia": "^4.1.0",
     "reka-ui": "^2.12.0",
@@ -59,6 +73,7 @@
     "happy-dom": "^21.0.4",
     "husky": "^9.1.7",
     "lint-staged": "^17.7.0",
+    "pdfjs-dist": "^6.5.438",
     "prettier": "^3.10.2",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.75.0",

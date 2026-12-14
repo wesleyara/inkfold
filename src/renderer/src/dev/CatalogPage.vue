@@ -25,10 +25,12 @@ import {
 import { ref } from 'vue'
 import {
   Button,
+  ColorInput,
   ColorSwatchGroup,
   ContextMenu,
   ContextMenuItem,
   ContextMenuSeparator,
+  ContextMenuSub,
   Dialog,
   DropdownMenu,
   DropdownMenuItem,
@@ -36,7 +38,10 @@ import {
   IconButton,
   Input,
   Kbd,
+  Popover,
   Slider,
+  Select,
+  SizePresetGroup,
   Tabs,
   Toggle,
   ToolGroup,
@@ -50,10 +55,29 @@ const { theme, toggle } = useTheme()
 
 type Tool = 'pen' | 'highlighter' | 'eraser' | 'lasso' | 'shape' | 'text'
 const tool = ref<Tool>('pen')
+const size = ref(16)
+const sizes = [
+  { value: 8, label: 'Fine' },
+  { value: 16, label: 'Medium' },
+  { value: 32, label: 'Bold' },
+]
 const tools = [
   { value: 'pen' as const, label: 'Pen', icon: PenLine, shortcut: 'P' },
   { value: 'highlighter' as const, label: 'Highlighter', icon: Highlighter, shortcut: 'H' },
-  { value: 'eraser' as const, label: 'Eraser', icon: Eraser, shortcut: 'E' },
+  {
+    value: 'eraser' as const,
+    label: 'Eraser',
+    icon: Eraser,
+    shortcut: 'E',
+    variants: {
+      label: 'Eraser type',
+      selected: 'area',
+      options: [
+        { value: 'area', label: 'Standard eraser', icon: Eraser },
+        { value: 'stroke', label: 'Stroke eraser', icon: Eraser },
+      ],
+    },
+  },
   { value: 'lasso' as const, label: 'Lasso', icon: Lasso, shortcut: 'L' },
   { value: 'shape' as const, label: 'Shapes', icon: Shapes, shortcut: 'S' },
   { value: 'text' as const, label: 'Text', icon: Type, shortcut: 'T' },
@@ -80,6 +104,12 @@ const width = ref(2.5)
 const opacity = ref(40)
 
 const tab = ref<'pdf' | 'blank' | 'markdown'>('pdf')
+const choice = ref<'fine' | 'medium' | 'bold'>('medium')
+const choices = [
+  { value: 'fine' as const, label: 'Fine' },
+  { value: 'medium' as const, label: 'Medium' },
+  { value: 'bold' as const, label: 'Bold' },
+]
 const tabs = [
   { value: 'pdf' as const, label: 'From PDF' },
   { value: 'blank' as const, label: 'Blank page' },
@@ -186,6 +216,8 @@ const tokens = [
         <Toolbar label="Drawing tools">
           <ToolGroup v-model="tool" :items="tools" />
           <ToolSeparator />
+          <SizePresetGroup v-model="size" :options="sizes" label="Size" :max="60" />
+          <ToolSeparator />
           <IconButton label="Undo" shortcut="Mod+Z"><Undo2 /></IconButton>
           <IconButton label="Redo" shortcut="Mod+Shift+Z"><Redo2 /></IconButton>
         </Toolbar>
@@ -206,6 +238,7 @@ const tokens = [
         <div class="panel__row">
           <span class="panel__label">Ink</span>
           <ColorSwatchGroup v-model="ink" :options="inkColors" label="Ink color" />
+          <ColorInput v-model="ink" label="Custom ink color" />
         </div>
         <div class="panel__row">
           <span class="panel__label">Highlighter</span>
@@ -253,6 +286,12 @@ const tokens = [
     </section>
 
     <section class="section">
+      <h2>Select</h2>
+      <Select v-model="choice" :options="choices" label="Width" />
+      <Select v-model="choice" :options="choices" label="Width (disabled)" disabled />
+    </section>
+
+    <section class="section">
       <h2>Tabs</h2>
       <Tabs v-model="tab" :items="tabs" label="Page source">
         <template #pdf><p class="muted">Pick pages from a PDF file.</p></template>
@@ -263,6 +302,12 @@ const tokens = [
     <section class="section">
       <h2>Menus, tooltip and dialog</h2>
       <div class="row">
+        <Popover label="Popover example">
+          <template #trigger>
+            <Button>Open popover</Button>
+          </template>
+          <p>A small panel of settings anchored to its button.</p>
+        </Popover>
         <DropdownMenu>
           <template #trigger>
             <Button>
@@ -294,6 +339,10 @@ const tokens = [
             <template #icon><Copy /></template>
             Copy
           </ContextMenuItem>
+          <ContextMenuSub label="Insert page">
+            <ContextMenuItem>Plain</ContextMenuItem>
+            <ContextMenuItem>Grid</ContextMenuItem>
+          </ContextMenuSub>
           <ContextMenuSeparator />
           <ContextMenuItem danger>
             <template #icon><Trash2 /></template>

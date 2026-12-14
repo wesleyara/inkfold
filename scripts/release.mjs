@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Usage: pnpm release:patch | release:minor | release:major   [--dry-run] [--yes]
 //
-// Run it on `develop`: it bumps package.json, writes the CHANGELOG.md section (from the Conventional Commits
-// since the last tag, plus anything already under [Unreleased]), commits, creates the annotated tag
+// Run it on `develop`: it bumps package.json, writes the CHANGELOG.md section (what is under
+// [Unreleased]; if that is empty, the Conventional Commits since the last tag), commits, creates the annotated tag
 // vX.Y.Z and pushes both. Opening and merging the develop -> main PR then publishes the GitHub release
 // (.github/workflows/release.yml).
 import { execFileSync } from 'node:child_process'

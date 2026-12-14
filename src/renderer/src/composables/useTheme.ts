@@ -1,17 +1,11 @@
 import { computed, ref, watch } from 'vue'
+import type { ThemePreference } from '@shared/preferences'
+import { usePreferencesStore } from '@/stores/preferences'
 
-export type ThemePreference = 'light' | 'dark' | 'system'
+export type { ThemePreference }
 
-const STORAGE_KEY = 'inkfold:theme'
-
-function readStored(): ThemePreference {
-  const value = globalThis.localStorage?.getItem(STORAGE_KEY)
-  return value === 'light' || value === 'dark' || value === 'system' ? value : 'system'
-}
-
-const preference = ref<ThemePreference>(readStored())
 const systemDark = ref(false)
-let initialized = false
+let listening = false
 
 /** Resolves a preference against the OS setting. */
 export function resolveTheme(pref: ThemePreference, prefersDark: boolean): 'light' | 'dark' {
@@ -19,34 +13,39 @@ export function resolveTheme(pref: ThemePreference, prefersDark: boolean): 'ligh
   return pref
 }
 
-function init(): void {
-  if (initialized || typeof window === 'undefined') return
-  initialized = true
+function listen(): void {
+  if (listening || typeof window === 'undefined') return
+  listening = true
   const media = window.matchMedia?.('(prefers-color-scheme: dark)')
   systemDark.value = media?.matches ?? false
   media?.addEventListener('change', (event) => {
     systemDark.value = event.matches
   })
-  watch(
-    () => resolveTheme(preference.value, systemDark.value),
-    (theme) => document.documentElement.classList.toggle('dark', theme === 'dark'),
-    { immediate: true },
-  )
-  watch(preference, (value) => globalThis.localStorage?.setItem(STORAGE_KEY, value))
 }
 
 /**
- * App-wide theme state. Applies the `.dark` class on <html>; the preferences
- * card will later persist this through the main process instead of localStorage.
+ * App-wide theme state. Applies `.dark` on <html>, plus `.invert-pages` when the pages should be
+ * shown inverted. The preference itself lives in the preferences store.
  */
 export function useTheme() {
-  init()
-  const theme = computed(() => resolveTheme(preference.value, systemDark.value))
+  listen()
+  const preferences = usePreferencesStore()
+  const preference = computed(() => preferences.theme)
+  const theme = computed(() => resolveTheme(preferences.theme, systemDark.value))
+  watch(
+    [theme, () => preferences.invertPages],
+    ([value, invert]) => {
+      const root = document.documentElement.classList
+      root.toggle('dark', value === 'dark')
+      root.toggle('invert-pages', value === 'dark' && invert)
+    },
+    { immediate: true },
+  )
   function setPreference(value: ThemePreference): void {
-    preference.value = value
+    preferences.setTheme(value)
   }
   function toggle(): void {
-    preference.value = theme.value === 'dark' ? 'light' : 'dark'
+    setPreference(theme.value === 'dark' ? 'light' : 'dark')
   }
   return { preference, theme, setPreference, toggle }
 }

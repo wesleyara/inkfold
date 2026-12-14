@@ -1,0 +1,108 @@
+/**
+ * The app's keyboard shortcuts in one place: `App.vue` binds them from here and the preferences
+ * list them from here. Viewer and thumbnail keys are handled by those components; they are listed
+ * so the panel is complete.
+ */
+
+export const SHORTCUTS = {
+  newNotebook: 'Mod+N',
+  openNotebook: 'Mod+O',
+  save: 'Mod+S',
+  saveAs: 'Mod+Shift+S',
+  blankPage: 'Mod+Shift+N',
+  preferences: 'Mod+,',
+  undo: 'Mod+Z',
+  redo: 'Mod+Shift+Z',
+  redoAlt: 'Mod+Y',
+  duplicate: 'Mod+D',
+  rotateRight: 'Mod+]',
+  rotateLeft: 'Mod+[',
+  pen: 'P',
+  highlighter: 'H',
+  eraser: 'E',
+  eraserType: 'Shift+E',
+  lasso: 'L',
+  lassoShape: 'Shift+L',
+  copy: 'Mod+C',
+  cut: 'Mod+X',
+  paste: 'Mod+V',
+  deleteSelection: 'Delete',
+  deselect: 'Escape',
+} as const
+
+export interface ShortcutEntry {
+  /** Translation key under `shortcuts`. */
+  id: string
+  keys: string[]
+}
+
+export interface ShortcutGroup {
+  id: 'file' | 'edit' | 'tools' | 'view' | 'pages'
+  items: ShortcutEntry[]
+}
+
+const entry = (id: string, ...keys: string[]): ShortcutEntry => ({ id, keys })
+const S = SHORTCUTS
+
+export const SHORTCUT_GROUPS: ShortcutGroup[] = [
+  {
+    id: 'file',
+    items: [
+      entry('newNotebook', S.newNotebook),
+      entry('openNotebook', S.openNotebook),
+      entry('save', S.save),
+      entry('saveAs', S.saveAs),
+      entry('preferences', S.preferences),
+    ],
+  },
+  {
+    id: 'edit',
+    items: [
+      entry('undo', S.undo),
+      entry('redo', S.redo, S.redoAlt),
+      entry('copy', S.copy),
+      entry('cut', S.cut),
+      entry('paste', S.paste),
+      entry('deleteSelection', S.deleteSelection),
+      entry('deselect', S.deselect),
+    ],
+  },
+  {
+    id: 'tools',
+    items: [
+      entry('pen', S.pen),
+      entry('highlighter', S.highlighter),
+      entry('eraser', S.eraser),
+      entry('eraserType', S.eraserType),
+      entry('lasso', S.lasso),
+      entry('lassoShape', S.lassoShape),
+    ],
+  },
+  {
+    id: 'view',
+    items: [
+      entry('zoomIn', 'Mod+='),
+      entry('zoomOut', 'Mod+-'),
+      entry('fitWidth', 'Mod+0'),
+      entry('zoomWheel', 'Mod'),
+      entry('panDrag', 'Space'),
+      entry('firstPage', 'Home'),
+      entry('lastPage', 'End'),
+      entry('previousPage', 'PageUp'),
+      entry('nextPage', 'PageDown'),
+    ],
+  },
+  {
+    id: 'pages',
+    items: [
+      entry('blankPage', S.blankPage),
+      entry('duplicate', S.duplicate),
+      entry('rotateRight', S.rotateRight),
+      entry('rotateLeft', S.rotateLeft),
+      entry('moveUp', 'Alt+ArrowUp'),
+      entry('moveDown', 'Alt+ArrowDown'),
+      entry('deletePages', 'Delete'),
+      entry('selectAll', 'Mod+A'),
+    ],
+  },
+]

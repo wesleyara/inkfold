@@ -88,3 +88,18 @@ samp {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Dark theme option: pages and their ink shown inverted, keeping the hues. View only. */
+.invert-pages .viewer__page,
+.invert-pages .thumbs__page .page-canvas {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+.invert-pages .viewer__page {
+  box-shadow: none;
+}
+
+/* Paper stays white under the filter while the page is still rendering. */
+.invert-pages .page-canvas {
+  background: #fff;
+}

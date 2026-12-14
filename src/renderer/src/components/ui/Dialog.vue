@@ -23,6 +23,9 @@ withDefaults(
 )
 
 const open = defineModel<boolean>('open', { default: false })
+
+/** Fired before the dialog focuses its first control; `preventDefault` to focus another one. */
+defineEmits<{ openAutoFocus: [event: Event] }>()
 </script>
 
 <template>
@@ -32,7 +35,11 @@ const open = defineModel<boolean>('open', { default: false })
     </DialogTrigger>
     <DialogPortal>
       <DialogOverlay class="dialog-overlay" />
-      <DialogContent class="dialog" :class="`dialog--${size}`">
+      <DialogContent
+        class="dialog"
+        :class="`dialog--${size}`"
+        @open-auto-focus="$emit('openAutoFocus', $event)"
+      >
         <header class="dialog__header">
           <div class="dialog__heading">
             <DialogTitle class="dialog__title">{{ title }}</DialogTitle>

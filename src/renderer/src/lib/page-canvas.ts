@@ -1,0 +1,148 @@
+/**
+ * Canvas helpers shared by every place that draws a page: the viewer, the thumbnail strip and the
+ * recent-notebook image. Strokes and blank-page templates are stored in the page's own coordinates
+ * (before the user's rotation), so they are drawn through `pageTransform`.
+ */
+
+import { toRaw } from 'vue'
+import { highlighterBlend, outlinePath, strokeOutline, type Point } from '@shared/ink'
+import type { PageRotation, StrokeObject } from '@shared/notebook'
+import type { PageSize } from '@shared/page-template'
+
+/** `size` turned by `rotation`: what the page looks like on screen. */
+export function rotatedSize(size: PageSize, rotation: number): PageSize {
+  return rotation % 180 === 0 ? [size[0], size[1]] : [size[1], size[0]]
+}
+
+/**
+ * Sets up `ctx` so that drawing in page points (unrotated, origin top left) lands on a canvas of
+ * `canvasWidth` x `canvasHeight` pixels showing the page turned by `rotation`. Returns the scale in
+ * pixels per point. Pair with `ctx.save()` / `ctx.restore()`.
+ */
+export function pageTransform(
+  ctx: Pick<CanvasRenderingContext2D, 'translate' | 'rotate'>,
+  size: PageSize,
+  rotation: PageRotation | number,
+  canvasWidth: number,
+  canvasHeight: number,
+): number {
+  const [shownWidth] = rotatedSize(size, rotation)
+  const scale = canvasWidth / shownWidth
+  ctx.translate(canvasWidth / 2, canvasHeight / 2)
+  ctx.rotate((rotation * Math.PI) / 180)
+  ctx.translate((-size[0] * scale) / 2, (-size[1] * scale) / 2)
+  return scale
+}
+
+/**
+ * The inverse of `pageTransform`: where a point of the page box (`x`, `y` in the same units as
+ * `boxWidth` and `boxHeight`) falls on the unrotated page, in points. Kept inside the page.
+ */
+export function toPagePoint(
+  x: number,
+  y: number,
+  size: PageSize,
+  rotation: PageRotation | number,
+  boxWidth: number,
+  boxHeight: number,
+): [number, number] {
+  const [shownWidth] = rotatedSize(size, rotation)
+  const scale = boxWidth / shownWidth
+  const angle = (-rotation * Math.PI) / 180
+  const dx = x - boxWidth / 2
+  const dy = y - boxHeight / 2
+  const clamp = (value: number, max: number): number => Math.min(Math.max(value, 0), max)
+  return [
+    clamp((dx * Math.cos(angle) - dy * Math.sin(angle)) / scale + size[0] / 2, size[0]),
+    clamp((dx * Math.sin(angle) + dy * Math.cos(angle)) / scale + size[1] / 2, size[1]),
+  ]
+}
+
+/** Where a point of the unrotated page falls in its box: the inverse of `toPagePoint`. */
+export function fromPagePoint(
+  [x, y]: readonly [number, number],
+  size: PageSize,
+  rotation: PageRotation | number,
+  boxWidth: number,
+  boxHeight: number,
+): [number, number] {
+  const [shownWidth] = rotatedSize(size, rotation)
+  const scale = boxWidth / shownWidth
+  const angle = (rotation * Math.PI) / 180
+  const dx = (x - size[0] / 2) * scale
+  const dy = (y - size[1] / 2) * scale
+  return [
+    dx * Math.cos(angle) - dy * Math.sin(angle) + boxWidth / 2,
+    dx * Math.sin(angle) + dy * Math.cos(angle) + boxHeight / 2,
+  ]
+}
+
+/** Outlines already computed. Strokes are immutable, so an entry never goes stale. */
+const outlines = new WeakMap<StrokeObject, Point[]>()
+
+function outlineOf(stroke: StrokeObject): Point[] {
+  const raw = toRaw(stroke)
+  let outline = outlines.get(raw)
+  if (!outline) {
+    outline = strokeOutline(raw)
+    outlines.set(raw, outline)
+  }
+  return outline
+}
+
+type FillContext = Pick<
+  CanvasRenderingContext2D,
+  'beginPath' | 'moveTo' | 'quadraticCurveTo' | 'closePath' | 'fill' | 'fillStyle'
+>
+
+/** Fills an outline given in page points, smoothing through the middle of each edge. */
+export function fillOutline(
+  ctx: FillContext,
+  outline: readonly Point[],
+  color: string,
+  scale: number,
+): void {
+  const path = outlinePath(outline)
+  if (!path) return
+  ctx.fillStyle = color
+  ctx.beginPath()
+  ctx.moveTo(path.start[0] * scale, path.start[1] * scale)
+  for (const { control, end } of path.curves) {
+    ctx.quadraticCurveTo(control[0] * scale, control[1] * scale, end[0] * scale, end[1] * scale)
+  }
+  ctx.closePath()
+  ctx.fill()
+}
+
+/** Draws strokes in the order given. The caller sets up the transform and the blend mode. */
+export function drawStrokes(
+  ctx: FillContext,
+  strokes: readonly StrokeObject[],
+  scale: number,
+): void {
+  for (const stroke of strokes) fillOutline(ctx, outlineOf(stroke), stroke.color, scale)
+}
+
+/**
+ * Draws a page's ink onto a canvas that already holds the page: highlighters first, blended with
+ * the paper so the text stays readable, then the pen on top.
+ */
+export function drawInk(
+  ctx: FillContext & Pick<CanvasRenderingContext2D, 'globalCompositeOperation'>,
+  strokes: readonly StrokeObject[],
+  scale: number,
+  paper?: string,
+): void {
+  ctx.globalCompositeOperation = highlighterBlend(paper)
+  drawStrokes(
+    ctx,
+    strokes.filter((s) => s.tool === 'highlighter'),
+    scale,
+  )
+  ctx.globalCompositeOperation = 'source-over'
+  drawStrokes(
+    ctx,
+    strokes.filter((s) => s.tool === 'pen'),
+    scale,
+  )
+}

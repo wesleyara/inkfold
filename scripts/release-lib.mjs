@@ -95,7 +95,9 @@ export function mergeSections(...bodies) {
  */
 export function rollChangelog(changelog, version, date, generated = '') {
   const manual = unreleasedBody(changelog)
-  const body = mergeSections(manual, generated)
+  // [Unreleased] is written by hand with the changes; adding the commit subjects to it would list
+  // each of them twice.
+  const body = mergeSections(manual || generated)
   if (!body) {
     throw new Error(
       'Nothing to release: no entries under "## [Unreleased]" and no feat/fix commits since the last tag',

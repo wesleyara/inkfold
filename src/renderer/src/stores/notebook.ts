@@ -1,0 +1,652 @@
+/**
+ * The open notebook: its board (edited by the UI), save state and autosave.
+ *
+ * Source PDFs and the file path live in the main process; this store keeps a copy of the PDF
+ * bytes for rendering and sends only the board when saving.
+ */
+
+import { defineStore } from 'pinia'
+import { computed, markRaw, ref, shallowRef, toRaw, watch } from 'vue'
+import type { InkfoldApi, NotebookHandle, SaveNotebookOptions } from '@shared/ipc'
+import {
+  notebookName,
+  type Board,
+  type NotebookErrorCode,
+  type NotebookObject,
+  type NotebookPage,
+  type NotebookSource,
+  type StrokeObject,
+} from '@shared/notebook'
+import { replaceStrokes } from '@shared/ink'
+import type { PageSize, PageTemplate } from '@shared/page-template'
+import {
+  addBlankPage,
+  BLANK_PREFERENCE_KEY,
+  DEFAULT_BLANK_OPTIONS,
+  displayedSize,
+  neighborIndex,
+  parseBlankOptions,
+  type BlankPageOptions,
+} from '@/lib/blank-pages'
+import { usePreferencesStore } from './preferences'
+import { createDebounced } from '@/lib/debounce'
+import { History } from '@/lib/history'
+import { addPdfPages, type InsertPosition, type PdfPageSelection } from '@/lib/import-pages'
+import * as pageOps from '@/lib/page-operations'
+import { readPdfPageSize } from '@/lib/pdf'
+import { renderThumbnail, thumbnailKey } from '@/lib/thumbnail'
+
+/** Quiet time after the last change before an autosave. */
+export const AUTOSAVE_DELAY_MS = 1500
+
+/** `saved`: on disk. `dirty`: changes not saved yet. `saving`: write in progress. `error`: last save failed. */
+export type SaveState = 'saved' | 'dirty' | 'saving' | 'error'
+
+export interface OpenError {
+  code: NotebookErrorCode
+  path: string
+}
+
+type NotebookApi = Pick<
+  InkfoldApi,
+  | 'createNotebook'
+  | 'openNotebook'
+  | 'saveNotebook'
+  | 'closeNotebook'
+  | 'setRecentThumbnail'
+  | 'addNotebookSource'
+>
+
+const api = (): NotebookApi => window.api
+
+/** JSON copy: drops Vue proxies so the board can cross the IPC boundary. */
+const snapshot = (board: Board): Board => JSON.parse(JSON.stringify(board)) as Board
+
+/** A PDF picked in the import dialog, with the pages to add (1-based, in insertion order). */
+export interface PdfImport {
+  name: string
+  bytes: Uint8Array
+  pageCount: number
+  pages: number[]
+}
+
+/** What undo brings back: the page and object lists (shallow copies), and where the user was. */
+interface BoardState {
+  pages: NotebookPage[]
+  objects: NotebookObject[]
+  sources: NotebookSource[]
+  current: string | null
+  selection: string[]
+}
+
+const sameItems = <T>(a: readonly T[], b: readonly T[]): boolean =>
+  a.length === b.length && a.every((item, i) => item === b[i])
+
+export const useNotebookStore = defineStore('notebook', () => {
+  const id = ref<string | null>(null)
+  const path = ref<string | null>(null)
+  const board = ref<Board | null>(null)
+  const sources = shallowRef<Record<string, Uint8Array>>({})
+  const saveState = ref<SaveState>('saved')
+  const saveError = ref<string | null>(null)
+  const openError = ref<OpenError | null>(null)
+  /** Index of the page the user is on; imports go before or after it. */
+  const currentPageIndex = ref(0)
+  /** Pages selected in the thumbnail strip (ids, in page order). */
+  const selection = ref<string[]>([])
+
+  const history = new History()
+  /** Bumped on every history change, so `canUndo` / `canRedo` stay reactive. */
+  const historyVersion = ref(0)
+  const canUndo = computed(() => historyVersion.value >= 0 && history.canUndo)
+  const canRedo = computed(() => historyVersion.value >= 0 && history.canRedo)
+
+  /** Bumped on every board change; tells a finished save whether newer edits are pending. */
+  let revision = 0
+  /** Set while a board is being loaded, so loading does not count as a change. */
+  let loading = false
+  let lastThumbnail: string | null = null
+
+  const isOpen = computed(() => id.value !== null)
+  const name = computed(() => (path.value ? notebookName(path.value) : null))
+
+  const autosave = createDebounced(() => save(), AUTOSAVE_DELAY_MS)
+
+  watch(
+    board,
+    () => {
+      if (loading || !board.value) return
+      revision += 1
+      if (saveState.value !== 'saving') saveState.value = 'dirty'
+      // A never-saved notebook has nowhere to autosave to; it waits for an explicit save.
+      if (path.value) autosave.schedule()
+    },
+    { deep: true, flush: 'sync' },
+  )
+
+  function load(handle: NotebookHandle): void {
+    loading = true
+    id.value = handle.id
+    path.value = handle.path
+    sources.value = handle.sources
+    // Objects are replaced, never mutated: raw ones keep the deep watcher off every stroke point.
+    handle.board.objects = handle.board.objects.map((object) => markRaw(object))
+    board.value = handle.board
+    loading = false
+    currentPageIndex.value = 0
+    selection.value = []
+    history.clear()
+    historyVersion.value += 1
+    saveState.value = 'saved'
+    saveError.value = null
+    openError.value = null
+    lastThumbnail = null
+  }
+
+  function reset(): void {
+    autosave.cancel()
+    loading = true
+    id.value = null
+    path.value = null
+    board.value = null
+    sources.value = {}
+    loading = false
+    selection.value = []
+    history.clear()
+    historyVersion.value += 1
+    saveState.value = 'saved'
+    saveError.value = null
+  }
+
+  /** Thumbnail work still running, awaited on close so the start screen sees the new image. */
+  let thumbnailTask: Promise<void> = Promise.resolve()
+
+  /** Updates the recent list image when the first page changed. Never fails the caller. */
+  function refreshThumbnail(): void {
+    const filePath = path.value
+    if (!board.value || !filePath) return
+    const key = `${filePath}|${thumbnailKey(board.value)}`
+    if (key === lastThumbnail) return
+    lastThumbnail = key
+    const data = snapshot(board.value)
+    const files = sources.value
+    thumbnailTask = thumbnailTask.then(async () => {
+      try {
+        const image = await renderThumbnail(data, files)
+        if (image) await api().setRecentThumbnail(filePath, image)
+      } catch (error) {
+        // A thumbnail is a nicety: a PDF pdf.js cannot draw must not block opening or saving.
+        console.warn('Could not render the notebook thumbnail', error)
+      }
+    })
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Leaving the open notebook
+
+  /** Asks the user about changes that cannot be saved silently; resolves false to keep them. */
+  let askUnsaved: () => Promise<boolean> = async () => false
+  /** A new, open or close command is running. */
+  let leaving = false
+  /** The window is closing, so there is no point in switching notebooks anymore. */
+  let windowClosing = false
+
+  /** Sets the dialog that asks about unsaved changes. Without one, they are always kept. */
+  function setUnsavedPrompt(ask: () => Promise<boolean>): void {
+    askUnsaved = ask
+  }
+
+  /** Saves what it can and asks about the rest. Resolves false if the notebook must stay. */
+  async function canLeave(): Promise<boolean> {
+    return (await flush().catch(() => false)) || askUnsaved()
+  }
+
+  async function confirmWindowClose(): Promise<boolean> {
+    windowClosing = true
+    windowClosing = await canLeave()
+    return windowClosing
+  }
+
+  /** Runs `replace`, which drops the open notebook, unless the user keeps it. One at a time. */
+  async function leaveFor(replace: () => Promise<boolean>): Promise<boolean> {
+    if (leaving) return false
+    leaving = true
+    try {
+      if (!(await canLeave()) || windowClosing) return false
+      return await replace()
+    } finally {
+      leaving = false
+    }
+  }
+
+  /** Starts a new notebook. Resolves false if the open one was kept. */
+  function create(): Promise<boolean> {
+    return leaveFor(async () => {
+      await closeSession()
+      load(await api().createNotebook())
+      return true
+    })
+  }
+
+  /**
+   * Opens `filePath`, or asks for a file. Returns false if cancelled, failed (see `openError`) or
+   * the open notebook was kept.
+   */
+  function open(filePath?: string): Promise<boolean> {
+    // Asked before reading the file, so a pending save of the same file is not read stale.
+    return leaveFor(async () => {
+      const result = await api().openNotebook(filePath)
+      if (!result) return false
+      if (!result.ok) {
+        openError.value = { code: result.error, path: result.path }
+        return false
+      }
+      await closeSession()
+      load(result.notebook)
+      refreshThumbnail()
+      return true
+    })
+  }
+
+  /**
+   * Saves the board. Shows the save dialog for a new notebook or with `saveAs`.
+   * Resolves true once written, false if cancelled or failed (see `saveError`).
+   */
+  async function save(options: SaveNotebookOptions = {}): Promise<boolean> {
+    if (!id.value || !board.value) return false
+    autosave.cancel()
+    const savedRevision = revision
+    const before = saveState.value
+    saveState.value = 'saving'
+    const result = await api().saveNotebook(id.value, snapshot(board.value), options)
+    if (!result) {
+      saveState.value = before === 'saving' ? 'dirty' : before
+      return false
+    }
+    if (!result.ok) {
+      saveState.value = 'error'
+      saveError.value = result.message
+      return false
+    }
+    path.value = result.path
+    saveError.value = null
+    if (revision === savedRevision) {
+      saveState.value = 'saved'
+    } else {
+      saveState.value = 'dirty'
+      autosave.schedule()
+    }
+    refreshThumbnail()
+    return true
+  }
+
+  async function closeSession(): Promise<void> {
+    await thumbnailTask
+    if (id.value) await api().closeNotebook(id.value)
+    reset()
+  }
+
+  /**
+   * Closes the notebook, saving pending changes first. Changes that cannot be saved silently are
+   * asked about; resolves false if the notebook stays open.
+   */
+  async function close(): Promise<boolean> {
+    if (!id.value) return true
+    return leaveFor(async () => {
+      await closeSession()
+      return true
+    })
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Undo history
+
+  function captureState(current: Board): BoardState {
+    const raw = toRaw(current)
+    // Raw items, so the same page compares equal whether it was read through a proxy or not.
+    const items = <T extends object>(list: T[]): T[] => toRaw(list).map((item) => toRaw(item))
+    return {
+      pages: items(raw.pages),
+      objects: items(raw.objects),
+      sources: items(raw.sources),
+      current: raw.pages[currentPageIndex.value]?.id ?? null,
+      selection: selection.value.slice(),
+    }
+  }
+
+  function restoreState(state: BoardState): void {
+    const current = board.value
+    if (!current) return
+    current.pages = state.pages.slice()
+    current.objects = state.objects.slice()
+    current.sources = state.sources.slice()
+    const index = state.current ? state.pages.findIndex((p) => p.id === state.current) : -1
+    currentPageIndex.value = index >= 0 ? index : 0
+    selection.value = state.selection.slice()
+  }
+
+  /**
+   * Runs `mutate` on the board and records it for undo. Edits that change nothing (moving a page
+   * onto itself) are not recorded. Undo also brings back the current page and the selection.
+   */
+  function record<T>(label: string, mutate: (current: Board) => T): T | undefined {
+    const current = board.value
+    if (!current) return undefined
+    const before = captureState(current)
+    const result = mutate(current)
+    const after = captureState(current)
+    const changed =
+      !sameItems(before.pages, after.pages) ||
+      !sameItems(before.objects, after.objects) ||
+      !sameItems(before.sources, after.sources)
+    if (changed) {
+      history.push({ label, undo: () => restoreState(before), redo: () => restoreState(after) })
+      historyVersion.value += 1
+    }
+    return result
+  }
+
+  function undo(): boolean {
+    const done = history.undo() !== null
+    historyVersion.value += 1
+    return done
+  }
+
+  function redo(): boolean {
+    const done = history.redo() !== null
+    historyVersion.value += 1
+    return done
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Page operations
+
+  /**
+   * Pages a page command acts on: the selection when it includes the current page, else just
+   * the current page (after scrolling away, the old selection is not what the user means).
+   */
+  function targetPageIds(): string[] {
+    const pages = board.value?.pages ?? []
+    const current = pages[currentPageIndex.value]
+    if (!current) return []
+    return selection.value.includes(current.id) ? selection.value.slice() : [current.id]
+  }
+
+  /** Selects `ids`, kept in page order. */
+  function selectPages(ids: readonly string[]): void {
+    const wanted = new Set(ids)
+    selection.value = (board.value?.pages ?? []).filter((p) => wanted.has(p.id)).map((p) => p.id)
+  }
+
+  function focusPages(current: Board, ids: readonly string[]): void {
+    const index = current.pages.findIndex((p) => ids.includes(p.id))
+    if (index >= 0) currentPageIndex.value = index
+    selectPages(ids)
+  }
+
+  /** Moves pages so they sit before the page now at `toIndex` (`pages.length` for the end). */
+  function movePages(ids: readonly string[], toIndex: number): void {
+    record('Move pages', (current) => {
+      current.pages = pageOps.movePages(current.pages, ids, toIndex)
+      focusPages(current, ids)
+    })
+  }
+
+  /** Moves pages one step up (`-1`) or down (`1`). */
+  function movePagesBy(ids: readonly string[], delta: 1 | -1): void {
+    record('Move pages', (current) => {
+      current.pages = pageOps.movePagesBy(current.pages, ids, delta)
+      focusPages(current, ids)
+    })
+  }
+
+  /** Copies pages (with their annotations) right after each original; the copies get selected. */
+  function duplicatePages(ids: readonly string[]): void {
+    record('Duplicate pages', (current) => {
+      focusPages(current, pageOps.duplicatePages(current, ids))
+      current.objects = current.objects.map((object) => markRaw(toRaw(object)))
+    })
+  }
+
+  /** Removes pages and their annotations; the page after them becomes current. */
+  function deletePages(ids: readonly string[]): void {
+    record('Delete pages', (current) => {
+      const first = pageOps.deletePages(current, ids)
+      if (first < 0) return
+      currentPageIndex.value = Math.min(first, Math.max(current.pages.length - 1, 0))
+      selection.value = []
+    })
+  }
+
+  /** Turns pages 90° clockwise (`90`) or counter-clockwise (`-90`); annotations turn with them. */
+  function rotatePages(ids: readonly string[], delta: 90 | -90): void {
+    record('Rotate pages', (current) => pageOps.rotatePages(current, ids, delta))
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Ink
+
+  /**
+   * Adds a finished stroke. Its undo entry holds only the stroke (not a copy of the lists, like
+   * `record`), since a session has thousands of them.
+   */
+  function addStroke(stroke: StrokeObject): void {
+    const current = board.value
+    if (!current?.pages.some((p) => p.id === stroke.page)) return
+    const added = markRaw(stroke)
+    const append = (): void => {
+      if (board.value) board.value.objects = [...board.value.objects, added]
+    }
+    append()
+    history.push({
+      label: 'Draw',
+      undo: () => {
+        if (!board.value) return
+        board.value.objects = board.value.objects.filter((o) => toRaw(o) !== added)
+      },
+      redo: append,
+    })
+    historyVersion.value += 1
+  }
+
+  /** Applies one eraser gesture: each stroke id gives way to what is left of it. */
+  function eraseStrokes(replaced: ReadonlyMap<string, readonly StrokeObject[]>): void {
+    editStrokes('Erase', replaced)
+  }
+
+  /**
+   * Swaps strokes for what became of them (transformed, recolored or, with an empty list, deleted),
+   * keeping the drawing order. One undo entry.
+   */
+  function editStrokes(
+    label: string,
+    replaced: ReadonlyMap<string, readonly StrokeObject[]>,
+  ): void {
+    if (replaced.size === 0) return
+    record(label, (current) => {
+      for (const strokes of replaced.values()) strokes.forEach((stroke) => markRaw(stroke))
+      current.objects = replaceStrokes(current.objects, replaced)
+    })
+  }
+
+  /** Adds several strokes on top of the others, as one undo entry. */
+  function addStrokes(label: string, strokes: readonly StrokeObject[]): void {
+    if (strokes.length === 0) return
+    record(label, (current) => {
+      current.objects = [...current.objects, ...strokes.map((stroke) => markRaw(stroke))]
+    })
+  }
+
+  /** Unrotated size of a page in points, or `null` if it cannot be known. */
+  async function pageSize(page: NotebookPage): Promise<PageSize | null> {
+    if (page.type === 'blank') return [...page.size]
+    const source = board.value?.sources.find((s) => s.id === page.source)
+    const bytes = source ? sources.value[source.hash] : undefined
+    if (!bytes) return null
+    try {
+      return await readPdfPageSize(bytes, page.sourcePage)
+    } catch (error) {
+      console.warn('Could not read the size of the page', error)
+      return null
+    }
+  }
+
+  /**
+   * Copies the picked PDFs into the notebook and inserts the chosen pages. Returns the index of
+   * the first new page, or `null` if nothing was added. A PDF that is already in the notebook
+   * (same content) is stored once.
+   */
+  async function importPdfPages(
+    imports: PdfImport[],
+    position: InsertPosition,
+  ): Promise<number | null> {
+    if (!id.value || !board.value) return null
+    const selections: PdfPageSelection[] = []
+    const added: Record<string, Uint8Array> = {}
+    for (const file of imports) {
+      if (file.pages.length === 0) continue
+      const hash = await api().addNotebookSource(id.value, file.bytes)
+      added[hash] = file.bytes
+      selections.push({ hash, name: file.name, pageCount: file.pageCount, pages: file.pages })
+    }
+    if (!board.value) return null
+    sources.value = { ...added, ...sources.value }
+    return (
+      record('Import pages', (current) => {
+        const index = addPdfPages(current, selections, position, currentPageIndex.value)
+        if (index !== null) currentPageIndex.value = index
+        return index
+      }) ?? null
+    )
+  }
+
+  /** Options last used in the blank page dialog of this notebook (or the defaults). */
+  const blankPageOptions = computed(() =>
+    parseBlankOptions(board.value?.preferences[BLANK_PREFERENCE_KEY]),
+  )
+
+  /** Displayed size of the page a new page at `position` sits next to, or `null` if unknown. */
+  async function neighborSize(position: InsertPosition, at: number): Promise<PageSize | null> {
+    const current = board.value
+    if (!current) return null
+    const index = neighborIndex(current.pages.length, position, at)
+    const page = index === null ? undefined : current.pages[index]
+    if (!page) return null
+    if (page.type === 'blank') return displayedSize(page)
+    const source = current.sources.find((s) => s.id === page.source)
+    const bytes = source ? sources.value[source.hash] : undefined
+    if (!bytes) return null
+    try {
+      return displayedSize(page, await readPdfPageSize(bytes, page.sourcePage))
+    } catch (error) {
+      // An unreadable neighbor must not stop the new page: it falls back to A4.
+      console.warn('Could not read the size of the neighboring page', error)
+      return null
+    }
+  }
+
+  /**
+   * Adds one blank page, `position` relative to the page at `at` (default: the current one).
+   * `remember` keeps `options` as what the notebook's dialog starts from.
+   * Returns the index of the new page, or `null` if no notebook is open.
+   */
+  async function insertBlankPage(
+    options: BlankPageOptions,
+    position: InsertPosition,
+    { at = currentPageIndex.value, remember = false } = {},
+  ): Promise<number | null> {
+    if (!board.value) return null
+    // `at` is read before awaiting: the neighbor is the page the user is on right now.
+    const size = await neighborSize(position, at)
+    const current = board.value
+    if (!current) return null
+    const index = record('Add blank page', (b) => {
+      const added = addBlankPage(b, options, position, at, size)
+      currentPageIndex.value = added
+      return added
+    })
+    if (remember) current.preferences[BLANK_PREFERENCE_KEY] = { ...options }
+    return index ?? null
+  }
+
+  /**
+   * Adds a blank page after the page at `at` (default: the current one) without the dialog: white
+   * paper, default spacing, the neighbor's size and `template`, else the default one.
+   */
+  async function addBlankPageQuick(
+    template: PageTemplate = usePreferencesStore().blankTemplate,
+    at?: number,
+  ): Promise<number | null> {
+    if (!board.value) return null
+    const options = { ...DEFAULT_BLANK_OPTIONS, template }
+    const position = board.value.pages.length > 0 ? 'after' : 'end'
+    return insertBlankPage(options, position, { at })
+  }
+
+  /**
+   * Writes pending changes now, without waiting for the autosave delay, and waits for any save
+   * in progress (e.g. before the window closes). Resolves false if changes are left unsaved: a
+   * never-saved notebook, or a save that failed.
+   */
+  async function flush(): Promise<boolean> {
+    while (id.value && saveState.value !== 'saved') {
+      // No path means there is nowhere to write to without asking the user.
+      if (!path.value) return false
+      // Saves are queued in the main process, so this one also outlasts an earlier one.
+      if (!(await save())) return false
+    }
+    return true
+  }
+
+  /** Drops a pending autosave: the user chose to lose the unsaved changes. */
+  function discardPending(): void {
+    autosave.cancel()
+  }
+
+  function clearOpenError(): void {
+    openError.value = null
+  }
+
+  return {
+    id,
+    path,
+    board,
+    sources,
+    saveState,
+    saveError,
+    openError,
+    isOpen,
+    name,
+    currentPageIndex,
+    selection,
+    canUndo,
+    canRedo,
+    undo,
+    redo,
+    targetPageIds,
+    selectPages,
+    movePages,
+    movePagesBy,
+    duplicatePages,
+    deletePages,
+    rotatePages,
+    create,
+    open,
+    save,
+    close,
+    importPdfPages,
+    addStroke,
+    eraseStrokes,
+    editStrokes,
+    addStrokes,
+    pageSize,
+    blankPageOptions,
+    insertBlankPage,
+    addBlankPageQuick,
+    clearOpenError,
+    flush,
+    discardPending,
+    setUnsavedPrompt,
+    confirmWindowClose,
+  }
+})
