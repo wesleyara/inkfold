@@ -201,7 +201,10 @@ e2e spec. See the `testing` skill.
   user's rotation is added to `/Rotate`. Duplicated pages get their own `/Contents` before drawing.
   To keep the file small: ink coordinates are written to 0.01 pt; blank pages with the same size,
   template, paper and spacing share one form XObject; and source pages left out of the export are
-  emptied before copying, or links to them would bring them along.
+  emptied before copying, or links to them would bring them along. Links between exported pages
+  are kept (`pdf-links.ts`): before `copyPages` their destinations become placeholders, so the
+  target is not copied as a loose page, and after it they point at its first exported copy (named
+  destinations turn into explicit ones; outlines are not exported).
   Encrypted sources are refused (`ExportError`). `ExportPdfDialog.vue` (header button): all pages or
   a range, with or without annotations, save dialog, then progress with cancel; it runs in the
   renderer, yielding between pages, and `file:write` writes atomically.
