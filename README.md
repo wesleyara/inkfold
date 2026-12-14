@@ -41,6 +41,9 @@ Planned for the first releases (see the [roadmap](#roadmap)):
 Installers (AppImage and `.deb` for Linux, `.exe` for Windows) will be published on the
 [Releases](https://github.com/wesleyara/inkfold/releases) page.
 
+The Windows installer is not code signed yet, so SmartScreen may show "Windows protected your PC".
+If you downloaded it from the page above, choose **More info > Run anyway**.
+
 ## Using a pen tablet
 
 Inkfold reads the browser Pointer Events API, so any tablet your operating system exposes as a

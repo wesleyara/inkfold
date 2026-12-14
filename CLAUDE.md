@@ -98,6 +98,10 @@ e2e spec. See the `testing` skill.
 
 - **Foundation (F0):** scaffold, design system and catalog, i18n (7 locales, chosen in the preferences),
   quality hooks, test base, CI and release pipeline, Claude context (this file and skills).
+- **Installer metadata (F0):** license, maintainer, AppStream (`resources/linux/*.metainfo.xml`),
+  Debian `copyright` and third-party notices. `scripts/before-pack.mjs` writes the generated files to
+  `.packaging/`; a `devDependency` that Vite bundles must be in `BUNDLED_DEV_DEPENDENCIES`
+  (`scripts/packaging-lib.mjs`). Windows is unsigned; see [docs/release.md](docs/release.md).
 - **`.inkfold` files (F1):** schema v1 + migrations in `src/shared/notebook.ts`; zip read/write,
   atomic save and open-notebook sessions in `electron/main/` (`notebook-*.ts`, `atomic-write.ts`,
   `recents.ts`); `stores/notebook.ts` (save state, 1.5 s autosave once a file exists);

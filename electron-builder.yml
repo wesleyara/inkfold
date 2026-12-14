@@ -8,6 +8,14 @@ files:
   - out/**
   - package.json
 asar: true
+# Writes the files listed below from `.packaging/` (license notices, AppStream metadata).
+beforePack: scripts/before-pack.mjs
+# License texts, next to Electron's own `LICENSE.electron.txt` and `LICENSES.chromium.html`.
+extraFiles:
+  - from: LICENSE
+    to: LICENSE
+  - from: .packaging/THIRD_PARTY_LICENSES.txt
+    to: THIRD_PARTY_LICENSES.txt
 extraResources:
   - from: resources/icon.png
     to: icon.png
@@ -22,15 +30,30 @@ fileAssociations:
 linux:
   target: [AppImage, deb]
   category: Office
-  maintainer: Inkfold contributors
+  # The package's short line. `description` is also the .desktop `Comment`; keep it one sentence.
+  synopsis: Annotate PDFs with a pen tablet
+  description: Annotate PDFs and build notebooks with your pen tablet.
+  desktop:
+    entry:
+      Keywords: PDF;annotate;notes;notebook;handwriting;pen;tablet;highlighter;draw;
   artifactName: ${productName}-${version}-linux-${arch}.${ext}
   icon: icons
   syncDesktopName: true
   mimeTypes: [application/x-inkfold]
 deb:
   packageName: inkfold
+  packageCategory: graphics
   # MIME type (with the magic rule) and document icon. The .desktop entry gets `linux.mimeTypes`.
   fpm:
+    # Replaces the control description built by electron-builder, to have an extended one.
+    - |-
+      --description=Annotate PDFs with a pen tablet
+      Inkfold builds notebooks from the pages of several PDFs and blank pages, to
+      write on with pressure sensitive ink and export as a regular PDF.
+    # Added to electron-builder's dependency list, which lacks the C library.
+    - --depends=libc6
+    - resources/linux/copyright=/usr/share/doc/inkfold/copyright
+    - .packaging/dev.inkfold.app.metainfo.xml=/usr/share/metainfo/dev.inkfold.app.metainfo.xml
     - resources/linux/inkfold-mime.xml=/usr/share/mime/packages/inkfold.xml
     - resources/document.svg=/usr/share/icons/hicolor/scalable/mimetypes/application-x-inkfold.svg
     - resources/linux/icons/16x16.png=/usr/share/icons/hicolor/16x16/mimetypes/application-x-inkfold.png
@@ -49,4 +72,5 @@ nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
   perMachine: false
+  license: LICENSE
 publish: null

@@ -4,6 +4,19 @@
   "version": "0.1.1",
   "private": true,
   "description": "Annotate PDFs and build notebooks with your pen tablet.",
+  "license": "MIT",
+  "author": {
+    "name": "Inkfold contributors",
+    "email": "89321125+wesleyara@users.noreply.github.com"
+  },
+  "homepage": "https://github.com/wesleyara/inkfold",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wesleyara/inkfold.git"
+  },
+  "bugs": {
+    "url": "https://github.com/wesleyara/inkfold/issues"
+  },
   "desktopName": "inkfold.desktop",
   "type": "module",
   "main": "out/main/index.js",

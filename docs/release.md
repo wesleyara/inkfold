@@ -40,6 +40,60 @@ pnpm dist:linux
 E2E_BUILT=1 E2E_PACKAGED=dist/linux-unpacked/inkfold pnpm test:e2e
 ```
 
+## Licenses and metadata
+
+| What                                                                 | Where it comes from                                                                 |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `.deb` control (maintainer, homepage, license, section, description) | `package.json` (`author`, `homepage`, `license`) and `electron-builder.yml`         |
+| `.desktop` entry (`Categories`, `Comment`, `Keywords`)               | `linux` in `electron-builder.yml`                                                   |
+| `/usr/share/doc/inkfold/copyright`                                   | `resources/linux/copyright`                                                         |
+| Software center page (AppStream)                                     | `resources/linux/dev.inkfold.app.metainfo.xml`; releases filled from `CHANGELOG.md` |
+| Windows publisher and copyright                                      | `author.name` and `copyright`                                                       |
+| Windows installer license page                                       | `nsis.license`, the repository `LICENSE`                                            |
+
+Every package ships, next to the executable, `LICENSE` (Inkfold, MIT), `THIRD_PARTY_LICENSES.txt`,
+`LICENSE.electron.txt` and `LICENSES.chromium.html`. `scripts/before-pack.mjs` (electron-builder's
+`beforePack`) generates the third-party file and the AppStream metadata into `.packaging/`. It
+lists the `dependencies` and their dependencies, plus `BUNDLED_DEV_DEPENDENCIES` in
+`scripts/packaging-lib.mjs`: **add there any `devDependency` whose code Vite bundles into the app**.
+
+To check a Linux package before a release:
+
+```bash
+pnpm dist:linux
+dpkg-deb -I dist/*.deb
+lintian dist/*.deb
+dpkg-deb -R dist/*.deb /tmp/inkfold-deb && appstreamcli validate-tree --pedantic /tmp/inkfold-deb
+```
+
+Only the license and metadata tags matter here. These are expected and left as they are:
+
+- inherent to an Electron app: `dir-or-file-in-opt`, `embedded-library`, `unstripped-binary-or-object`,
+  `shared-library-is-executable`
+- from the tools that build the package: `unknown-field` (`License`, `Vendor`),
+  `syntax-error-in-debian-changelog`, the maintainer script warnings
+- from your umask in a local build: `non-standard-file-perm`, `non-standard-dir-perm`; the release is
+  built on CI
+
+The AppStream page has no screenshots yet.
+
+## Code signing (Windows)
+
+**Decision: the Windows installer is not signed for now.** Windows SmartScreen shows "Windows
+protected your PC" with an unknown publisher; the user picks **More info > Run anyway**. The
+publisher name in the installed apps list comes from `package.json` and is not verified.
+
+Options looked at in December 2026 (check current terms before choosing):
+
+| Option                                                                                                              | Cost                   | Notes                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| [SignPath Foundation](https://signpath.org/terms.html)                                                              | free for open source   | Preferred next step. Needs an application and approval, MFA and a public code signing policy; the publisher shown is SignPath Foundation |
+| [Azure Artifact Signing](https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart) (was Trusted Signing) | about US$ 10/month     | Individuals only in the US and Canada; organizations in more countries                                                                   |
+| Certificate from a certificate authority (OV or EV)                                                                 | a few hundred US$/year | Key must live in a hardware token or cloud HSM                                                                                           |
+
+None of them removes the SmartScreen prompt at once: reputation builds with downloads, and EV
+certificates no longer skip it.
+
 ## Commands
 
 ```bash

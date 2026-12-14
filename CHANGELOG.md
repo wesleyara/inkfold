@@ -6,6 +6,8 @@ All notable changes to Inkfold. The project follows [semantic versioning](https:
 
 ### Added
 
+- declare the license, maintainer and app details in the installers: license page on Windows,
+  software center information on Linux, and the third-party licenses in every package
 - add the `.inkfold` notebook format: new, open, save, save as and autosave
 - add the recent notebooks start screen with first-page thumbnails
 - add a menu to recent notebooks (right click, "⋯" or Shift+F10): open, show in folder, rename,
