@@ -200,7 +200,15 @@
     "color_yellow": "Gelb",
     "color_blue": "Blau",
     "color_pink": "Rosa",
-    "color_orange": "Orange"
+    "color_orange": "Orange",
+    "tool_lasso": "Lasso",
+    "lassoShape": "Auswahlform",
+    "lasso_free": "Freihand-Lasso",
+    "lasso_rect": "Rechteckauswahl",
+    "selectionColor": "Farbe der Auswahl",
+    "copy": "Auswahl kopieren",
+    "paste": "Einfügen",
+    "deleteSelection": "Auswahl löschen"
   },
   "preferences": {
     "title": "Einstellungen",
@@ -260,7 +268,14 @@
     "moveUp": "Seite nach oben (in Miniaturen)",
     "moveDown": "Seite nach unten (in Miniaturen)",
     "deletePages": "Seiten löschen (in Miniaturen)",
-    "selectAll": "Alle Seiten auswählen (in Miniaturen)"
+    "selectAll": "Alle Seiten auswählen (in Miniaturen)",
+    "copy": "Ausgewählte Striche kopieren",
+    "cut": "Ausgewählte Striche ausschneiden",
+    "paste": "Striche einfügen",
+    "deleteSelection": "Ausgewählte Striche löschen",
+    "deselect": "Auswahl aufheben",
+    "lasso": "Lasso",
+    "lassoShape": "Auswahlform wechseln"
   },
   "pen": {
     "myPen": "Mein Stift",

@@ -200,7 +200,15 @@
     "color_yellow": "Yellow",
     "color_blue": "Blue",
     "color_pink": "Pink",
-    "color_orange": "Orange"
+    "color_orange": "Orange",
+    "tool_lasso": "Lasso",
+    "lassoShape": "Selection shape",
+    "lasso_free": "Freeform lasso",
+    "lasso_rect": "Rectangle selection",
+    "selectionColor": "Selection color",
+    "copy": "Copy selection",
+    "paste": "Paste",
+    "deleteSelection": "Delete selection"
   },
   "preferences": {
     "title": "Preferences",
@@ -260,7 +268,14 @@
     "moveUp": "Move page up (in thumbnails)",
     "moveDown": "Move page down (in thumbnails)",
     "deletePages": "Delete pages (in thumbnails)",
-    "selectAll": "Select all pages (in thumbnails)"
+    "selectAll": "Select all pages (in thumbnails)",
+    "copy": "Copy selected ink",
+    "cut": "Cut selected ink",
+    "paste": "Paste ink",
+    "deleteSelection": "Delete selected ink",
+    "deselect": "Clear the selection",
+    "lasso": "Lasso",
+    "lassoShape": "Switch selection shape"
   },
   "pen": {
     "myPen": "My pen",

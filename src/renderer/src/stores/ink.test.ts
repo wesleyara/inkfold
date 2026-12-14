@@ -56,6 +56,24 @@ describe('ink store', () => {
   })
 })
 
+describe('lasso', () => {
+  it('is remembered with its shape', () => {
+    expect(parseInkPreferences({ tool: 'lasso', lassoMode: 'rect' })).toMatchObject({
+      tool: 'lasso',
+      lassoMode: 'rect',
+    })
+    expect(parseInkPreferences({ lassoMode: 'star' }).lassoMode).toBe('free')
+  })
+
+  it('switches the shape, picking up the lasso', () => {
+    const ink = useInkStore()
+    ink.toggleLassoMode()
+    expect([ink.tool, ink.lassoMode]).toEqual(['lasso', 'rect'])
+    ink.toggleLassoMode()
+    expect(ink.lassoMode).toBe('free')
+  })
+})
+
 describe('toggleEraser', () => {
   it('goes to the eraser and back to the tool used before', () => {
     const ink = useInkStore()

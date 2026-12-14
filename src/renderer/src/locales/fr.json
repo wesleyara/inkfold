@@ -200,7 +200,15 @@
     "color_yellow": "Jaune",
     "color_blue": "Bleu",
     "color_pink": "Rose",
-    "color_orange": "Orange"
+    "color_orange": "Orange",
+    "tool_lasso": "Lasso",
+    "lassoShape": "Forme de la sélection",
+    "lasso_free": "Lasso libre",
+    "lasso_rect": "Sélection rectangulaire",
+    "selectionColor": "Couleur de la sélection",
+    "copy": "Copier la sélection",
+    "paste": "Coller",
+    "deleteSelection": "Supprimer la sélection"
   },
   "preferences": {
     "title": "Préférences",
@@ -260,7 +268,14 @@
     "moveUp": "Monter la page (dans les miniatures)",
     "moveDown": "Descendre la page (dans les miniatures)",
     "deletePages": "Supprimer des pages (dans les miniatures)",
-    "selectAll": "Sélectionner toutes les pages (dans les miniatures)"
+    "selectAll": "Sélectionner toutes les pages (dans les miniatures)",
+    "copy": "Copier les traits sélectionnés",
+    "cut": "Couper les traits sélectionnés",
+    "paste": "Coller les traits",
+    "deleteSelection": "Supprimer les traits sélectionnés",
+    "deselect": "Annuler la sélection",
+    "lasso": "Lasso",
+    "lassoShape": "Changer la forme de sélection"
   },
   "pen": {
     "myPen": "Mon stylet",

@@ -451,11 +451,44 @@ export const useNotebookStore = defineStore('notebook', () => {
 
   /** Applies one eraser gesture: each stroke id gives way to what is left of it. */
   function eraseStrokes(replaced: ReadonlyMap<string, readonly StrokeObject[]>): void {
+    editStrokes('Erase', replaced)
+  }
+
+  /**
+   * Swaps strokes for what became of them (transformed, recolored or, with an empty list, deleted),
+   * keeping the drawing order. One undo entry.
+   */
+  function editStrokes(
+    label: string,
+    replaced: ReadonlyMap<string, readonly StrokeObject[]>,
+  ): void {
     if (replaced.size === 0) return
-    record('Erase', (current) => {
-      for (const pieces of replaced.values()) pieces.forEach((piece) => markRaw(piece))
+    record(label, (current) => {
+      for (const strokes of replaced.values()) strokes.forEach((stroke) => markRaw(stroke))
       current.objects = replaceStrokes(current.objects, replaced)
     })
+  }
+
+  /** Adds several strokes on top of the others, as one undo entry. */
+  function addStrokes(label: string, strokes: readonly StrokeObject[]): void {
+    if (strokes.length === 0) return
+    record(label, (current) => {
+      current.objects = [...current.objects, ...strokes.map((stroke) => markRaw(stroke))]
+    })
+  }
+
+  /** Unrotated size of a page in points, or `null` if it cannot be known. */
+  async function pageSize(page: NotebookPage): Promise<PageSize | null> {
+    if (page.type === 'blank') return [...page.size]
+    const source = board.value?.sources.find((s) => s.id === page.source)
+    const bytes = source ? sources.value[source.hash] : undefined
+    if (!bytes) return null
+    try {
+      return await readPdfPageSize(bytes, page.sourcePage)
+    } catch (error) {
+      console.warn('Could not read the size of the page', error)
+      return null
+    }
   }
 
   /**
@@ -604,6 +637,9 @@ export const useNotebookStore = defineStore('notebook', () => {
     importPdfPages,
     addStroke,
     eraseStrokes,
+    editStrokes,
+    addStrokes,
+    pageSize,
     blankPageOptions,
     insertBlankPage,
     addBlankPageQuick,

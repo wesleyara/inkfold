@@ -58,6 +58,25 @@ export function toPagePoint(
   ]
 }
 
+/** Where a point of the unrotated page falls in its box: the inverse of `toPagePoint`. */
+export function fromPagePoint(
+  [x, y]: readonly [number, number],
+  size: PageSize,
+  rotation: PageRotation | number,
+  boxWidth: number,
+  boxHeight: number,
+): [number, number] {
+  const [shownWidth] = rotatedSize(size, rotation)
+  const scale = boxWidth / shownWidth
+  const angle = (rotation * Math.PI) / 180
+  const dx = (x - size[0] / 2) * scale
+  const dy = (y - size[1] / 2) * scale
+  return [
+    dx * Math.cos(angle) - dy * Math.sin(angle) + boxWidth / 2,
+    dx * Math.sin(angle) + dy * Math.cos(angle) + boxHeight / 2,
+  ]
+}
+
 /** Outlines already computed. Strokes are immutable, so an entry never goes stale. */
 const outlines = new WeakMap<StrokeObject, Point[]>()
 

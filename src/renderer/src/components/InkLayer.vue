@@ -2,7 +2,8 @@
 /**
  * The drawing surface of one page: captures the pen (or mouse), shows the stroke being drawn on
  * its own canvas and hands the result to the notebook when the pen is lifted. It is also the
- * eraser, previewing what is left until the gesture ends.
+ * eraser, previewing what is left until the gesture ends, and the lasso: it draws the selection
+ * path and moves or resizes what is selected (the box itself is drawn by `SelectionOverlay`).
  *
  * What each input does comes from the preferences (`@shared/input`). Presses that pan are left to
  * the viewer, and so are the middle button and Space+drag.
@@ -19,12 +20,35 @@ import {
   type Point,
 } from '@shared/ink'
 import { inContact, isPress, resolvePress, type PressAction } from '@shared/input'
+import {
+  FRAME_MARGIN,
+  handleDirection,
+  handlePoint,
+  inflate,
+  moveBounds,
+  rectPolygon,
+  resizeBounds,
+  selectionHit,
+  strokeAt,
+  strokeBounds,
+  strokesInPolygon,
+  transformStrokes,
+  type Bounds,
+  type Handle,
+} from '@shared/lasso'
 import type { NotebookPage, StrokeObject, StrokePoint } from '@shared/notebook'
 import type { PageSize } from '@shared/page-template'
-import { fillOutline, pageTransform, rotatedSize, toPagePoint } from '@/lib/page-canvas'
-import { useInkStore } from '@/stores/ink'
+import {
+  fillOutline,
+  fromPagePoint,
+  pageTransform,
+  rotatedSize,
+  toPagePoint,
+} from '@/lib/page-canvas'
+import { useInkStore, type LassoMode } from '@/stores/ink'
 import { useNotebookStore } from '@/stores/notebook'
 import { usePreferencesStore } from '@/stores/preferences'
+import { useSelectionStore } from '@/stores/selection'
 
 const props = defineProps<{
   page: NotebookPage
@@ -40,13 +64,14 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  /** What the page's strokes look like during an eraser gesture; `null` when it ends. */
+  /** What the page's strokes look like during an eraser or move gesture; `null` when it ends. */
   preview: [strokes: StrokeObject[] | null]
 }>()
 
 const ink = useInkStore()
 const preferences = usePreferencesStore()
 const notebook = useNotebookStore()
+const selection = useSelectionStore()
 const canvas = ref<HTMLCanvasElement | null>(null)
 
 interface Drawing {
@@ -68,7 +93,33 @@ interface Erasing {
   changed: Set<string>
 }
 
-let gesture: Drawing | Erasing | null = null
+interface Lassoing {
+  kind: 'lasso'
+  pointer: number
+  mode: LassoMode
+  /** The path so far; the rectangle keeps only its two corners. */
+  points: Point[]
+  /** Whether the pointer went anywhere: if not, it is a tap. */
+  moved: boolean
+}
+
+interface Transforming {
+  kind: 'transform'
+  pointer: number
+  grab: Handle | 'move'
+  start: Point
+  bounds: Bounds
+  strokes: readonly StrokeObject[]
+  /** The strokes where the pointer has them now; `null` until it moves. */
+  current: StrokeObject[] | null
+}
+
+/** How far (CSS px) a press may wander and still be a tap. */
+const TAP_DISTANCE = 4
+/** How close (CSS px) a press must be to a resize handle, or to a stroke when tapping. */
+const GRAB_DISTANCE = { mouse: 8, other: 16 }
+
+let gesture: Drawing | Erasing | Lassoing | Transforming | null = null
 /** A pen is over the page: stop the browser from scrolling with it. */
 const penNear = ref(false)
 /** Where the eraser circle is drawn, in page points. */
@@ -133,6 +184,144 @@ function paintCursor(): void {
   ctx.beginPath()
   ctx.arc(cursor[0] * scale, cursor[1] * scale, (ink.eraserSize / 2) * scale, 0, Math.PI * 2)
   ctx.stroke()
+}
+
+// ---------------------------------------------------------------------------------------------
+// Lasso
+
+/** CSS pixels per page point. */
+const pixelsPerPoint = (): number => props.width / rotatedSize(props.size!, props.page.rotation)[0]
+
+/** A distance on screen as a distance on the page. */
+const toPoints = (pixels: number): number => pixels / pixelsPerPoint()
+
+const grabDistance = (event: PointerEvent): number =>
+  toPoints(event.pointerType === 'mouse' ? GRAB_DISTANCE.mouse : GRAB_DISTANCE.other)
+
+const selectedStrokes = (): StrokeObject[] =>
+  selection.pageId === props.page.id ? props.strokes.filter((s) => selection.ids.has(s.id)) : []
+
+/** The selection box of this page and what a pointer at `at` would grab of it. */
+function grabbed(at: Point, event: PointerEvent) {
+  const strokes = selectedStrokes()
+  const bounds = strokeBounds(strokes)
+  // What is grabbed is the frame as drawn; what moves is the ink's own box.
+  const grab =
+    bounds && selectionHit(inflate(bounds, toPoints(FRAME_MARGIN)), at, grabDistance(event))
+  return bounds && grab ? { strokes, bounds, grab } : null
+}
+
+/** The lasso's dashed path, in the color of the canvas element. */
+function paintLasso(lasso: Lassoing): void {
+  const surface = prepare()
+  if (!surface || lasso.points.length < 2) return
+  const { ctx, scale } = surface
+  const ratio = window.devicePixelRatio || 1
+  const path =
+    lasso.mode === 'rect' ? rectPolygon(lasso.points[0]!, lasso.points[1]!) : lasso.points
+  ctx.strokeStyle = getComputedStyle(canvas.value!).color
+  ctx.lineWidth = 1.5 * ratio
+  ctx.setLineDash([6 * ratio, 4 * ratio])
+  ctx.beginPath()
+  path.forEach(([x, y], i) => ctx[i === 0 ? 'moveTo' : 'lineTo'](x * scale, y * scale))
+  ctx.closePath()
+  ctx.stroke()
+  ctx.setLineDash([])
+}
+
+/** A press with the lasso: it grabs the selection, or starts a new one. */
+function startLasso(event: PointerEvent): void {
+  const at = pagePoint(event)
+  blend.value = 'normal'
+  const hit = grabbed(at, event)
+  if (hit) {
+    gesture = { kind: 'transform', pointer: event.pointerId, start: at, current: null, ...hit }
+    return
+  }
+  selection.clear()
+  gesture = {
+    kind: 'lasso',
+    pointer: event.pointerId,
+    mode: ink.lassoMode,
+    points: [at],
+    moved: false,
+  }
+}
+
+function extendLasso(lasso: Lassoing, event: PointerEvent): void {
+  const at = pagePoint(event)
+  const start = lasso.points[0]!
+  lasso.moved ||= Math.hypot(at[0] - start[0], at[1] - start[1]) > toPoints(TAP_DISTANCE)
+  if (lasso.mode === 'rect') lasso.points[1] = at
+  else lasso.points.push(at)
+}
+
+function transformTo(transform: Transforming, event: PointerEvent): void {
+  const { grab, start, bounds, strokes } = transform
+  const at = pagePoint(event)
+  const dx = at[0] - start[0]
+  const dy = at[1] - start[1]
+  // A tap on the selection leaves it where it is.
+  if (!transform.current && Math.hypot(dx, dy) <= toPoints(1)) return
+  // The handle moves as far as the pointer did, so it does not jump to where it was grabbed.
+  const next =
+    grab === 'move'
+      ? moveBounds(bounds, dx, dy, props.size!)
+      : resizeBounds(
+          bounds,
+          grab,
+          [handlePoint(bounds, grab)[0] + dx, handlePoint(bounds, grab)[1] + dy],
+          props.size!,
+        )
+  transform.current = transformStrokes(strokes, bounds, next)
+  const changed = new Map(transform.current.map((s) => [s.id, s]))
+  emit(
+    'preview',
+    props.strokes.map((s) => changed.get(s.id) ?? s),
+  )
+}
+
+function finishLasso(lasso: Lassoing): void {
+  wipe()
+  if (ink.tool !== 'lasso') return
+  let found: StrokeObject[]
+  if (lasso.moved) {
+    const { points, mode } = lasso
+    const polygon = mode === 'rect' ? rectPolygon(points[0]!, points[1]!) : points
+    found = strokesInPolygon(props.strokes, polygon)
+  } else {
+    const tapped = strokeAt(props.strokes, lasso.points[0]!, toPoints(GRAB_DISTANCE.mouse))
+    found = tapped ? [tapped] : []
+  }
+  if (found.length === 0) return selection.clear()
+  selection.select(
+    props.page.id,
+    found.map((s) => s.id),
+  )
+}
+
+function finishTransform({ grab, current }: Transforming): void {
+  if (!current) return
+  notebook.editStrokes(
+    grab === 'move' ? 'Move ink' : 'Resize ink',
+    new Map(current.map((s) => [s.id, [s]])),
+  )
+  emit('preview', null)
+}
+
+/** What a hovering pointer would grab, which decides the cursor. */
+const hovered = ref<string | null>(null)
+
+/** The resize cursor follows the handle as it looks on screen, whatever the page rotation. */
+function cursorFor(grab: Handle | 'move', bounds: Bounds): string {
+  if (grab === 'move') return 'move'
+  const onScreen = (p: Point): Point =>
+    fromPagePoint(p, props.size!, props.page.rotation, props.width, props.height)
+  const [hx, hy] = onScreen(handlePoint(bounds, grab))
+  const [cx, cy] = onScreen([bounds.x + bounds.width / 2, bounds.y + bounds.height / 2])
+  const [x, y] = handleDirection(grab)
+  if (x !== 0 && y !== 0) return (hx - cx) * (hy - cy) > 0 ? 'nwse-resize' : 'nesw-resize'
+  return Math.abs(hx - cx) > Math.abs(hy - cy) ? 'ew-resize' : 'ns-resize'
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -219,8 +408,10 @@ function onPointerDown(event: PointerEvent): void {
   el.setPointerCapture(event.pointerId)
   el.closest<HTMLElement>('[tabindex]')?.focus({ preventScroll: true })
   if (event.pointerType === 'touch') window.addEventListener('pointerdown', onSecondFinger, true)
+  if (action === 'draw' && ink.tool === 'lasso') return startLasso(event)
   // A held button may draw with its own tool, without changing the active one. `draw` never
   // resolves with the eraser or the hand active: those became `erase` and `pan`.
+  // With the lasso out, a held pen or highlighter button still draws with it.
   const tool = action === 'erase' ? 'eraser' : action === 'draw' ? (ink.tool as InkTool) : action
   if (tool === 'eraser') {
     const at = pagePoint(event)
@@ -272,6 +463,9 @@ function onPointerMove(event: PointerEvent): void {
     const erases = !idle.value && actionOf(event) === 'erase'
     cursor = erases ? pagePoint(event) : null
     paintCursor()
+    const lassos = !idle.value && ink.tool === 'lasso' && actionOf(event) === 'draw'
+    const hit = lassos ? grabbed(pagePoint(event), event) : null
+    hovered.value = hit ? cursorFor(hit.grab, hit.bounds) : null
     return
   }
   if (event.pointerId !== gesture.pointer) return
@@ -286,6 +480,12 @@ function onPointerMove(event: PointerEvent): void {
     for (const one of coalesced(event)) eraseTo(gesture, pagePoint(one))
     cursor = gesture.last
     paintCursor()
+    return
+  }
+  if (gesture.kind === 'transform') return transformTo(gesture, event)
+  if (gesture.kind === 'lasso') {
+    for (const one of coalesced(event)) extendLasso(gesture, one)
+    paintLasso(gesture)
     return
   }
   for (const one of coalesced(event)) extend(gesture, one)
@@ -305,6 +505,8 @@ function finish(): void {
     emit('preview', null)
     return
   }
+  if (done.kind === 'lasso') return finishLasso(done)
+  if (done.kind === 'transform') return finishTransform(done)
   const { tool, color, width, points } = done
   notebook.addStroke({
     id: crypto.randomUUID(),
@@ -335,6 +537,7 @@ function onPointerLeave(event: PointerEvent): void {
   if (event.pointerType === 'pen') penNear.value = false
   if (gesture) return
   cursor = null
+  hovered.value = null
   wipe()
 }
 
@@ -347,12 +550,22 @@ watch(
   },
 )
 
+/** A selection that is gone (deleted, undone) leaves no resize cursor behind. */
+watch(
+  () => selection.hasSelection,
+  (has) => {
+    if (!has) hovered.value = null
+  },
+)
+
 /** Zooming resizes the canvas, which clears it. */
 watch(
   () => [props.width, rotatedSize(props.size ?? [1, 1], props.page.rotation)[0]] as const,
   () => {
     if (gesture?.kind === 'draw')
       void nextTick(() => gesture?.kind === 'draw' && paintStroke(gesture))
+    else if (gesture?.kind === 'lasso')
+      void nextTick(() => gesture?.kind === 'lasso' && paintLasso(gesture))
     else {
       cursor = null
       wipe()
@@ -377,7 +590,7 @@ onBeforeUnmount(() => {
       'ink-layer--touch-taken': preferences.input.touch !== 'pan',
       'ink-layer--pen-near': penNear,
     }"
-    :style="{ mixBlendMode: blend }"
+    :style="{ mixBlendMode: blend, cursor: hovered ?? undefined }"
     data-testid="ink-layer"
     aria-hidden="true"
     @pointerdown="onPointerDown"
@@ -398,6 +611,8 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 100%;
   cursor: crosshair;
+  /* The lasso path takes this color. */
+  color: var(--color-accent);
 }
 
 .ink-layer--eraser {
