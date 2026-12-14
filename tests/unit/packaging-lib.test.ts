@@ -66,5 +66,7 @@ describe('AppStream releases', () => {
       url,
     )
     expect(xml).toContain('<release version="')
+    // An empty rating element shows as "no information" in GNOME Software.
+    expect(xml).toContain('<content_attribute id="violence-cartoon">none</content_attribute>')
   })
 })
