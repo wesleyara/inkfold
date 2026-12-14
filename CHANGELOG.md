@@ -38,6 +38,8 @@ All notable changes to Inkfold. The project follows [semantic versioning](https:
 ### Fixed
 
 - keep links between pages working in the exported PDF
+- leave out of the exported PDF the images of pages that were not exported, when the source
+  shares them between pages
 - stop the tooltip from staying on a button when a dialog or menu closes and gives it the focus back
 - group the notebook header actions, with "Save as" in a menu next to "Save"
 - load the inlined UI fonts blocked by the Content Security Policy

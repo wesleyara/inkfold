@@ -33,6 +33,7 @@ import {
 } from './notebook'
 import { parseHex } from './page-template'
 import { attachLinks, detachLinks } from './pdf-links'
+import { dropUnusedXObjects } from './pdf-resources'
 import { drawTemplateOnPdfPage } from './page-template-pdf'
 
 export interface ExportOptions {
@@ -265,6 +266,7 @@ async function copySourcePages(
     try {
       const indices = wanted.map((w) => w.sourceIndex)
       detachLinks(document, indices)
+      dropUnusedXObjects(document, indices)
       dropOtherPages(document, indices)
       result = await target.copyPages(document, indices)
       // A page exported twice is reached through its first copy.

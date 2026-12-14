@@ -400,6 +400,41 @@ describe('exportPdf', () => {
     expect(await linkTargets(bytes, 1)).toEqual([null, null, null, null, null, null])
   })
 
+  it('leaves out the images that no exported page uses from shared resources', async () => {
+    const source = await PDFDocument.create()
+    const { context } = source
+    const images = [1, 2, 3].map(() =>
+      context.register(
+        context.stream(new Uint8Array(10_000), {
+          Type: 'XObject',
+          Subtype: 'Image',
+          Width: 100,
+          Height: 100,
+          ColorSpace: 'DeviceGray',
+          BitsPerComponent: 8,
+        }),
+      ),
+    )
+    const shared = context.register(
+      context.obj({ XObject: { Im0: images[0]!, Im1: images[1]!, Im2: images[2]! } }),
+    )
+    images.forEach((_, n) => {
+      const page = source.addPage([100, 100])
+      page.node.set(PDFName.of('Resources'), shared)
+      page.node.set(
+        PDFName.of('Contents'),
+        context.register(context.stream(`q 90 0 0 90 0 0 cm /Im${n} Do Q`)),
+      )
+    })
+    const bytes = await exportPdf({
+      board: board([pdfPage('p', 2)], [stroke('1', 'p')]),
+      sources: { [HASH]: await source.save() },
+      options: ALL,
+    })
+    expect(bytes.length).toBeGreaterThan(10_000)
+    expect(bytes.length).toBeLessThan(20_000)
+  })
+
   it('refuses to write an empty PDF', async () => {
     await expect(run(board([]), {})).rejects.toMatchObject({ code: 'empty' })
   })
