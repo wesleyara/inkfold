@@ -53,11 +53,11 @@ describe('changelog', () => {
     expect(() => rollChangelog(empty, '0.2.1', '2026-02-03', '')).toThrow(/Nothing/)
   })
 
-  it('merges generated entries with the manual ones', () => {
-    const rolled = rollChangelog(CHANGELOG, '0.2.0', '2026-02-02', '### Fixed\n- **auth:** x')
-    expect(changelogNotes(rolled, '0.2.0')).toBe(
-      '### Added\n- Something new.\n\n### Fixed\n- **auth:** x',
-    )
+  it('uses the commit entries only when nothing was written under Unreleased', () => {
+    const generated = changelogFromCommits(['feat: add something new', 'fix(auth): x'])
+    const rolled = rollChangelog(CHANGELOG, '0.2.0', '2026-02-02', generated)
+    // The commits describe the same work as the hand-written entry, which is not repeated.
+    expect(changelogNotes(rolled, '0.2.0')).toBe('### Added\n- Something new.')
     const onlyGenerated = rollChangelog(rolled, '0.2.1', '2026-02-03', '### Added\n- y')
     expect(changelogNotes(onlyGenerated, '0.2.1')).toBe('### Added\n- y')
     expect(onlyGenerated).toContain('## [0.2.0] - 2026-02-02')
@@ -83,9 +83,10 @@ describe('mergeSections', () => {
     expect(mergeSections('Intro.', '', '### Added\n- a')).toBe('Intro.\n\n### Added\n- a')
   })
 
-  it('rolls manual and generated entries into one section per title', () => {
-    const rolled = rollChangelog(CHANGELOG, '0.2.0', '2026-02-02', '### Added\n- from commit')
-    expect(changelogNotes(rolled, '0.2.0')).toBe('### Added\n- Something new.\n- from commit')
+  it('rolls hand-written sections with the same title into one', () => {
+    const repeated = CHANGELOG.replace('- Something new.', '- a\n\n### Added\n- b')
+    const rolled = rollChangelog(repeated, '0.2.0', '2026-02-02')
+    expect(changelogNotes(rolled, '0.2.0')).toBe('### Added\n- a\n- b')
   })
 })
 
