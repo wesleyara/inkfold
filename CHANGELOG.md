@@ -4,6 +4,8 @@ All notable changes to Inkfold. The project follows [semantic versioning](https:
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-14
+
 ### Added
 
 - add the `.inkfold` notebook format: new, open, save, save as and autosave, keeping only the PDF
