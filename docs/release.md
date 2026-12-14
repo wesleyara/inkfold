@@ -77,6 +77,11 @@ Only the license and metadata tags matter here. These are expected and left as t
 
 The AppStream page has no screenshots yet.
 
+A software center that opens a `.deb` file **before it is installed** reads it through PackageKit,
+whose apt backend always reports the license as unknown and reads neither the AppStream file nor its
+releases and age rating. Check the app page after installing the package. A removed but not purged
+older install of the same version also hides the new description (`sudo apt purge inkfold`).
+
 ## Code signing (Windows)
 
 **Decision: the Windows installer is not signed for now.** Windows SmartScreen shows "Windows
