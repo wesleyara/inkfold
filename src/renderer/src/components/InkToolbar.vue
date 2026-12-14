@@ -1,12 +1,24 @@
 <script setup lang="ts">
 /** The floating drawing tools: which tool is active, its color and width, and the eraser. */
-import { Eraser, Hand, Highlighter, PenLine, SlidersHorizontal } from 'lucide-vue-next'
+import {
+  ClipboardPaste,
+  Copy,
+  Eraser,
+  Hand,
+  Highlighter,
+  Lasso,
+  PenLine,
+  SlidersHorizontal,
+  SquareDashed,
+  Trash2,
+} from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   Button,
   ColorInput,
   ColorSwatchGroup,
+  IconButton,
   Popover,
   SizePresetGroup,
   Slider,
@@ -17,11 +29,13 @@ import {
 } from '@/components/ui'
 import type { EraserMode } from '@shared/ink'
 import { SHORTCUTS } from '@/lib/shortcuts'
-import { INK_COLORS, useInkStore, WIDTHS, type Tool } from '@/stores/ink'
+import { INK_COLORS, useInkStore, WIDTHS, type LassoMode, type Tool } from '@/stores/ink'
+import { useSelectionStore } from '@/stores/selection'
 import StrokeEraserIcon from './StrokeEraserIcon.vue'
 
 const { t } = useI18n()
 const ink = useInkStore()
+const selection = useSelectionStore()
 const open = ref(false)
 
 const eraserModes = computed(() =>
@@ -32,6 +46,15 @@ const eraserModes = computed(() =>
   })),
 )
 const eraser = computed(() => eraserModes.value.find((mode) => mode.value === ink.eraserMode)!)
+
+const lassoModes = computed(() =>
+  (['free', 'rect'] as const).map((mode) => ({
+    value: mode,
+    label: t(`ink.lasso_${mode}`),
+    icon: mode === 'free' ? Lasso : SquareDashed,
+  })),
+)
+const lasso = computed(() => lassoModes.value.find((mode) => mode.value === ink.lassoMode)!)
 
 const tools = computed(() => [
   { value: 'pen' as Tool, label: t('ink.tool_pen'), icon: PenLine, shortcut: 'P' },
@@ -50,6 +73,17 @@ const tools = computed(() => [
       label: t('ink.eraserMode'),
       selected: ink.eraserMode,
       options: eraserModes.value,
+    },
+  },
+  {
+    value: 'lasso' as Tool,
+    label: lasso.value.label,
+    icon: lasso.value.icon,
+    shortcut: SHORTCUTS.lasso,
+    variants: {
+      label: t('ink.lassoShape'),
+      selected: ink.lassoMode,
+      options: lassoModes.value,
     },
   },
   { value: 'hand' as Tool, label: t('ink.tool_hand'), icon: Hand },
@@ -87,9 +121,28 @@ const title = computed(() =>
   ink.tool === 'eraser' ? eraser.value.label : t(`ink.tool_${ink.tool}`),
 )
 
-function setVariant(_tool: Tool, mode: string): void {
-  ink.eraserMode = mode as EraserMode
+function setVariant(tool: Tool, mode: string): void {
+  if (tool === 'lasso') ink.lassoMode = mode as LassoMode
+  else ink.eraserMode = mode as EraserMode
 }
+
+/** A selection of highlighter ink only is recolored from the highlighter colors. */
+const selectionPalette = computed(() => {
+  const marker = selection.strokes.every((s) => s.tool === 'highlighter')
+  return INK_COLORS[marker ? 'highlighter' : 'pen'].map(({ id, color }) => ({
+    color,
+    label: t(`ink.color_${id}`),
+  }))
+})
+
+/** The color the whole selection has, or none marked when it has several. */
+const selectionColor = computed({
+  get: () => {
+    const colors = new Set(selection.strokes.map((s) => s.color.slice(0, 7).toLowerCase()))
+    return colors.size === 1 ? [...colors][0]! : ''
+  },
+  set: (value: string) => selection.recolor(value),
+})
 
 const eraserSizes = computed(() =>
   WIDTHS.eraser.presets.map(({ id, width }) => ({ value: width, label: t(`ink.width_${id}`) })),
@@ -119,13 +172,52 @@ const eraserSizes = computed(() =>
         size="sm"
       />
     </template>
+    <template v-if="ink.tool === 'lasso'">
+      <template v-if="selection.hasSelection">
+        <ToolSeparator />
+        <ColorSwatchGroup
+          v-model="selectionColor"
+          :options="selectionPalette"
+          :label="t('ink.selectionColor')"
+          size="sm"
+        />
+      </template>
+      <ToolSeparator />
+      <IconButton
+        size="sm"
+        :label="t('ink.copy')"
+        :shortcut="SHORTCUTS.copy"
+        :disabled="!selection.hasSelection"
+        @click="selection.copy()"
+      >
+        <Copy />
+      </IconButton>
+      <IconButton
+        size="sm"
+        :label="t('ink.paste')"
+        :shortcut="SHORTCUTS.paste"
+        :disabled="!selection.canPaste"
+        @click="selection.paste()"
+      >
+        <ClipboardPaste />
+      </IconButton>
+      <IconButton
+        size="sm"
+        :label="t('ink.deleteSelection')"
+        :shortcut="SHORTCUTS.deleteSelection"
+        :disabled="!selection.hasSelection"
+        @click="selection.remove()"
+      >
+        <Trash2 />
+      </IconButton>
+    </template>
     <ToolSeparator />
     <Popover v-model:open="open" :label="t('ink.options')">
       <template #trigger>
         <Button
           size="sm"
           variant="ghost"
-          :disabled="ink.tool === 'hand'"
+          :disabled="ink.tool === 'hand' || ink.tool === 'lasso'"
           :aria-label="t('ink.options')"
           :title="t('ink.options')"
         >

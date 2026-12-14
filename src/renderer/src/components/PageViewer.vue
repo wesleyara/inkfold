@@ -62,6 +62,7 @@ import { useViewerStore, type ViewMode, type ZoomMode } from '@/stores/viewer'
 import InkLayer from './InkLayer.vue'
 import InkToolbar from './InkToolbar.vue'
 import PageCanvas from './PageCanvas.vue'
+import SelectionOverlay from './SelectionOverlay.vue'
 
 const { t } = useI18n()
 const notebook = useNotebookStore()
@@ -107,7 +108,7 @@ const layout = computed<ViewerLayout>(() =>
 )
 
 const NO_STROKES: StrokeObject[] = []
-/** The page being erased, as it would look if the gesture ended now. */
+/** The page being erased or rearranged, as it would look if the gesture ended now. */
 const erasing = shallowRef<{ page: string; strokes: StrokeObject[] } | null>(null)
 
 function preview(page: string, strokes: StrokeObject[] | null): void {
@@ -606,6 +607,13 @@ defineExpose({ zoomTo, goToPage })
             :height="item.rect.height"
             :panning="spaceHeld"
             @preview="preview(item.page.id, $event)"
+          />
+          <SelectionOverlay
+            :page="item.page"
+            :strokes="item.shown"
+            :size="item.size"
+            :width="item.rect.width"
+            :height="item.rect.height"
           />
         </div>
       </div>

@@ -32,6 +32,8 @@ All notable changes to Inkfold. The project follows [semantic versioning](https:
   dialog
 - make exported PDFs much smaller with no visible change, and stop links from bringing pages that
   were not exported into the file
+- select ink with a freeform or rectangle lasso (L, Shift+L) to move, resize, recolor or delete it,
+  and copy, cut and paste it across pages, all undoable
 
 ### Fixed
 

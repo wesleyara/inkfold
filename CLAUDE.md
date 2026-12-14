@@ -215,3 +215,16 @@ e2e spec. See the `testing` skill.
   does not acknowledge within 5 s is closed anyway. E2E tests destroy the windows on teardown to
   skip the dialog. See
   [docs/architecture.md](docs/architecture.md#closing-the-window).
+- **Lasso (F2):** tool `lasso` (L; Shift+L switches freeform / rectangle, also a toolbar variant).
+  Pure `src/shared/lasso.ts`: hit test (a stroke is selected when at least half of its points are
+  inside; a tap takes the topmost stroke), box and resize handles (corners keep proportions, sides
+  stretch one axis, never off the page; a handle only wins when closer than the box's middle),
+  `transformStrokes` (width follows the mean scale), recolor (highlighter keeps its alpha) and
+  `placeStrokes` (paste keeps the on-screen orientation across rotations). `InkLayer.vue` draws the
+  path and moves / resizes with a live preview; `SelectionOverlay.vue` only draws the box.
+  `stores/selection.ts` holds the selection of one page (it must outlive virtualized pages) and the
+  clipboard (in memory, survives switching notebooks, not the system clipboard); changing tool or
+  notebook clears the selection. Every change is one undo entry through `editStrokes` /
+  `addStrokes`. Keys: Mod+C / X / V, Delete, Escape, bound only while there is something to act on.
+  Only strokes have geometry so far: new object kinds (cards F2) need bounds and transforms to be
+  selectable. No file format change.

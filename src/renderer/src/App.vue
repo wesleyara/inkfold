@@ -14,11 +14,13 @@ import { matchesShortcut } from './lib/shortcut'
 import { SHORTCUTS } from './lib/shortcuts'
 import { useInkStore } from './stores/ink'
 import { useNotebookStore } from './stores/notebook'
+import { useSelectionStore } from './stores/selection'
 
 useTheme()
 const { t } = useI18n()
 const notebook = useNotebookStore()
 const ink = useInkStore()
+const selection = useSelectionStore()
 const { prompting, saving, save: saveAndClose, discard, cancel: keepOpen } = useUnsavedGuard()
 const { open: preferencesOpen, show: showPreferences } = usePreferencesDialog()
 
@@ -44,6 +46,8 @@ const isTextField = (target: EventTarget | null): boolean =>
 
 /** File and edit shortcuts, available on every screen. */
 function onKeydown(event: KeyboardEvent): void {
+  // Taken by what has the focus (Delete on a thumbnail deletes the page, not the selected ink).
+  if (event.defaultPrevented) return
   // The dialog decides about the notebook as it is now: no edits or file commands under it.
   if (prompting.value || preferencesOpen.value) return
   const defaultName = t('notebook.defaultFileName')
@@ -69,7 +73,22 @@ function onKeydown(event: KeyboardEvent): void {
           [SHORTCUTS.highlighter, () => (ink.tool = 'highlighter')],
           [SHORTCUTS.eraser, () => (ink.tool = 'eraser')],
           [SHORTCUTS.eraserType, () => ink.toggleEraserMode()],
+          [SHORTCUTS.lasso, () => (ink.tool = 'lasso')],
+          [SHORTCUTS.lassoShape, () => ink.toggleLassoMode()],
         ] satisfies [string, () => unknown][])
+      : []),
+    // Without a selection these keys keep whatever else they do.
+    ...(editing && selection.hasSelection
+      ? ([
+          [SHORTCUTS.copy, () => selection.copy()],
+          [SHORTCUTS.cut, () => selection.cut()],
+          [SHORTCUTS.deleteSelection, () => selection.remove()],
+          ['Backspace', () => selection.remove()],
+          [SHORTCUTS.deselect, () => selection.clear()],
+        ] satisfies [string, () => unknown][])
+      : []),
+    ...(editing && selection.canPaste
+      ? ([[SHORTCUTS.paste, () => selection.paste()]] satisfies [string, () => unknown][])
       : []),
   ]
   const match = actions.find(([shortcut]) => matchesShortcut(event, shortcut))

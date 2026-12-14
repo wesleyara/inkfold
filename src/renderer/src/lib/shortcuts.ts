@@ -21,6 +21,13 @@ export const SHORTCUTS = {
   highlighter: 'H',
   eraser: 'E',
   eraserType: 'Shift+E',
+  lasso: 'L',
+  lassoShape: 'Shift+L',
+  copy: 'Mod+C',
+  cut: 'Mod+X',
+  paste: 'Mod+V',
+  deleteSelection: 'Delete',
+  deselect: 'Escape',
 } as const
 
 export interface ShortcutEntry {
@@ -50,7 +57,15 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
   },
   {
     id: 'edit',
-    items: [entry('undo', S.undo), entry('redo', S.redo, S.redoAlt)],
+    items: [
+      entry('undo', S.undo),
+      entry('redo', S.redo, S.redoAlt),
+      entry('copy', S.copy),
+      entry('cut', S.cut),
+      entry('paste', S.paste),
+      entry('deleteSelection', S.deleteSelection),
+      entry('deselect', S.deselect),
+    ],
   },
   {
     id: 'tools',
@@ -59,6 +74,8 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
       entry('highlighter', S.highlighter),
       entry('eraser', S.eraser),
       entry('eraserType', S.eraserType),
+      entry('lasso', S.lasso),
+      entry('lassoShape', S.lassoShape),
     ],
   },
   {

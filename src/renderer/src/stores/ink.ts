@@ -11,6 +11,9 @@ import type { Tool } from '@shared/input'
 /** `hand` drags the page around instead of drawing. */
 export type { Tool }
 
+/** The lasso follows the pen (`free`) or drags out a rectangle (`rect`). */
+export type LassoMode = 'free' | 'rect'
+
 export interface InkSettings {
   color: string
   /** In page points. */
@@ -61,6 +64,7 @@ export interface InkPreferences {
   eraserMode: EraserMode
   /** Eraser diameter in page points. */
   eraserSize: number
+  lassoMode: LassoMode
   /** Whether the pen's pressure changes the line width. */
   pressure: boolean
 }
@@ -73,6 +77,7 @@ export const DEFAULT_INK_PREFERENCES: InkPreferences = {
   highlighter: { color: '#ffe066', width: 14 },
   eraserMode: 'area',
   eraserSize: 16,
+  lassoMode: 'free',
   pressure: true,
 }
 
@@ -100,7 +105,11 @@ export function parseInkPreferences(raw: unknown): InkPreferences {
   const tool = o['tool']
   return {
     tool:
-      tool === 'pen' || tool === 'highlighter' || tool === 'eraser' || tool === 'hand'
+      tool === 'pen' ||
+      tool === 'highlighter' ||
+      tool === 'eraser' ||
+      tool === 'lasso' ||
+      tool === 'hand'
         ? tool
         : d.tool,
     pen: settings(o['pen'], 'pen'),
@@ -108,6 +117,8 @@ export function parseInkPreferences(raw: unknown): InkPreferences {
     eraserMode:
       o['eraserMode'] === 'area' || o['eraserMode'] === 'stroke' ? o['eraserMode'] : d.eraserMode,
     eraserSize: width(o['eraserSize'], WIDTHS.eraser, d.eraserSize),
+    lassoMode:
+      o['lassoMode'] === 'rect' || o['lassoMode'] === 'free' ? o['lassoMode'] : d.lassoMode,
     pressure: typeof o['pressure'] === 'boolean' ? o['pressure'] : d.pressure,
   }
 }
@@ -128,8 +139,9 @@ export const useInkStore = defineStore('ink', () => {
   const eraserMode = ref<EraserMode>(saved.eraserMode)
   const eraserSize = ref(saved.eraserSize)
   const pressure = ref(saved.pressure)
+  const lassoMode = ref<LassoMode>(saved.lassoMode)
 
-  watch([tool, pen, highlighter, eraserMode, eraserSize, pressure], () => {
+  watch([tool, pen, highlighter, eraserMode, eraserSize, pressure, lassoMode], () => {
     const prefs: InkPreferences = {
       tool: tool.value,
       pen: { ...pen },
@@ -137,6 +149,7 @@ export const useInkStore = defineStore('ink', () => {
       eraserMode: eraserMode.value,
       eraserSize: eraserSize.value,
       pressure: pressure.value,
+      lassoMode: lassoMode.value,
     }
     try {
       localStorage.setItem(INK_STORAGE_KEY, JSON.stringify(prefs))
@@ -166,6 +179,12 @@ export const useInkStore = defineStore('ink', () => {
     tool.value = 'eraser'
   }
 
+  /** Switches to the other lasso shape, picking up the lasso. */
+  function toggleLassoMode(): void {
+    lassoMode.value = lassoMode.value === 'free' ? 'rect' : 'free'
+    tool.value = 'lasso'
+  }
+
   return {
     tool,
     pen,
@@ -173,6 +192,8 @@ export const useInkStore = defineStore('ink', () => {
     eraserMode,
     eraserSize,
     pressure,
+    lassoMode,
+    toggleLassoMode,
     toggleEraser,
     toggleEraserMode,
   }

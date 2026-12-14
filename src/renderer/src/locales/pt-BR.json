@@ -200,7 +200,15 @@
     "color_yellow": "Amarelo",
     "color_blue": "Azul",
     "color_pink": "Rosa",
-    "color_orange": "Laranja"
+    "color_orange": "Laranja",
+    "tool_lasso": "Laço",
+    "lassoShape": "Formato da seleção",
+    "lasso_free": "Laço livre",
+    "lasso_rect": "Seleção retangular",
+    "selectionColor": "Cor da seleção",
+    "copy": "Copiar seleção",
+    "paste": "Colar",
+    "deleteSelection": "Excluir seleção"
   },
   "preferences": {
     "title": "Preferências",
@@ -260,7 +268,14 @@
     "moveUp": "Mover página para cima (nas miniaturas)",
     "moveDown": "Mover página para baixo (nas miniaturas)",
     "deletePages": "Apagar páginas (nas miniaturas)",
-    "selectAll": "Selecionar todas as páginas (nas miniaturas)"
+    "selectAll": "Selecionar todas as páginas (nas miniaturas)",
+    "copy": "Copiar traços selecionados",
+    "cut": "Recortar traços selecionados",
+    "paste": "Colar traços",
+    "deleteSelection": "Excluir traços selecionados",
+    "deselect": "Limpar a seleção",
+    "lasso": "Laço",
+    "lassoShape": "Alternar formato da seleção"
   },
   "pen": {
     "myPen": "Minha caneta",

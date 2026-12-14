@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { StrokeObject } from '@shared/notebook'
-import { drawInk, pageTransform, rotatedSize, toPagePoint } from './page-canvas'
+import { drawInk, fromPagePoint, pageTransform, rotatedSize, toPagePoint } from './page-canvas'
 
 /** Applies the recorded translate/rotate calls to a point, like a canvas would. */
 function recorder() {
@@ -65,6 +65,19 @@ describe('toPagePoint', () => {
 
   it('keeps points inside the page', () => {
     expect(toPagePoint(-10, 999, [100, 200], 0, 100, 200)).toEqual([0, 200])
+  })
+})
+
+describe('fromPagePoint', () => {
+  it.each([0, 90, 180, 270])('lands where pageTransform draws, turned %i degrees', (rotation) => {
+    const size: [number, number] = [100, 200]
+    const [shownWidth, shownHeight] = rotatedSize(size, rotation)
+    const r = recorder()
+    const scale = pageTransform(r.ctx, size, rotation, shownWidth * 3, shownHeight * 3)
+    const [x, y] = r.apply([20 * scale, 50 * scale])
+    const [px, py] = fromPagePoint([20, 50], size, rotation, shownWidth * 3, shownHeight * 3)
+    expect(px).toBeCloseTo(x, 2)
+    expect(py).toBeCloseTo(y, 2)
   })
 })
 
