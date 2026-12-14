@@ -1,9 +1,10 @@
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { strFromU8, unzipSync } from 'fflate'
 import { fixture, launchApp, type LaunchedApp } from './app'
+import { dragAbove } from './pointer'
 
 let launched: LaunchedApp
 let dir: string
@@ -42,18 +43,6 @@ const thumb = (window: Page, n: number) =>
 /** Page ids in the order the strip shows them. */
 async function order(window: Page): Promise<string[]> {
   return thumbs(window).evaluateAll((els) => els.map((el) => el.getAttribute('data-page-id')!))
-}
-
-/** Drags `source` with the mouse and drops it just above `target` (before that page). */
-async function dragAbove(window: Page, source: Locator, target: Locator): Promise<void> {
-  const from = (await source.boundingBox())!
-  const to = (await target.boundingBox())!
-  await window.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
-  await window.mouse.down()
-  await window.mouse.move(from.x + from.width / 2, from.y + from.height / 2 + 12, { steps: 3 })
-  await window.mouse.move(to.x + to.width / 2, to.y + 8, { steps: 8 })
-  await expect(window.getByTestId('drop-indicator')).toHaveCount(1)
-  await window.mouse.up()
 }
 
 test('reorders pages by dragging, and the order survives saving and reopening', async () => {
