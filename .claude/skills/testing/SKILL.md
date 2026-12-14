@@ -18,6 +18,8 @@ user-visible flow also gets an **e2e** spec.
 
 - Specs in `tests/e2e/*.spec.ts`; use `launchApp()` from `tests/e2e/app.ts` (isolated userData,
   closes and cleans up). Query by role and accessible name, as a user would.
+- `tests/e2e/pointer.ts` has the shared gestures: `penOn` (pen events with side buttons and pressure)
+  and `dragAbove` (reorder thumbnails). `mvp-flow.spec.ts` covers the main use case end to end.
 - `pnpm test:e2e` builds first; set `E2E_BUILT=1` to reuse `out/`. Traces are kept on failure.
 - On Linux `scripts/e2e.mjs` runs them inside a virtual display (`xvfb-run`), so no window shows
   and the real mouse cannot disturb a test; `E2E_HEADED=1` shows them. CI adds `--no-sandbox`.

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { launchApp, type LaunchedApp } from './app'
+import { MIDDLE, penOn, RIGHT, TIP } from './pointer'
 
 let launched: LaunchedApp
 
@@ -13,34 +14,6 @@ test.beforeEach(async () => {
 test.afterEach(async () => {
   await launched.close()
 })
-
-/** Bits of `PointerEvent.buttons`. */
-const TIP = 1
-const RIGHT = 2
-const MIDDLE = 4
-
-type Button = 'none' | 'left' | 'right' | 'middle'
-
-/** Sends pen events with any button, which `page.mouse` cannot do. */
-async function penOn(window: Page) {
-  const session = await window.context().newCDPSession(window)
-  return (
-    type: 'mousePressed' | 'mouseMoved' | 'mouseReleased',
-    x: number,
-    y: number,
-    button: Button,
-    buttons: number,
-  ) =>
-    session.send('Input.dispatchMouseEvent', {
-      type,
-      x,
-      y,
-      button,
-      buttons,
-      clickCount: type === 'mouseMoved' ? 0 : 1,
-      pointerType: 'pen',
-    })
-}
 
 async function choose(window: Page, field: string, option: string): Promise<void> {
   await window.getByRole('combobox', { name: field, exact: true }).click()
