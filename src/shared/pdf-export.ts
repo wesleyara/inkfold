@@ -21,6 +21,7 @@ import {
   type PDFEmbeddedPage,
   type PDFOperator,
   type PDFPage,
+  type PDFRef,
 } from 'pdf-lib'
 import { highlighterBlend, outlinePath, strokeOutline, type Point } from './ink'
 import {
@@ -31,6 +32,8 @@ import {
   type StrokeObject,
 } from './notebook'
 import { parseHex } from './page-template'
+import { attachLinks, detachLinks } from './pdf-links'
+import { dropUnusedXObjects } from './pdf-resources'
 import { drawTemplateOnPdfPage } from './page-template-pdf'
 
 export interface ExportOptions {
@@ -262,8 +265,16 @@ async function copySourcePages(
     let result: PDFPage[]
     try {
       const indices = wanted.map((w) => w.sourceIndex)
+      detachLinks(document, indices)
+      dropUnusedXObjects(document, indices)
       dropOtherPages(document, indices)
       result = await target.copyPages(document, indices)
+      // A page exported twice is reached through its first copy.
+      const targets = new Map<number, PDFRef>()
+      result.forEach((page, i) => {
+        if (!targets.has(indices[i]!)) targets.set(indices[i]!, page.ref)
+      })
+      attachLinks(result, targets)
     } catch {
       throw new ExportError('source', source.name)
     }

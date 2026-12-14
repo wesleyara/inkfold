@@ -8,7 +8,9 @@ import {
   PDFDict,
   PDFDocument,
   PDFName,
+  PDFPageLeaf,
   PDFRawStream,
+  PDFString,
 } from 'pdf-lib'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { describe, expect, it } from 'vitest'
@@ -326,6 +328,111 @@ describe('exportPdf', () => {
       .enumerateIndirectObjects()
       .filter(([, object]) => object.toString().includes('0 0 300 500'))
     expect(leftOut).toEqual([])
+  })
+
+  /**
+   * Three pages; the first has a link to the second in each way a PDF can write one, plus one to
+   * the third.
+   */
+  async function linkedPdf(): Promise<Uint8Array> {
+    const source = await PDFDocument.create()
+    const [first, second, third] = [1, 2, 3].map((n) => source.addPage([100 * n, 500]))
+    const { context } = source
+    const fit = (page: typeof first) => context.obj([page!.ref, 'Fit'])
+    source.catalog.set(PDFName.of('Dests'), context.obj({ old: { D: fit(second) } }))
+    const leaf = context.register(context.obj({ Names: [PDFString.of('chapter'), fit(second)] }))
+    source.catalog.set(PDFName.of('Names'), context.obj({ Dests: { Kids: [leaf] } }))
+    const action = context.register(context.obj({ S: 'GoTo', D: fit(second) }))
+    const links = [
+      { Dest: fit(second) },
+      { A: action },
+      { A: action },
+      { Dest: PDFName.of('old') },
+      { A: { S: 'GoTo', D: PDFString.of('chapter') } },
+      { Dest: fit(third) },
+    ].map((link) =>
+      context.register(
+        context.obj({ Type: 'Annot', Subtype: 'Link', Rect: [0, 0, 10, 10], ...link }),
+      ),
+    )
+    first!.node.set(PDFName.of('Annots'), context.obj(links))
+    return source.save()
+  }
+
+  /** Where pdf.js says the links of a page lead: a page index, or `null` for nowhere. */
+  async function linkTargets(bytes: Uint8Array, page: number): Promise<(number | null)[]> {
+    const loading = getDocument({ data: bytes.slice() })
+    const pdf = await loading.promise
+    const annotations = await (await pdf.getPage(page)).getAnnotations()
+    const targets = await Promise.all(
+      annotations.map(async ({ dest }) => {
+        const ref = Array.isArray(dest) ? dest[0] : null
+        return ref ? await pdf.getPageIndex(ref).catch(() => null) : null
+      }),
+    )
+    await loading.destroy()
+    return targets
+  }
+
+  it('keeps links between exported pages, however they are written', async () => {
+    const sources = { [HASH]: await linkedPdf() }
+    // The target comes before the linking page, and twice: links lead to its first copy.
+    const bytes = await exportPdf({
+      board: board([blank('b'), pdfPage('two', 2), pdfPage('one', 1), pdfPage('again', 2)]),
+      sources,
+      options: ALL,
+    })
+    expect(await linkTargets(bytes, 3)).toEqual([1, 1, 1, 1, 1, null])
+    // No loose copy of the target page is left in the file.
+    const doc = await PDFDocument.load(bytes)
+    const pages = doc.context
+      .enumerateIndirectObjects()
+      .filter(([, object]) => object instanceof PDFPageLeaf)
+    expect(pages).toHaveLength(4)
+  })
+
+  it('leaves a link to a page that was not exported dead', async () => {
+    const bytes = await exportPdf({
+      board: board([pdfPage('one', 1)]),
+      sources: { [HASH]: await linkedPdf() },
+      options: ALL,
+    })
+    expect(await linkTargets(bytes, 1)).toEqual([null, null, null, null, null, null])
+  })
+
+  it('leaves out the images that no exported page uses from shared resources', async () => {
+    const source = await PDFDocument.create()
+    const { context } = source
+    const images = [1, 2, 3].map(() =>
+      context.register(
+        context.stream(new Uint8Array(10_000), {
+          Type: 'XObject',
+          Subtype: 'Image',
+          Width: 100,
+          Height: 100,
+          ColorSpace: 'DeviceGray',
+          BitsPerComponent: 8,
+        }),
+      ),
+    )
+    const shared = context.register(
+      context.obj({ XObject: { Im0: images[0]!, Im1: images[1]!, Im2: images[2]! } }),
+    )
+    images.forEach((_, n) => {
+      const page = source.addPage([100, 100])
+      page.node.set(PDFName.of('Resources'), shared)
+      page.node.set(
+        PDFName.of('Contents'),
+        context.register(context.stream(`q 90 0 0 90 0 0 cm /Im${n} Do Q`)),
+      )
+    })
+    const bytes = await exportPdf({
+      board: board([pdfPage('p', 2)], [stroke('1', 'p')]),
+      sources: { [HASH]: await source.save() },
+      options: ALL,
+    })
+    expect(bytes.length).toBeGreaterThan(10_000)
+    expect(bytes.length).toBeLessThan(20_000)
   })
 
   it('refuses to write an empty PDF', async () => {
