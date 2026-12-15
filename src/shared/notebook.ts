@@ -173,6 +173,39 @@ export interface MarkdownObject {
 
 export const MARKDOWN_KINDS: readonly MarkdownObject['kind'][] = ['block', 'formula', 'page']
 
+/** Objects that are a box of content placed on a page and drawn under the ink: crops and pictures. */
+export type PlacedObject = CropObject | ImageObject
+
+/** Picture formats an `ImageObject` can hold. */
+export type ImageMime = 'image/png' | 'image/jpeg' | 'image/webp' | 'image/svg+xml'
+
+export const IMAGE_MIMES: readonly ImageMime[] = [
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/svg+xml',
+]
+
+/**
+ * A picture placed on a page. The bytes are not in `board.json`: they are the archive entry
+ * `assets/<asset>`, shared by every image with the same hash. `x`, `y`, `width` and `height` are the
+ * box as it shows on the page; `rotation` turns the picture inside it by quarter turns.
+ */
+export interface ImageObject {
+  id: string
+  type: 'image'
+  page: string
+  /** SHA-256 of the picture bytes, lowercase hex. Also the name of the entry in `assets/`. */
+  asset: string
+  mime: ImageMime
+  x: number
+  y: number
+  width: number
+  height: number
+  /** Clockwise quarter turns of the picture, in degrees. 0 when omitted. */
+  rotation?: PageRotation
+}
+
 /**
  * Objects of kinds this build does not know yet are kept as they are, so a file edited by a
  * newer release (same schema version) does not lose them when saved again.
@@ -185,7 +218,13 @@ export interface UnknownObject {
 }
 
 export type NotebookObject =
-  StrokeObject | ShapeObject | TextObject | CropObject | MarkdownObject | UnknownObject
+  | StrokeObject
+  | ShapeObject
+  | TextObject
+  | CropObject
+  | MarkdownObject
+  | ImageObject
+  | UnknownObject
 
 export interface NotebookTag {
   id: string
@@ -232,6 +271,10 @@ export function isCrop(object: NotebookObject): object is CropObject {
 
 export function isMarkdown(object: NotebookObject): object is MarkdownObject {
   return object.type === 'markdown'
+}
+
+export function isImage(object: NotebookObject): object is ImageObject {
+  return object.type === 'image'
 }
 
 export function isMark(object: NotebookObject): object is MarkObject {
@@ -582,6 +625,40 @@ function parseMarkdown(o: Json, id: string, page: string, where: string): Markdo
   }
 }
 
+function parseImage(o: Json, id: string, page: string, where: string): ImageObject {
+  if (typeof o['asset'] !== 'string' || !HASH_RE.test(o['asset'])) {
+    throw corrupt(`${where}.asset must be a SHA-256 hex digest`)
+  }
+  if (!IMAGE_MIMES.includes(o['mime'] as ImageMime)) {
+    throw corrupt(`${where}.mime is not a supported picture type`)
+  }
+  if (!isFiniteNumber(o['x']) || !isFiniteNumber(o['y'])) {
+    throw corrupt(`${where}.x and ${where}.y must be numbers`)
+  }
+  if (
+    !isFiniteNumber(o['width']) ||
+    o['width'] <= 0 ||
+    !isFiniteNumber(o['height']) ||
+    o['height'] <= 0
+  ) {
+    throw corrupt(`${where}.width and ${where}.height must be positive numbers`)
+  }
+  const rotation = o['rotation'] ?? 0
+  if (!isRotation(rotation)) throw corrupt(`${where}.rotation must be 0, 90, 180 or 270`)
+  return {
+    id,
+    type: 'image',
+    page,
+    asset: o['asset'],
+    mime: o['mime'] as ImageMime,
+    x: o['x'],
+    y: o['y'],
+    width: o['width'],
+    height: o['height'],
+    ...(rotation === 0 ? {} : { rotation }),
+  }
+}
+
 function parseObject(
   raw: unknown,
   where: string,
@@ -601,6 +678,7 @@ function parseObject(
   if (o['type'] === 'text') return parseText(o, id, page, where)
   if (o['type'] === 'crop') return parseCrop(o, id, page, where, sources)
   if (o['type'] === 'markdown') return parseMarkdown(o, id, page, where)
+  if (o['type'] === 'image') return parseImage(o, id, page, where)
   return { ...o, id, type: o['type'], page }
 }
 

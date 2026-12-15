@@ -8,6 +8,9 @@ All notable changes to Inkfold. The project follows [semantic versioning](https:
 
 - crop a region of a PDF page (C) and paste it on any page as vectors, sharp at any zoom and in the
   exported PDF; move, resize and delete it with the lasso
+- pictures on the page (PNG, JPEG, WebP, SVG): insert from a file, paste from the clipboard or drop
+  them on the notebook; move, resize, rotate, copy and delete them like other objects; they are
+  stored once in the `.inkfold` file and drawn in the exported PDF
 
 ## [1.0.0] - 2026-12-14
 

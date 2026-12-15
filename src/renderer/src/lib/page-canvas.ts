@@ -7,7 +7,8 @@
 import { toRaw } from 'vue'
 import { highlighterBlend, outlinePath, strokeOutline, type Point } from '@shared/ink'
 import { shapePath } from '@shared/marks'
-import type { MarkObject, PageRotation, StrokeObject } from '@shared/notebook'
+import { imageMatrix } from '@shared/image'
+import type { ImageObject, MarkObject, PageRotation, StrokeObject } from '@shared/notebook'
 import type { PageSize } from '@shared/page-template'
 import { BASELINE, FONT_STACKS, textLayout } from '@shared/text'
 
@@ -211,4 +212,23 @@ export function drawMarks(ctx: MarkContext, marks: readonly MarkObject[], scale:
       )
     })
   }
+}
+
+/**
+ * Draws a picture into the box of its image object. `ctx` is set up with `pageTransform`, so the
+ * box is in page points; `scale` is the pixels per point it returned.
+ */
+export function drawImageObject(
+  ctx: CanvasRenderingContext2D,
+  image: ImageObject,
+  picture: CanvasImageSource,
+  natural: readonly [number, number],
+  scale: number,
+): void {
+  const [a, b, c, d, e, f] = imageMatrix(image, natural)
+  ctx.save()
+  ctx.transform(a * scale, b * scale, c * scale, d * scale, e * scale, f * scale)
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(picture, 0, 0, natural[0], natural[1])
+  ctx.restore()
 }

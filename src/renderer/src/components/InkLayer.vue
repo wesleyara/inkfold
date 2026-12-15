@@ -41,7 +41,7 @@ import { cropOf, regionFromCorners } from '@shared/crop'
 import { boxFromCorners } from '@shared/markdown-block'
 import { dragPoints, hitsMark } from '@shared/marks'
 import type {
-  CropObject,
+  PlacedObject,
   MarkdownObject,
   MarkObject,
   NotebookPage,
@@ -76,7 +76,7 @@ const props = defineProps<{
   /** The page's shapes and text boxes, as saved. */
   marks: readonly MarkObject[]
   /** The page's cropped regions, as saved. */
-  crops: readonly CropObject[]
+  crops: readonly PlacedObject[]
   /** The page's Markdown blocks, as saved. */
   blocks: readonly MarkdownObject[]
   /** Unrotated size in points; `null` while a PDF page is loading (nothing can be drawn yet). */
@@ -92,7 +92,7 @@ const props = defineProps<{
 export interface InkPreview {
   strokes: StrokeObject[]
   marks: MarkObject[]
-  crops: CropObject[]
+  crops: PlacedObject[]
   blocks: MarkdownObject[]
 }
 

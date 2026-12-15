@@ -10,6 +10,8 @@ import {
   Crop,
   MousePointer2,
   NotebookText,
+  RotateCcw,
+  RotateCw,
   Sigma,
   SquareDashed,
   Highlighter,
@@ -228,7 +230,9 @@ const selectionColor = computed({
   get: () => {
     const colors = new Set(
       selection.objects.flatMap((s) =>
-        s.type === 'crop' || s.type === 'markdown' ? [] : [s.color.slice(0, 7).toLowerCase()],
+        s.type === 'crop' || s.type === 'markdown' || s.type === 'image'
+          ? []
+          : [s.color.slice(0, 7).toLowerCase()],
       ),
     )
     return colors.size === 1 ? [...colors][0]! : ''
@@ -385,6 +389,24 @@ const eraserSizes = computed(() =>
           :label="t('ink.selectionColor')"
           size="sm"
         />
+        <template v-if="selection.images.length > 0">
+          <IconButton
+            size="sm"
+            :label="t('ink.rotateImageLeft')"
+            data-testid="rotate-image-left"
+            @click="selection.rotateImages(-90)"
+          >
+            <RotateCcw />
+          </IconButton>
+          <IconButton
+            size="sm"
+            :label="t('ink.rotateImageRight')"
+            data-testid="rotate-image-right"
+            @click="selection.rotateImages(90)"
+          >
+            <RotateCw />
+          </IconButton>
+        </template>
         <IconButton
           v-if="selection.blocks.length > 0"
           size="sm"

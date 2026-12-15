@@ -69,7 +69,7 @@
     "addFiles": "Ajouter des PDF…",
     "files": "Fichiers PDF",
     "removeFile": "Retirer {name}",
-    "dropHint": "Déposez des fichiers PDF ici pour importer des pages",
+    "dropHint": "Déposez des PDF pour importer des pages, ou des images pour les placer sur la page",
     "loading": "Lecture du PDF…",
     "page": "Page {number}",
     "range": "Pages",
@@ -89,6 +89,10 @@
     "errorInvalid": "{name} n’est pas un PDF valide ou il est endommagé.",
     "failed": "Impossible d’importer les pages. Réessayez."
   },
+  "image": {
+    "action": "Image",
+    "skipped": "Non ajouté : {count}. Seules les images PNG, JPEG, WebP et SVG de 25 Mo maximum sont prises en charge."
+  },
   "export": {
     "action": "Exporter en PDF",
     "title": "Exporter au format PDF",
@@ -102,6 +106,7 @@
     "done": "Exporté vers {path}",
     "rangeOutOfRange": "« {part} » est hors de ce carnet, qui compte {count} pages.",
     "errorProtected": "{name} est protégé contre les modifications. Inkfold ne peut pas encore exporter les pages de PDF protégés.",
+    "pictured": "Les pages de {names} ne peuvent pas être copiées (le PDF est protégé ou endommagé) : elles sont exportées sous forme d’image. Vos annotations restent vectorielles.",
     "errorSource": "Impossible de lire {name}, le carnet n’a donc pas été exporté.",
     "failed": "Impossible d’exporter le PDF : {message}"
   },
@@ -239,7 +244,9 @@
     "layerFront": "Mettre au premier plan",
     "layerForward": "Avancer",
     "layerBackward": "Reculer",
-    "layerBack": "Mettre à l’arrière-plan"
+    "layerBack": "Mettre à l’arrière-plan",
+    "rotateImageLeft": "Pivoter l’image vers la gauche",
+    "rotateImageRight": "Pivoter l’image vers la droite"
   },
   "preferences": {
     "title": "Préférences",

@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   FilePlus,
   FilePlus2,
+  ImagePlus,
   ChevronDown,
   FileOutput,
   PanelLeft,
@@ -14,12 +15,14 @@ import {
   Save,
   Undo2,
 } from 'lucide-vue-next'
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { detectImageMime } from '@shared/image'
 import { Button, DropdownMenu, DropdownMenuItem, IconButton } from '@/components/ui'
 import { provideViewerContext } from '@/composables/useViewerContext'
 import { useNotebookStore } from '@/stores/notebook'
 import { useRecentsStore } from '@/stores/recents'
+import { useSelectionStore } from '@/stores/selection'
 import { useViewerStore } from '@/stores/viewer'
 import AddBlankPageDialog from './AddBlankPageDialog.vue'
 import BlankPageMenuItems from './BlankPageMenuItems.vue'
@@ -33,6 +36,7 @@ import ThumbnailStrip from './ThumbnailStrip.vue'
 const { t } = useI18n()
 const notebook = useNotebookStore()
 const recents = useRecentsStore()
+const selection = useSelectionStore()
 
 async function removeRecent(path: string): Promise<void> {
   notebook.clearOpenError()
@@ -78,6 +82,29 @@ async function readPath(path: string): Promise<IncomingPdf> {
   return { name, bytes: await window.api.readFile(path).catch(() => new Uint8Array()) }
 }
 
+/** Says that some pictures were left out; goes away by itself. */
+const imageNotice = ref<string | null>(null)
+let noticeTimer: ReturnType<typeof setTimeout> | null = null
+onBeforeUnmount(() => noticeTimer && clearTimeout(noticeTimer))
+
+/** Puts the pictures on the current page; reports the ones that are not usable. */
+async function addImages(files: Uint8Array[]): Promise<void> {
+  const skipped = await selection.insertImages(files)
+  if (skipped === 0) return
+  imageNotice.value = t('image.skipped', { count: skipped })
+  if (noticeTimer) clearTimeout(noticeTimer)
+  noticeTimer = setTimeout(() => (imageNotice.value = null), 6000)
+}
+
+async function pickImages(): Promise<void> {
+  const paths = await window.api.openImagesDialog()
+  if (paths.length === 0) return
+  const files = await Promise.all(
+    paths.map((path) => window.api.readFile(path).catch(() => new Uint8Array())),
+  )
+  await addImages(files)
+}
+
 async function pickPdfs(): Promise<void> {
   const paths = await window.api.openPdfsDialog()
   if (paths.length > 0) handOver(await Promise.all(paths.map(readPath)))
@@ -101,11 +128,14 @@ async function onDrop(event: DragEvent): Promise<void> {
   dragging.value = false
   const files = Array.from(event.dataTransfer?.files ?? [])
   if (files.length === 0) return
-  handOver(
-    await Promise.all(
-      files.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) })),
-    ),
+  const read = await Promise.all(
+    files.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) })),
   )
+  // Pictures go on the page; everything else goes to the PDF import, which reports bad files.
+  const pictures = read.filter((f) => detectImageMime(f.bytes) !== null)
+  const others = read.filter((f) => !pictures.includes(f))
+  if (pictures.length > 0) await addImages(pictures.map((f) => f.bytes))
+  if (others.length > 0) handOver(others)
 }
 
 const saveOptions = (): { defaultName: string } => ({
@@ -182,6 +212,15 @@ const saveOptions = (): { defaultName: string } => ({
           <template #icon><FilePlus2 aria-hidden="true" /></template>
           {{ t('import.action') }}
         </Button>
+        <Button
+          variant="ghost"
+          :disabled="pageCount === 0"
+          data-testid="insert-image"
+          @click="pickImages"
+        >
+          <template #icon><ImagePlus aria-hidden="true" /></template>
+          {{ t('image.action') }}
+        </Button>
         <span class="notebook__separator" aria-hidden="true" />
         <Button variant="ghost" :disabled="pageCount === 0" @click="exportOpen = true">
           <template #icon><FileOutput aria-hidden="true" /></template>
@@ -239,6 +278,9 @@ const saveOptions = (): { defaultName: string } => ({
     <ExportPdfDialog v-model:open="exportOpen" />
     <ImportPdfDialog v-model:open="importOpen" :incoming="incoming" @pick="pickPdfs" />
 
+    <div v-if="imageNotice" class="notebook__notice" role="status" data-testid="image-notice">
+      {{ imageNotice }}
+    </div>
     <div v-if="dragging" class="notebook__drop" aria-hidden="true">{{ t('import.dropHint') }}</div>
   </div>
 </template>
@@ -336,6 +378,20 @@ const saveOptions = (): { defaultName: string } => ({
   background: var(--color-canvas);
   color: var(--color-text-muted);
   font-size: var(--text-lg);
+}
+
+.notebook__notice {
+  position: absolute;
+  bottom: var(--space-4);
+  left: 50%;
+  z-index: 5;
+  transform: translateX(-50%);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg-elevated);
+  color: var(--color-text);
+  font-size: var(--text-sm);
 }
 
 .notebook__drop {

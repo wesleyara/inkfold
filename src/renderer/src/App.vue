@@ -97,8 +97,12 @@ function onKeydown(event: KeyboardEvent): void {
           [SHORTCUTS.deselect, () => selection.clear()],
         ] satisfies [string, () => unknown][])
       : []),
-    ...(editing && selection.canPaste
-      ? ([[SHORTCUTS.paste, () => selection.paste()]] satisfies [string, () => unknown][])
+    // A picture on the system clipboard goes on the page; otherwise what was copied in the app.
+    ...(editing
+      ? ([[SHORTCUTS.paste, () => !event.repeat && selection.pasteAny()]] satisfies [
+          string,
+          () => unknown,
+        ][])
       : []),
   ]
   const match = actions.find(([shortcut]) => matchesShortcut(event, shortcut))

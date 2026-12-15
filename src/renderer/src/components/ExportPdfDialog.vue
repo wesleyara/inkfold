@@ -6,9 +6,11 @@
 import { computed, getCurrentInstance, onBeforeUnmount, ref, toRaw, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { parsePageRange } from '@shared/page-range'
-import { ExportError, exportPdf, type ExportProgress } from '@shared/pdf-export'
+import { rasterizePicture } from '@/lib/image-raster'
+import { ExportError, exportPdf, picturedSources, type ExportProgress } from '@shared/pdf-export'
 import { Button, Dialog, Input } from '@/components/ui'
 import { markdownRenderer } from '@/lib/markdown/export'
+import { createSourceRasterizer } from '@/lib/source-raster'
 import { useNotebookStore } from '@/stores/notebook'
 
 const open = defineModel<boolean>('open', { default: false })
@@ -38,6 +40,25 @@ const rangeMessage = computed(() => {
   if (code === 'out-of-range') return t('export.rangeOutOfRange', params)
   if (code === 'reversed') return t('import.rangeReversed', params)
   return t('import.rangeSyntax')
+})
+/** Pages the dialog will export, in notebook order. */
+const chosenPages = computed(() => {
+  const pages = notebook.board?.pages ?? []
+  if (scope.value === 'all') return pages
+  return range.value.ok ? range.value.pages.flatMap((n) => pages[n - 1] ?? []) : []
+})
+/** Sources that cannot be copied: their pages go out as pictures. */
+const pictured = ref<string[]>([])
+let checking = 0
+watch([open, chosenPages], async ([isOpen, pages]) => {
+  const run = ++checking
+  const board = notebook.board
+  if (!isOpen || !board) {
+    pictured.value = []
+    return
+  }
+  const names = await picturedSources(board, notebook.sources, pages).catch(() => [])
+  if (run === checking) pictured.value = names
 })
 const selected = computed(() => {
   if (scope.value === 'all') return pageCount.value
@@ -105,8 +126,11 @@ async function confirm(): Promise<void> {
     const bytes = await exportPdf({
       board: snapshot,
       sources: notebook.sources,
+      assets: notebook.assets,
+      rasterize: rasterizePicture,
       options: { pages, annotations: annotations.value },
       signal: run.signal,
+      rasterizer: createSourceRasterizer(notebook.sources),
       markdown: snapshot.objects.some((o) => o.type === 'markdown')
         ? markdownRenderer(appContext)
         : undefined,
@@ -184,6 +208,10 @@ onBeforeUnmount(cancel)
           {{ t('export.annotations') }}
         </label>
 
+        <p v-if="pictured.length > 0" class="export__note" role="status">
+          {{ t('export.pictured', { names: pictured.join(', ') }) }}
+        </p>
+
         <p v-if="failure" class="export__failed" role="alert">{{ failure }}</p>
       </template>
     </div>
@@ -247,6 +275,10 @@ onBeforeUnmount(cancel)
 
 .export__done {
   overflow-wrap: anywhere;
+}
+
+.export__note {
+  color: var(--color-text-muted);
 }
 
 .export__failed {

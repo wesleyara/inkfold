@@ -12,13 +12,21 @@ import type {
   MarkdownObject,
   MarkObject,
   NotebookPage,
+  PlacedObject,
   StrokeObject,
 } from '@shared/notebook'
 import { useViewerContext } from '@/composables/useViewerContext'
 import { highlighterBlend } from '@shared/ink'
-import { drawMarks, drawStrokes, pageTransform, rotatedSize } from '@/lib/page-canvas'
 import { drawableBlocks } from '@/lib/markdown/block-bitmaps'
 import { blockBitmaps } from '@/lib/markdown/thumb'
+import { cachedImage, loadImage, naturalSize, onImageLoaded } from '@/lib/image-assets'
+import {
+  drawImageObject,
+  drawMarks,
+  drawStrokes,
+  pageTransform,
+  rotatedSize,
+} from '@/lib/page-canvas'
 import { bitmapWidth } from '@/lib/viewer-layout'
 
 const props = withDefaults(
@@ -30,8 +38,8 @@ const props = withDefaults(
     strokes?: readonly StrokeObject[]
     /** Shapes and text boxes, drawn over the pen ink. */
     marks?: readonly MarkObject[]
-    /** Regions of PDF pages pasted here, drawn under the ink. */
-    crops?: readonly CropObject[]
+    /** Regions of PDF pages and pictures placed here, drawn under the ink. */
+    crops?: readonly PlacedObject[]
     /**
      * Markdown blocks to draw as small pictures (the thumbnail strip). The viewer leaves this out:
      * it draws them as DOM in the slot.
@@ -146,6 +154,12 @@ function paintCrops(): void {
   const scale = pageTransform(ctx, base, props.page.rotation, canvas.width, canvas.height)
   ctx.imageSmoothingQuality = 'high'
   for (const crop of props.crops) {
+    if (crop.type === 'image') {
+      const picture = cachedImage(crop.asset)
+      if (picture) drawImageObject(ctx, crop, picture, naturalSize(picture), scale)
+      else void loadImage(crop.asset)
+      continue
+    }
     const key = renderer.cropKey(crop)
     if (!key) continue
     const bitmap = renderer.cache.get(key, cropWidth(crop, base)) ?? renderer.cache.best(key)
@@ -162,9 +176,10 @@ function refreshCrops(): void {
   paintCrops()
   const base = renderer.baseSize(props.page)
   if (!base || props.crops.length === 0) return
-  const missing = props.crops.filter((crop) => {
+  const missing = props.crops.filter((crop): crop is CropObject => {
+    if (crop.type === 'image') return false
     const key = renderer.cropKey(crop)
-    return key && !renderer.cache.get(key, cropWidth(crop, base))
+    return !!key && !renderer.cache.get(key, cropWidth(crop, base))
   })
   if (missing.length === 0) return
   const run = (): void => {
@@ -285,13 +300,20 @@ watch(
   () => refreshCrops(),
 )
 
+let stopImages: (() => void) | null = null
+
 onMounted(() => {
+  // A picture that finished decoding shows without waiting for another change.
+  stopImages = onImageLoaded(() => {
+    if (props.crops.some((c) => c.type === 'image')) paintCrops()
+  })
   refreshBitmap()
   refreshInk()
   refreshCrops()
   paintBlocks()
 })
 onBeforeUnmount(() => {
+  stopImages?.()
   cancel()
   cancelCrops()
   cancelAnimationFrame(inkFrame)

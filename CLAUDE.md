@@ -65,8 +65,8 @@ use `t('area.key')`. A unit test fails on missing/extra keys or lost placeholder
 
 ## `.inkfold` format
 
-A ZIP with a first `mimetype` entry, `board.json` (`schemaVersion`, sources, pages, objects, tags, preferences) and
-`sources/<hash>.pdf`. Each save writes only the source pages in use
+A ZIP with a first `mimetype` entry, `board.json` (`schemaVersion`, sources, pages, objects, tags, preferences),
+`sources/<hash>.pdf` and `assets/<hash>` (pictures of `image` objects, only the ones in use). Each save writes only the source pages in use
 (`electron/main/compact-sources.ts`); memory keeps the whole PDFs for undo. Saves are atomic (temp file + rename); older versions are migrated on open.
 Draft spec: [docs/file-format.md](docs/file-format.md). Update it with any format change.
 
@@ -209,7 +209,11 @@ e2e spec. See the `testing` skill.
   XObjects (images, forms) that no exported page of a source uses are removed from its
   `Resources` first (`pdf-resources.ts`), as generators often share one dictionary across pages;
   it pools every `/Name` of the content streams and keeps everything if one cannot be read.
-  Encrypted sources are refused (`ExportError`). `ExportPdfDialog.vue` (header button): all pages or
+  A source `pdf-lib` cannot copy (owner-password PDF, or one only pdf.js reads) goes out as pictures:
+  with a `SourceRasterizer` (`lib/source-raster.ts`, pdf.js at 200 DPI, JPEG) each of its pages becomes
+  a page of the view's size with the picture and the vector ink on top, and crops of it are pictures
+  too; `picturedSources` lets `ExportPdfDialog.vue` warn first. Without a rasterizer it still fails
+  (`ExportError`). `ExportPdfDialog.vue` (header button): all pages or
   a range, with or without annotations, save dialog, then progress with cancel; it runs in the
   renderer, yielding between pages, and `file:write` writes atomically.
 - **Unsaved changes (F1):** closing the window, quitting, and New / Open / Close notebook all go
@@ -287,3 +291,19 @@ e2e spec. See the `testing` skill.
   TeX with MathJax and `math-vector.ts` flattens its SVG); other blocks are a 4x PNG of the preview
   (`lib/markdown/raster.ts`, SVG `foreignObject` with inlined fonts). Thumbnails draw each block as a small cached picture on a canvas layer of `PageCanvas.vue` (`blocks` prop, `data-layer="markdown"`; no editor is mounted per thumbnail): `lib/markdown/block-bitmaps.ts` renders blocks one at a time through `renderBlockCanvas` (`raster.ts`, 1 px/pt) and caches them by kind, border, size, font size and text, so an edit renders a new picture; the shared cache is `lib/markdown/thumb.ts`. The dark-pages inversion covers it like the rest of the thumbnail.
   Format notes in [docs/file-format.md](docs/file-format.md#markdown-blocks).
+- **Images (F4):** object `image` (`asset` = SHA-256 of the bytes, `mime` png / jpeg / webp / svg, box `x`, `y`, `width`,
+  `height`, `rotation` in quarter turns; validated in `src/shared/notebook.ts`, no schema bump). The bytes are the archive entry
+  `assets/<hash>`: dedup by hash, only assets some image uses are written (`usedAssets` in `notebook-archive.ts`, passed
+  through `compactSources`); the main-process session keeps all of them (`addAsset`, IPC `notebook:add-asset`) and
+  the renderer store has `assets` + `lib/image-assets.ts` (bytes by hash, decoded `HTMLImageElement` cache). Pure
+  `src/shared/image.ts` (format sniffing, `placeImage`, `rotateImage`, `imageMatrix`, `jpegOrientation`); the box geometry
+  is the crop's (`crop.ts` is generic over any `x/y/width/height`), so the lasso/move tool select, move and resize it
+  with the crops (`PlacedObject` = crop | image flows through `cropsByPage`, `PageCanvas` paints both under the ink,
+  thumbnails included). Ways in: header "Image" button (IPC `dialog:open-images`), Mod+V (`selection.pasteAny`: a
+  picture on the system clipboard, or picture files copied in a file manager (they arrive as `file://` paths, read in `electron/main/clipboard-files.ts`), via IPC `clipboard:read-images`, wins over the in-app clipboard, and an in-app
+  copy clears the system one) and dropping files on the notebook (`NotebookPage.vue` splits pictures from PDFs by
+  their bytes). A new picture is shrunk to 60% of the page and selected; rotate with the toolbar buttons (90° steps, no
+  free rotation). Copy/paste across notebooks re-adds the asset (`notebook.ensureAsset`). Export:
+  `src/shared/image-export.ts` embeds PNG/JPEG, and WebP / SVG / turned JPEGs through the renderer's
+  `rasterizePicture` (`lib/image-raster.ts`); exported even without annotations. The recent-notebook image does not show
+  pictures. Format notes in [docs/file-format.md](docs/file-format.md#images).

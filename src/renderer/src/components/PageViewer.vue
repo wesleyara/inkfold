@@ -28,7 +28,7 @@ import {
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { buttonBit, isClickAction, isPress, resolvePress, type PressAction } from '@shared/input'
-import type { CropObject, MarkdownObject, MarkObject, StrokeObject } from '@shared/notebook'
+import type { PlacedObject, MarkdownObject, MarkObject, StrokeObject } from '@shared/notebook'
 import {
   Button,
   DropdownMenu,
@@ -117,7 +117,7 @@ const layout = computed<ViewerLayout>(() =>
 
 const NO_STROKES: StrokeObject[] = []
 const NO_MARKS: MarkObject[] = []
-const NO_CROPS: CropObject[] = []
+const NO_CROPS: PlacedObject[] = []
 const NO_BLOCKS: MarkdownObject[] = []
 /** The page being erased or rearranged, as it would look if the gesture ended now. */
 const erasing = shallowRef<({ page: string } & InkPreview) | null>(null)
