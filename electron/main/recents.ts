@@ -1,12 +1,11 @@
 import { readFile, stat } from 'node:fs/promises'
 import type { RecentNotebook } from '@shared/ipc'
 import { notebookName } from '@shared/notebook'
+import { MAX_THUMBNAIL_LENGTH } from '@shared/recent-thumbnail'
 import { writeFileAtomic } from './atomic-write'
 
 /** How many notebooks the start screen remembers. */
 export const MAX_RECENTS = 12
-/** Thumbnails bigger than this are dropped (they are meant to be a few KB). */
-const MAX_THUMBNAIL_LENGTH = 256 * 1024
 const THUMBNAIL_RE = /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/
 
 export type RecentEntry = Omit<RecentNotebook, 'exists'>

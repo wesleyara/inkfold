@@ -10,6 +10,7 @@ import {
   type NotebookPage,
   type StrokeObject,
 } from '@shared/notebook'
+import { firstThumbnailThatFits } from '@shared/recent-thumbnail'
 import { drawInk, drawMarks, pageTransform, rotatedSize } from './page-canvas'
 import { drawPageTemplate } from './page-template-canvas'
 
@@ -53,6 +54,18 @@ async function renderPdfPage(
   }
 }
 
+function flattenedJpeg(source: HTMLCanvasElement, quality: number): string {
+  const flat = document.createElement('canvas')
+  flat.width = source.width
+  flat.height = source.height
+  const ctx = flat.getContext('2d')
+  if (!ctx) return source.toDataURL('image/jpeg', quality)
+  ctx.fillStyle = '#fff'
+  ctx.fillRect(0, 0, flat.width, flat.height)
+  ctx.drawImage(source, 0, 0)
+  return flat.toDataURL('image/jpeg', quality)
+}
+
 /** Renders the first page as a PNG data URL, or `null` if the notebook has no pages. */
 export async function renderThumbnail(
   board: Board,
@@ -92,5 +105,12 @@ export async function renderThumbnail(
   )
   drawMarks(ctx, board.objects.filter((o) => o.page === page.id && isMark(o)).filter(isMark), scale)
   ctx.restore()
-  return canvas.toDataURL('image/png')
+  // A scanned or photo-heavy page as PNG is far over the size the recent list accepts, and the
+  // image would be dropped silently: fall back to JPEG (flattened on white) until it fits.
+  return firstThumbnailThatFits([
+    () => canvas.toDataURL('image/png'),
+    () => flattenedJpeg(canvas, 0.85),
+    () => flattenedJpeg(canvas, 0.6),
+    () => flattenedJpeg(canvas, 0.35),
+  ])
 }
