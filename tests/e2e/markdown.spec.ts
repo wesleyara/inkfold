@@ -381,9 +381,10 @@ for (const tool of ['l', 'v'] as const) {
     const moved = await blockBox()
     await window.mouse.move(moved.x + moved.width, moved.y + moved.height)
     await window.mouse.down()
-    await window.mouse.move(moved.x + moved.width + 60, moved.y + moved.height + 40, { steps: 8 })
+    // Inwards: growing could hit the page edge, which resizing never crosses.
+    await window.mouse.move(moved.x + moved.width - 60, moved.y + moved.height - 40, { steps: 8 })
     await window.mouse.up()
-    await expect.poll(async () => (await blockBox()).width).toBeGreaterThan(moved.width + 40)
+    await expect.poll(async () => (await blockBox()).width).toBeLessThan(moved.width - 40)
   })
 }
 
