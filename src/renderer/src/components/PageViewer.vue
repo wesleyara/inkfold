@@ -28,7 +28,7 @@ import {
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { buttonBit, isClickAction, isPress, resolvePress, type PressAction } from '@shared/input'
-import type { CropObject, MarkObject, StrokeObject } from '@shared/notebook'
+import type { CropObject, MarkdownObject, MarkObject, StrokeObject } from '@shared/notebook'
 import {
   Button,
   DropdownMenu,
@@ -59,11 +59,14 @@ import { useInkStore } from '@/stores/ink'
 import { useNotebookStore } from '@/stores/notebook'
 import { usePreferencesStore } from '@/stores/preferences'
 import { useViewerStore, type ViewMode, type ZoomMode } from '@/stores/viewer'
+import { useMarkdownEditStore } from '@/stores/markdownEdit'
 import { useTextEditStore } from '@/stores/textEdit'
 import InkLayer, { type InkPreview } from './InkLayer.vue'
 import InkToolbar from './InkToolbar.vue'
 import PageCanvas from './PageCanvas.vue'
 import SelectionOverlay from './SelectionOverlay.vue'
+import MarkdownBlockEditor from './MarkdownBlockEditor.vue'
+import MarkdownBlocks from './MarkdownBlocks.vue'
 import TextEditor from './TextEditor.vue'
 
 const { t } = useI18n()
@@ -71,7 +74,9 @@ const notebook = useNotebookStore()
 const viewer = useViewerStore()
 const ink = useInkStore()
 const preferences = usePreferencesStore()
-const { renderer, sizes, strokesByPage, marksByPage, cropsByPage } = useViewerContext()
+const { renderer, sizes, strokesByPage, marksByPage, cropsByPage, markdownByPage } =
+  useViewerContext()
+const markdownEdit = useMarkdownEditStore()
 const textEdit = useTextEditStore()
 
 const scroller = ref<HTMLElement | null>(null)
@@ -113,6 +118,7 @@ const layout = computed<ViewerLayout>(() =>
 const NO_STROKES: StrokeObject[] = []
 const NO_MARKS: MarkObject[] = []
 const NO_CROPS: CropObject[] = []
+const NO_BLOCKS: MarkdownObject[] = []
 /** The page being erased or rearranged, as it would look if the gesture ended now. */
 const erasing = shallowRef<({ page: string } & InkPreview) | null>(null)
 
@@ -140,6 +146,9 @@ const mounted = computed(() => {
     const editing = textEdit.draft?.page === page.id ? textEdit.draft.id : null
     const shownMarks = (gesture ? gesture.marks : marks).filter((m) => m.id !== editing)
     const shownCrops = gesture ? gesture.crops : crops
+    const blocks = markdownByPage.value.get(page.id) ?? NO_BLOCKS
+    const shownBlocks = gesture ? gesture.blocks : blocks
+    const writing = markdownEdit.draft?.page === page.id ? markdownEdit.draft.id : null
     return {
       rect,
       index,
@@ -150,6 +159,9 @@ const mounted = computed(() => {
       shown,
       shownMarks,
       shownCrops,
+      blocks,
+      shownBlocks,
+      writing,
       size: renderer.baseSize(page),
     }
   })
@@ -621,7 +633,17 @@ defineExpose({ zoomTo, goToPage })
             :strokes="item.shown"
             :marks="item.shownMarks"
             :crops="item.shownCrops"
-          />
+          >
+            <!-- Under the ink canvases, so ink written over a block shows on top of it. -->
+            <MarkdownBlocks
+              :page="item.page"
+              :blocks="item.shownBlocks"
+              :size="item.size"
+              :width="item.rect.width"
+              :height="item.rect.height"
+              :hiding="item.writing"
+            />
+          </PageCanvas>
           <!-- Objects layer: shapes, text and other objects (objects cards). -->
           <div class="viewer__layer" aria-hidden="true" />
           <InkLayer
@@ -629,6 +651,7 @@ defineExpose({ zoomTo, goToPage })
             :strokes="item.strokes"
             :marks="item.marks"
             :crops="item.crops"
+            :blocks="item.blocks"
             :size="item.size"
             :width="item.rect.width"
             :height="item.rect.height"
@@ -640,11 +663,18 @@ defineExpose({ zoomTo, goToPage })
             :strokes="item.shown"
             :marks="item.shownMarks"
             :crops="item.shownCrops"
+            :blocks="item.shownBlocks"
             :size="item.size"
             :width="item.rect.width"
             :height="item.rect.height"
           />
           <TextEditor
+            :page="item.page"
+            :size="item.size"
+            :width="item.rect.width"
+            :height="item.rect.height"
+          />
+          <MarkdownBlockEditor
             :page="item.page"
             :size="item.size"
             :width="item.rect.width"

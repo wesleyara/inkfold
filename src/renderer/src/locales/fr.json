@@ -131,7 +131,8 @@
     "spacing": "Espacement",
     "setDefault": "Utiliser ce modèle par défaut",
     "confirm": "Ajouter la page",
-    "failed": "Impossible d'ajouter la page. Réessayez."
+    "failed": "Impossible d'ajouter la page. Réessayez.",
+    "markdownPage": "Page Markdown"
   },
   "viewer": {
     "region": "Pages du cahier",
@@ -227,7 +228,18 @@
     "font_serif": "Avec empattement",
     "font_mono": "Chasse fixe",
     "textSize": "Taille du texte",
-    "textEditor": "Zone de texte"
+    "textEditor": "Zone de texte",
+    "tool_block": "Bloc Markdown",
+    "blockHint": "Faites glisser pour dessiner un bloc ou cliquez sur un bloc pour le modifier",
+    "formula": "Formule",
+    "markdownEditor": "Bloc Markdown",
+    "markdownPlaceholder": "Écrivez du Markdown, du code, du $$LaTeX$$ ou du mermaid",
+    "tool_move": "Déplacer",
+    "blockBorder": "Bordure du bloc",
+    "layerFront": "Mettre au premier plan",
+    "layerForward": "Avancer",
+    "layerBackward": "Reculer",
+    "layerBack": "Mettre à l’arrière-plan"
   },
   "preferences": {
     "title": "Préférences",
@@ -300,7 +312,12 @@
     "crop": "Découper une région",
     "finishSpline": "Terminer le polygone ou la courbe",
     "splineBack": "Supprimer le dernier point",
-    "splineNudge": "Déplacer le dernier point"
+    "splineNudge": "Déplacer le dernier point",
+    "block": "Bloc Markdown",
+    "formula": "Insérer une formule",
+    "move": "Déplacer et redimensionner",
+    "layerForward": "Avancer la sélection",
+    "layerBackward": "Reculer la sélection"
   },
   "pen": {
     "myPen": "Mon stylet",

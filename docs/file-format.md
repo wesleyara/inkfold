@@ -204,6 +204,48 @@ deleted.
 A crop needs no schema change (`schemaVersion` stays 1). An older build keeps it as an unknown
 object, but does not know that it needs its source page, so it may drop that page on the next save.
 
+### Markdown blocks
+
+A `markdown` object is a box of Markdown (headings, lists, code, LaTeX, mermaid diagrams) placed on
+a page. It is stored as the source text; what the page shows is rendered from it.
+
+```json
+{
+  "id": "…",
+  "type": "markdown",
+  "page": "…",
+  "kind": "block",
+  "x": 40,
+  "y": 40,
+  "width": 240,
+  "height": 120,
+  "markdown": "# Notes\n\n$$e^{i\\pi}+1=0$$",
+  "fontSize": 12
+}
+```
+
+- `kind` is `block` (a card with a border), `formula` (no background; sized to its LaTeX; resizing
+  scales `fontSize` with the box, so the text grows) or `page`. A **Markdown page** is an ordinary
+  `blank` page (plain template) with one `page` block that fills it inside a 36 pt margin: there is
+  no separate page type.
+- `border` (optional, `block` only): `false` takes off the card (border and white paper), leaving the
+  text on the page.
+- `x`, `y`, `width`, `height` are in unrotated page points like every object; `fontSize` is the base
+  size of the text in points (headings and code scale from it).
+- It has no color: it sits on the paper, in ink colors that do not change with the app theme. It is
+  drawn above the PDF and under the ink of its page, so ink written over it stays visible.
+- On screen KaTeX renders the formulas, highlight.js the code and mermaid the diagrams, all bundled
+  (nothing is fetched).
+- Export: a `formula` block is drawn as **vector paths**: MathJax typesets the same TeX to SVG with
+  one outline per glyph, `src/shared/math-vector.ts` flattens it and `markdown-export.ts` emits PDF
+  path operators, so it is sharp at any zoom. Any other block is exported as a PNG of its rendered
+  preview (4 px per point), embedded as an image. Blocks are page content: exported even when
+  annotations are left out.
+- A formula block that holds invalid LaTeX is exported as a picture like the others.
+
+A `markdown` needs no schema change (`schemaVersion` stays 1). An older build keeps it as an unknown
+object and writes it back unchanged.
+
 ### Blank page templates
 
 `template` is one of `plain`, `lined`, `grid`, `dotted` or `millimeter`; an unknown value is drawn as

@@ -131,7 +131,8 @@
     "spacing": "Espaçamento",
     "setDefault": "Usar este modelo como padrão",
     "confirm": "Adicionar página",
-    "failed": "Não foi possível adicionar a página. Tente novamente."
+    "failed": "Não foi possível adicionar a página. Tente novamente.",
+    "markdownPage": "Página Markdown"
   },
   "viewer": {
     "region": "Páginas do caderno",
@@ -227,7 +228,18 @@
     "font_serif": "Com serifa",
     "font_mono": "Monoespaçada",
     "textSize": "Tamanho do texto",
-    "textEditor": "Caixa de texto"
+    "textEditor": "Caixa de texto",
+    "tool_block": "Bloco Markdown",
+    "blockHint": "Arraste para desenhar um bloco ou clique em um para editar",
+    "formula": "Fórmula",
+    "markdownEditor": "Bloco Markdown",
+    "markdownPlaceholder": "Escreva Markdown, código, $$LaTeX$$ ou mermaid",
+    "tool_move": "Mover",
+    "blockBorder": "Borda do bloco",
+    "layerFront": "Trazer para a frente",
+    "layerForward": "Subir camada",
+    "layerBackward": "Descer camada",
+    "layerBack": "Enviar para trás"
   },
   "preferences": {
     "title": "Preferências",
@@ -300,7 +312,12 @@
     "crop": "Recortar região",
     "finishSpline": "Concluir polígono ou curva",
     "splineBack": "Remover a última âncora",
-    "splineNudge": "Mover a última âncora"
+    "splineNudge": "Mover a última âncora",
+    "block": "Bloco Markdown",
+    "formula": "Inserir fórmula",
+    "move": "Mover e redimensionar",
+    "layerForward": "Subir camada da seleção",
+    "layerBackward": "Descer camada da seleção"
   },
   "pen": {
     "myPen": "Minha caneta",

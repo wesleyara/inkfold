@@ -235,6 +235,7 @@ onBeforeUnmount(() => {
   <div class="page-canvas" :data-rendered="sharp">
     <canvas ref="bitmapCanvas" class="page-canvas__layer page-canvas__bitmap" aria-hidden="true" />
     <canvas ref="cropCanvas" class="page-canvas__layer" data-layer="crops" aria-hidden="true" />
+    <slot />
     <canvas
       ref="highlightCanvas"
       class="page-canvas__layer"

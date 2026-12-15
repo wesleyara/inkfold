@@ -131,7 +131,8 @@
     "spacing": "Spacing",
     "setDefault": "Use this template as the default",
     "confirm": "Add page",
-    "failed": "Could not add the page. Try again."
+    "failed": "Could not add the page. Try again.",
+    "markdownPage": "Markdown page"
   },
   "viewer": {
     "region": "Notebook pages",
@@ -227,7 +228,18 @@
     "font_serif": "Serif",
     "font_mono": "Monospace",
     "textSize": "Text size",
-    "textEditor": "Text box"
+    "textEditor": "Text box",
+    "tool_block": "Markdown block",
+    "blockHint": "Drag to draw a block, or click one to edit it",
+    "formula": "Formula",
+    "markdownEditor": "Markdown block",
+    "markdownPlaceholder": "Write Markdown, code, $$LaTeX$$ or mermaid",
+    "tool_move": "Move",
+    "blockBorder": "Block border",
+    "layerFront": "Bring to front",
+    "layerForward": "Bring forward",
+    "layerBackward": "Send backward",
+    "layerBack": "Send to back"
   },
   "preferences": {
     "title": "Preferences",
@@ -300,7 +312,12 @@
     "crop": "Crop region",
     "finishSpline": "Finish polygon or curve",
     "splineBack": "Remove the last anchor",
-    "splineNudge": "Nudge the last anchor"
+    "splineNudge": "Nudge the last anchor",
+    "block": "Markdown block",
+    "formula": "Insert formula",
+    "move": "Move and resize",
+    "layerForward": "Bring selection forward",
+    "layerBackward": "Send selection backward"
   },
   "pen": {
     "myPen": "My pen",

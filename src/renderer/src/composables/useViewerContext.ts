@@ -17,9 +17,11 @@ import {
 } from 'vue'
 import {
   isCrop,
+  isMarkdown,
   isMark,
   isStroke,
   type CropObject,
+  type MarkdownObject,
   type MarkObject,
   type NotebookPage,
   type StrokeObject,
@@ -39,6 +41,8 @@ export interface ViewerContext {
   marksByPage: ComputedRef<Map<string, MarkObject[]>>
   /** Cropped regions of each page, by page id. */
   cropsByPage: ComputedRef<Map<string, CropObject[]>>
+  /** Markdown blocks of each page, by page id. */
+  markdownByPage: ComputedRef<Map<string, MarkdownObject[]>>
 }
 
 const KEY: InjectionKey<ViewerContext> = Symbol('viewer-context')
@@ -150,7 +154,31 @@ export function provideViewerContext(): ViewerContext {
     return map
   })
 
-  const context: ViewerContext = { renderer, sizes, strokesByPage, marksByPage, cropsByPage }
+  const markdownByPage = computed<Map<string, MarkdownObject[]>>((previous) => {
+    const map = new Map<string, MarkdownObject[]>()
+    for (const object of notebook.board?.objects ?? []) {
+      if (!isMarkdown(object)) continue
+      const list = map.get(object.page)
+      if (list) list.push(object)
+      else map.set(object.page, [object])
+    }
+    for (const [page, list] of map) {
+      const old = previous?.get(page)
+      if (old && old.length === list.length && old.every((s, i) => s === list[i])) {
+        map.set(page, old)
+      }
+    }
+    return map
+  })
+
+  const context: ViewerContext = {
+    renderer,
+    sizes,
+    strokesByPage,
+    marksByPage,
+    cropsByPage,
+    markdownByPage,
+  }
   provide(KEY, context)
   onBeforeUnmount(() => void renderer.destroy())
   return context

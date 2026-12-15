@@ -3,7 +3,7 @@
  * The entries to add a blank page (default template, each template, the dialog), shared by the
  * header menu, the "+" between thumbnails and the thumbnail context menu.
  */
-import { SlidersHorizontal } from 'lucide-vue-next'
+import { NotebookText, SlidersHorizontal } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { PAGE_TEMPLATES, type PageTemplate } from '@shared/page-template'
@@ -23,7 +23,7 @@ const props = defineProps<{
 }>()
 
 /** `add` without a template means the default one. */
-defineEmits<{ add: [template?: PageTemplate]; more: [] }>()
+defineEmits<{ add: [template?: PageTemplate | 'markdown']; more: [] }>()
 
 const { t } = useI18n()
 const preferences = usePreferencesStore()
@@ -46,6 +46,10 @@ const Separator = computed(() =>
     @select="$emit('add', template)"
   >
     {{ t(`blank.template_${template}`) }}
+  </component>
+  <component :is="Item" @select="$emit('add', 'markdown')">
+    <template #icon><NotebookText aria-hidden="true" /></template>
+    {{ t('blank.markdownPage') }}
   </component>
   <component :is="Separator" />
   <component :is="Item" @select="$emit('more')">

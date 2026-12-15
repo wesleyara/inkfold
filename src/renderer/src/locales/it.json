@@ -131,7 +131,8 @@
     "spacing": "Spaziatura",
     "setDefault": "Usa questo modello come predefinito",
     "confirm": "Aggiungi pagina",
-    "failed": "Impossibile aggiungere la pagina. Riprova."
+    "failed": "Impossibile aggiungere la pagina. Riprova.",
+    "markdownPage": "Pagina Markdown"
   },
   "viewer": {
     "region": "Pagine del quaderno",
@@ -227,7 +228,18 @@
     "font_serif": "Con grazie",
     "font_mono": "Monospazio",
     "textSize": "Dimensione del testo",
-    "textEditor": "Casella di testo"
+    "textEditor": "Casella di testo",
+    "tool_block": "Blocco Markdown",
+    "blockHint": "Trascina per disegnare un blocco o fai clic su uno per modificarlo",
+    "formula": "Formula",
+    "markdownEditor": "Blocco Markdown",
+    "markdownPlaceholder": "Scrivi Markdown, codice, $$LaTeX$$ o mermaid",
+    "tool_move": "Sposta",
+    "blockBorder": "Bordo del blocco",
+    "layerFront": "Porta in primo piano",
+    "layerForward": "Porta avanti",
+    "layerBackward": "Porta indietro",
+    "layerBack": "Porta in secondo piano"
   },
   "preferences": {
     "title": "Preferenze",
@@ -300,7 +312,12 @@
     "crop": "Ritaglia regione",
     "finishSpline": "Concludi poligono o curva",
     "splineBack": "Rimuovi l'ultimo punto",
-    "splineNudge": "Sposta l'ultimo punto"
+    "splineNudge": "Sposta l'ultimo punto",
+    "block": "Blocco Markdown",
+    "formula": "Inserisci formula",
+    "move": "Sposta e ridimensiona",
+    "layerForward": "Porta avanti la selezione",
+    "layerBackward": "Porta indietro la selezione"
   },
   "pen": {
     "myPen": "La mia penna",

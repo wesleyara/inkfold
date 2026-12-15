@@ -14,13 +14,16 @@ import {
 } from '@shared/lasso'
 import {
   isCrop,
+  isMarkdown,
   type CropObject,
+  type MarkdownObject,
   isMark,
   isStroke,
   type NotebookPage,
   type StrokeObject,
   type TextObject,
 } from '@shared/notebook'
+import type { LayerMove } from '@shared/layers'
 import { useInkStore } from './ink'
 import { useNotebookStore } from './notebook'
 
@@ -54,7 +57,9 @@ export const useSelectionStore = defineStore('selection', () => {
     if (ids.value.size === 0) return []
     return (notebook.board?.objects ?? []).filter(
       (o): o is Selectable =>
-        (isStroke(o) || isMark(o) || isCrop(o)) && o.page === pageId.value && ids.value.has(o.id),
+        (isStroke(o) || isMark(o) || isCrop(o) || isMarkdown(o)) &&
+        o.page === pageId.value &&
+        ids.value.has(o.id),
     )
   })
   const hasSelection = computed(() => objects.value.length > 0)
@@ -68,6 +73,13 @@ export const useSelectionStore = defineStore('selection', () => {
   function clear(): void {
     pageId.value = null
     ids.value = new Set()
+  }
+
+  /** Moves the selected objects up or down in their layer, as one undo step. */
+  function reorder(move: LayerMove): void {
+    if (!hasSelection.value) return
+    const ids = new Set(objects.value.map((o) => o.id))
+    notebook.reorderLayers(ids, move)
   }
 
   function remove(): void {
@@ -85,6 +97,21 @@ export const useSelectionStore = defineStore('selection', () => {
 
   /** The selected text boxes. */
   const texts = computed(() => objects.value.filter((o): o is TextObject => o.type === 'text'))
+
+  const blocks = computed(() =>
+    objects.value.filter((o): o is MarkdownObject => o.type === 'markdown' && o.kind === 'block'),
+  )
+
+  /** Takes the card (border and white paper) off the selected blocks, or puts it back. */
+  function toggleBlockBorder(): void {
+    if (blocks.value.length === 0) return
+    const bordered = blocks.value.every((b) => b.border !== false)
+    const changed = blocks.value.map(({ border: _border, ...rest }): MarkdownObject => {
+      void _border
+      return bordered ? { ...rest, border: false } : rest
+    })
+    notebook.editStrokes('Change block border', new Map(changed.map((next) => [next.id, [next]])))
+  }
 
   /** Changes the font, size or color of the selected text boxes, as one undo step. */
   function restyleText(patch: Partial<Pick<TextObject, 'font' | 'size' | 'color'>>): void {
@@ -178,8 +205,11 @@ export const useSelectionStore = defineStore('selection', () => {
     select,
     clear,
     remove,
+    reorder,
     recolor,
     restyleText,
+    blocks,
+    toggleBlockBorder,
     copy,
     copyCrop,
     cut,

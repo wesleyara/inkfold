@@ -8,6 +8,10 @@ import {
   Eraser,
   Hand,
   Crop,
+  MousePointer2,
+  NotebookText,
+  Sigma,
+  SquareDashed,
   Highlighter,
   Lasso,
   Minus,
@@ -17,7 +21,11 @@ import {
   SlidersHorizontal,
   Spline,
   Square,
-  SquareDashed,
+  ArrowDown,
+  ArrowDownToLine,
+  ArrowUp,
+  ArrowUpToLine,
+  Frame,
   Trash2,
   Type,
 } from 'lucide-vue-next'
@@ -49,6 +57,7 @@ import {
   type LassoMode,
   type Tool,
 } from '@/stores/ink'
+import { useMarkdownEditStore } from '@/stores/markdownEdit'
 import { useSelectionStore } from '@/stores/selection'
 import { useTextEditStore } from '@/stores/textEdit'
 import StrokeEraserIcon from './StrokeEraserIcon.vue'
@@ -56,6 +65,7 @@ import StrokeEraserIcon from './StrokeEraserIcon.vue'
 const { t } = useI18n()
 const ink = useInkStore()
 const selection = useSelectionStore()
+const markdownEdit = useMarkdownEditStore()
 const textEdit = useTextEditStore()
 const open = ref(false)
 
@@ -116,6 +126,12 @@ const tools = computed(() => [
     },
   },
   {
+    value: 'move' as Tool,
+    label: t('ink.tool_move'),
+    icon: MousePointer2,
+    shortcut: SHORTCUTS.move,
+  },
+  {
     value: 'lasso' as Tool,
     label: lasso.value.label,
     icon: lasso.value.icon,
@@ -139,6 +155,12 @@ const tools = computed(() => [
   },
   { value: 'text' as Tool, label: t('ink.tool_text'), icon: Type, shortcut: SHORTCUTS.text },
   { value: 'crop' as Tool, label: t('ink.tool_crop'), icon: Crop, shortcut: SHORTCUTS.crop },
+  {
+    value: 'block' as Tool,
+    label: t('ink.tool_block'),
+    icon: NotebookText,
+    shortcut: SHORTCUTS.block,
+  },
   { value: 'hand' as Tool, label: t('ink.tool_hand'), icon: Hand },
 ])
 
@@ -206,7 +228,7 @@ const selectionColor = computed({
   get: () => {
     const colors = new Set(
       selection.objects.flatMap((s) =>
-        s.type === 'crop' ? [] : [s.color.slice(0, 7).toLowerCase()],
+        s.type === 'crop' || s.type === 'markdown' ? [] : [s.color.slice(0, 7).toLowerCase()],
       ),
     )
     return colors.size === 1 ? [...colors][0]! : ''
@@ -214,17 +236,40 @@ const selectionColor = computed({
   set: (value: string) => selection.recolor(value),
 })
 
+/** Stacking order of the selection. */
+const layerButtons = computed(() => [
+  { move: 'front' as const, label: t('ink.layerFront'), icon: ArrowUpToLine },
+  {
+    move: 'forward' as const,
+    label: t('ink.layerForward'),
+    icon: ArrowUp,
+    shortcut: SHORTCUTS.layerForward,
+  },
+  {
+    move: 'backward' as const,
+    label: t('ink.layerBackward'),
+    icon: ArrowDown,
+    shortcut: SHORTCUTS.layerBackward,
+  },
+  { move: 'back' as const, label: t('ink.layerBack'), icon: ArrowDownToLine },
+])
+
 // ---------------------------------------------------------------------------------------------
 // Text
 
 /** Text controls act on the text tool's defaults, the text being typed and the selected text. */
 const showText = computed(
-  () => ink.tool === 'text' || (ink.tool === 'lasso' && selection.texts.length > 0),
+  () =>
+    ink.tool === 'text' ||
+    ((ink.tool === 'lasso' || ink.tool === 'move') && selection.texts.length > 0),
 )
 
 /** What the controls show: the selected text when there is one, else the defaults. */
 const textView = computed(() => {
-  const first = ink.tool === 'lasso' || textEdit.draft === null ? selection.texts[0] : undefined
+  const first =
+    ink.tool === 'lasso' || ink.tool === 'move' || textEdit.draft === null
+      ? selection.texts[0]
+      : undefined
   return first ?? ink.textStyle
 })
 
@@ -301,6 +346,21 @@ const eraserSizes = computed(() =>
         size="sm"
       />
     </template>
+    <template v-if="ink.tool === 'block'">
+      <ToolSeparator />
+      <span class="ink-toolbar__hint" role="status" data-testid="block-hint">
+        {{ t('ink.blockHint') }}
+      </span>
+      <IconButton
+        size="sm"
+        :label="t('ink.formula')"
+        :shortcut="SHORTCUTS.formula"
+        data-testid="insert-formula"
+        @click="markdownEdit.insertFormula()"
+      >
+        <Sigma />
+      </IconButton>
+    </template>
     <template v-if="ink.tool === 'crop'">
       <ToolSeparator />
       <span class="ink-toolbar__hint" role="status" data-testid="crop-hint">
@@ -316,7 +376,7 @@ const eraserSizes = computed(() =>
         <ClipboardPaste />
       </IconButton>
     </template>
-    <template v-if="ink.tool === 'lasso'">
+    <template v-if="ink.tool === 'lasso' || ink.tool === 'move'">
       <template v-if="selection.hasSelection">
         <ToolSeparator />
         <ColorSwatchGroup
@@ -325,6 +385,29 @@ const eraserSizes = computed(() =>
           :label="t('ink.selectionColor')"
           size="sm"
         />
+        <IconButton
+          v-if="selection.blocks.length > 0"
+          size="sm"
+          :label="t('ink.blockBorder')"
+          data-testid="toggle-block-border"
+          @click="selection.toggleBlockBorder()"
+        >
+          <Frame />
+        </IconButton>
+      </template>
+      <template v-if="selection.hasSelection">
+        <ToolSeparator />
+        <IconButton
+          v-for="layer in layerButtons"
+          :key="layer.move"
+          size="sm"
+          :label="layer.label"
+          :shortcut="layer.shortcut"
+          :data-testid="`layer-${layer.move}`"
+          @click="selection.reorder(layer.move)"
+        >
+          <component :is="layer.icon" />
+        </IconButton>
       </template>
       <ToolSeparator />
       <IconButton
@@ -361,7 +444,13 @@ const eraserSizes = computed(() =>
         <Button
           size="sm"
           variant="ghost"
-          :disabled="ink.tool === 'hand' || ink.tool === 'lasso' || ink.tool === 'crop'"
+          :disabled="
+            ink.tool === 'hand' ||
+            ink.tool === 'lasso' ||
+            ink.tool === 'move' ||
+            ink.tool === 'crop' ||
+            ink.tool === 'block'
+          "
           :aria-label="t('ink.options')"
           :title="t('ink.options')"
         >

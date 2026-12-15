@@ -22,6 +22,11 @@ function findPackage(name, from) {
   }
 }
 
+/** The license a text is, for packages whose package.json names none (khroma, for one). */
+function licenseFromText(text) {
+  return /Permission is hereby granted, free of charge/.test(text) ? 'MIT' : 'UNKNOWN'
+}
+
 function describe(dir) {
   const pkg = readJson(join(dir, 'package.json'))
   const author = typeof pkg.author === 'string' ? pkg.author : pkg.author?.name
@@ -30,12 +35,13 @@ function describe(dir) {
     .map((entry) => entry.name)
     .sort()
     .map((file) => readFileSync(join(dir, file), 'utf8').replace(/\r\n/g, '\n').trim())
+  const text = texts.join('\n\n')
   return {
     name: pkg.name,
     version: pkg.version,
-    license: pkg.license ?? 'UNKNOWN',
+    license: pkg.license ?? licenseFromText(text),
     author: author ?? '',
-    text: texts.join('\n\n'),
+    text,
   }
 }
 

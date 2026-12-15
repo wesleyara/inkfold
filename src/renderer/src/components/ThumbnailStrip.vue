@@ -254,7 +254,7 @@ const contextIndex = ref(0)
 /** Id of the page whose "+" menu is open. */
 const insertMenu = ref<string | null>(null)
 
-async function insertAfter(index: number, template?: PageTemplate): Promise<void> {
+async function insertAfter(index: number, template?: PageTemplate | 'markdown'): Promise<void> {
   try {
     await notebook.addBlankPageQuick(template, index)
   } catch (error) {

@@ -150,6 +150,8 @@ export function parseInkPreferences(raw: unknown): InkPreferences {
       tool === 'shape' ||
       tool === 'text' ||
       tool === 'crop' ||
+      tool === 'block' ||
+      tool === 'move' ||
       tool === 'hand'
         ? tool
         : d.tool,

@@ -13,6 +13,7 @@ import { useTheme } from './composables/useTheme'
 import { matchesShortcut } from './lib/shortcut'
 import { SHORTCUTS } from './lib/shortcuts'
 import { useInkStore } from './stores/ink'
+import { useMarkdownEditStore } from './stores/markdownEdit'
 import { useNotebookStore } from './stores/notebook'
 import { useSelectionStore } from './stores/selection'
 
@@ -20,6 +21,7 @@ useTheme()
 const { t } = useI18n()
 const notebook = useNotebookStore()
 const ink = useInkStore()
+const markdownEdit = useMarkdownEditStore()
 const selection = useSelectionStore()
 const { prompting, saving, save: saveAndClose, discard, cancel: keepOpen } = useUnsavedGuard()
 const { open: preferencesOpen, show: showPreferences } = usePreferencesDialog()
@@ -73,8 +75,11 @@ function onKeydown(event: KeyboardEvent): void {
           [SHORTCUTS.highlighter, () => (ink.tool = 'highlighter')],
           [SHORTCUTS.eraser, () => (ink.tool = 'eraser')],
           [SHORTCUTS.eraserType, () => ink.toggleEraserMode()],
+          [SHORTCUTS.move, () => (ink.tool = 'move')],
           [SHORTCUTS.lasso, () => (ink.tool = 'lasso')],
           [SHORTCUTS.crop, () => (ink.tool = 'crop')],
+          [SHORTCUTS.block, () => (ink.tool = 'block')],
+          [SHORTCUTS.formula, () => void markdownEdit.insertFormula()],
           [SHORTCUTS.lassoShape, () => ink.toggleLassoMode()],
           [SHORTCUTS.shape, () => (ink.tool = 'shape')],
           [SHORTCUTS.text, () => (ink.tool = 'text')],
@@ -85,6 +90,8 @@ function onKeydown(event: KeyboardEvent): void {
       ? ([
           [SHORTCUTS.copy, () => selection.copy()],
           [SHORTCUTS.cut, () => selection.cut()],
+          [SHORTCUTS.layerForward, () => selection.reorder('forward')],
+          [SHORTCUTS.layerBackward, () => selection.reorder('backward')],
           [SHORTCUTS.deleteSelection, () => selection.remove()],
           ['Backspace', () => selection.remove()],
           [SHORTCUTS.deselect, () => selection.clear()],
