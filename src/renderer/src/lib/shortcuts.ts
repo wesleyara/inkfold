@@ -15,6 +15,8 @@ export const SHORTCUTS = {
   redo: 'Mod+Shift+Z',
   redoAlt: 'Mod+Y',
   duplicate: 'Mod+D',
+  layerForward: ']',
+  layerBackward: '[',
   rotateRight: 'Mod+]',
   rotateLeft: 'Mod+[',
   pen: 'P',
@@ -112,6 +114,8 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
     items: [
       entry('blankPage', S.blankPage),
       entry('duplicate', S.duplicate),
+      entry('layerForward', S.layerForward),
+      entry('layerBackward', S.layerBackward),
       entry('rotateRight', S.rotateRight),
       entry('rotateLeft', S.rotateLeft),
       entry('moveUp', 'Alt+ArrowUp'),

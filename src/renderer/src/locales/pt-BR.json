@@ -235,7 +235,11 @@
     "markdownEditor": "Bloco Markdown",
     "markdownPlaceholder": "Escreva Markdown, código, $$LaTeX$$ ou mermaid",
     "tool_move": "Mover",
-    "blockBorder": "Borda do bloco"
+    "blockBorder": "Borda do bloco",
+    "layerFront": "Trazer para a frente",
+    "layerForward": "Subir camada",
+    "layerBackward": "Descer camada",
+    "layerBack": "Enviar para trás"
   },
   "preferences": {
     "title": "Preferências",
@@ -311,7 +315,9 @@
     "splineNudge": "Mover a última âncora",
     "block": "Bloco Markdown",
     "formula": "Inserir fórmula",
-    "move": "Mover e redimensionar"
+    "move": "Mover e redimensionar",
+    "layerForward": "Subir camada da seleção",
+    "layerBackward": "Descer camada da seleção"
   },
   "pen": {
     "myPen": "Minha caneta",

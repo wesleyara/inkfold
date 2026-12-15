@@ -21,6 +21,10 @@ import {
   SlidersHorizontal,
   Spline,
   Square,
+  ArrowDown,
+  ArrowDownToLine,
+  ArrowUp,
+  ArrowUpToLine,
   Frame,
   Trash2,
   Type,
@@ -232,6 +236,24 @@ const selectionColor = computed({
   set: (value: string) => selection.recolor(value),
 })
 
+/** Stacking order of the selection. */
+const layerButtons = computed(() => [
+  { move: 'front' as const, label: t('ink.layerFront'), icon: ArrowUpToLine },
+  {
+    move: 'forward' as const,
+    label: t('ink.layerForward'),
+    icon: ArrowUp,
+    shortcut: SHORTCUTS.layerForward,
+  },
+  {
+    move: 'backward' as const,
+    label: t('ink.layerBackward'),
+    icon: ArrowDown,
+    shortcut: SHORTCUTS.layerBackward,
+  },
+  { move: 'back' as const, label: t('ink.layerBack'), icon: ArrowDownToLine },
+])
+
 // ---------------------------------------------------------------------------------------------
 // Text
 
@@ -371,6 +393,20 @@ const eraserSizes = computed(() =>
           @click="selection.toggleBlockBorder()"
         >
           <Frame />
+        </IconButton>
+      </template>
+      <template v-if="selection.hasSelection">
+        <ToolSeparator />
+        <IconButton
+          v-for="layer in layerButtons"
+          :key="layer.move"
+          size="sm"
+          :label="layer.label"
+          :shortcut="layer.shortcut"
+          :data-testid="`layer-${layer.move}`"
+          @click="selection.reorder(layer.move)"
+        >
+          <component :is="layer.icon" />
         </IconButton>
       </template>
       <ToolSeparator />

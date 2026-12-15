@@ -23,6 +23,7 @@ import {
   type StrokeObject,
   type TextObject,
 } from '@shared/notebook'
+import type { LayerMove } from '@shared/layers'
 import { useInkStore } from './ink'
 import { useNotebookStore } from './notebook'
 
@@ -72,6 +73,13 @@ export const useSelectionStore = defineStore('selection', () => {
   function clear(): void {
     pageId.value = null
     ids.value = new Set()
+  }
+
+  /** Moves the selected objects up or down in their layer, as one undo step. */
+  function reorder(move: LayerMove): void {
+    if (!hasSelection.value) return
+    const ids = new Set(objects.value.map((o) => o.id))
+    notebook.reorderLayers(ids, move)
   }
 
   function remove(): void {
@@ -197,6 +205,7 @@ export const useSelectionStore = defineStore('selection', () => {
     select,
     clear,
     remove,
+    reorder,
     recolor,
     restyleText,
     blocks,

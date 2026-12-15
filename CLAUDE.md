@@ -273,7 +273,8 @@ e2e spec. See the `testing` skill.
   `src/shared/markdown-block.ts` (like `crop.ts`; a formula scales its font with the box); the lasso
   treats it as a `Selectable` (move, resize, delete, copy). Tool `move` (V, like Figma: pressing an object selects it and the same drag moves it, handles resize, a
   press on empty paper drags a rectangle; the lasso does the same on an already selected object). Two
-  taps (not a press that drags) on a block edit it. Tool `block` (B; a drag draws the box, a
+  taps (not a press that drags) on a block edit it. Layers: `src/shared/layers.ts` (`reorderObjects`; list order is drawing order, an object moves among those of
+  its own layer) behind the toolbar's four buttons and `]` / `[`. Tool `block` (B; a drag draws the box, a
   click on a block edits it, a double click edits with the lasso) and quick "Formula" (F or the toolbar
   button: a borderless `$$ $$` block sized to its LaTeX). A **Markdown page** is a blank page plus one
   `page` block (`notebookStore.addBlankPageQuick('markdown')`, one undo step). The editor is md-editor-v3

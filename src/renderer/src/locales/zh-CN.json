@@ -235,7 +235,11 @@
     "markdownEditor": "Markdown 块",
     "markdownPlaceholder": "输入 Markdown、代码、$$LaTeX$$ 或 mermaid",
     "tool_move": "移动",
-    "blockBorder": "块边框"
+    "blockBorder": "块边框",
+    "layerFront": "置于顶层",
+    "layerForward": "上移一层",
+    "layerBackward": "下移一层",
+    "layerBack": "置于底层"
   },
   "preferences": {
     "title": "偏好设置",
@@ -311,7 +315,9 @@
     "splineNudge": "移动最后一个锚点",
     "block": "Markdown 块",
     "formula": "插入公式",
-    "move": "移动和调整大小"
+    "move": "移动和调整大小",
+    "layerForward": "上移所选内容一层",
+    "layerBackward": "下移所选内容一层"
   },
   "pen": {
     "myPen": "我的数位笔",

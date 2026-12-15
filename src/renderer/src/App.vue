@@ -90,6 +90,8 @@ function onKeydown(event: KeyboardEvent): void {
       ? ([
           [SHORTCUTS.copy, () => selection.copy()],
           [SHORTCUTS.cut, () => selection.cut()],
+          [SHORTCUTS.layerForward, () => selection.reorder('forward')],
+          [SHORTCUTS.layerBackward, () => selection.reorder('backward')],
           [SHORTCUTS.deleteSelection, () => selection.remove()],
           ['Backspace', () => selection.remove()],
           [SHORTCUTS.deselect, () => selection.clear()],

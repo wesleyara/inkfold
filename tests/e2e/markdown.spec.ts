@@ -418,3 +418,26 @@ test('two clicks with the move tool edit a block', async () => {
   await window.mouse.click(p.x, p.y)
   await expect(window.getByTestId('markdown-editor')).toBeVisible()
 })
+
+test('a block goes up and down the layers with the buttons and with the keys', async () => {
+  const { window } = launched
+  await seed([
+    { kind: 'block', x: 60, y: 60, width: 300, height: 200, fontSize: 12, markdown: 'under' },
+    { kind: 'block', x: 100, y: 100, width: 300, height: 200, fontSize: 12, markdown: 'over' },
+  ])
+  const order = (): Promise<string[]> =>
+    window.locator('[data-testid="markdown-block-block"]').allInnerTexts()
+  await expect.poll(order).toEqual(['under', 'over'])
+  await window.keyboard.press('v')
+  // A point only the lower block covers.
+  const p = await at(0.13, 0.09)
+  await window.mouse.click(p.x, p.y)
+  await window.getByTestId('layer-front').click()
+  await expect.poll(order).toEqual(['over', 'under'])
+  await window.keyboard.press('[')
+  await expect.poll(order).toEqual(['under', 'over'])
+  await window.keyboard.press(']')
+  await expect.poll(order).toEqual(['over', 'under'])
+  await window.keyboard.press('Control+z')
+  await expect.poll(order).toEqual(['under', 'over'])
+})

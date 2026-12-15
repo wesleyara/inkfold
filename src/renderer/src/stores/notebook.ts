@@ -19,6 +19,7 @@ import {
   type StrokeObject,
 } from '@shared/notebook'
 import { replaceStrokes } from '@shared/ink'
+import { reorderObjects, type LayerMove } from '@shared/layers'
 import { newMarkdown, pageBlockBox } from '@shared/markdown-block'
 import type { PageSize, PageTemplate } from '@shared/page-template'
 import {
@@ -471,6 +472,13 @@ export const useNotebookStore = defineStore('notebook', () => {
     })
   }
 
+  /** Moves objects up or down in their layer (the order of the list is the drawing order). */
+  function reorderLayers(ids: ReadonlySet<string>, move: LayerMove): void {
+    record('Reorder layers', (current) => {
+      current.objects = reorderObjects(current.objects, ids, move)
+    })
+  }
+
   /** Adds several strokes on top of the others, as one undo entry. */
   function addStrokes(label: string, objects: readonly NotebookObject[]): void {
     if (objects.length === 0) return
@@ -650,6 +658,7 @@ export const useNotebookStore = defineStore('notebook', () => {
     eraseStrokes,
     editStrokes,
     addStrokes,
+    reorderLayers,
     pageSize,
     blankPageOptions,
     insertBlankPage,

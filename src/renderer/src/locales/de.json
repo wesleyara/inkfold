@@ -235,7 +235,11 @@
     "markdownEditor": "Markdown-Block",
     "markdownPlaceholder": "Markdown, Code, $$LaTeX$$ oder Mermaid schreiben",
     "tool_move": "Verschieben",
-    "blockBorder": "Blockrahmen"
+    "blockBorder": "Blockrahmen",
+    "layerFront": "In den Vordergrund",
+    "layerForward": "Eine Ebene nach vorn",
+    "layerBackward": "Eine Ebene nach hinten",
+    "layerBack": "In den Hintergrund"
   },
   "preferences": {
     "title": "Einstellungen",
@@ -311,7 +315,9 @@
     "splineNudge": "Letzten Ankerpunkt verschieben",
     "block": "Markdown-Block",
     "formula": "Formel einfügen",
-    "move": "Verschieben und Größe ändern"
+    "move": "Verschieben und Größe ändern",
+    "layerForward": "Auswahl nach vorn",
+    "layerBackward": "Auswahl nach hinten"
   },
   "pen": {
     "myPen": "Mein Stift",
