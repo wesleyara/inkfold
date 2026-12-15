@@ -118,3 +118,32 @@ test('keeps the order of pages from different PDFs', async () => {
   const doc = await exportTo('mixed.pdf', 'Export 4 pages')
   expect(widths(doc)).toEqual([LETTER, LETTER, LETTER, A4])
 })
+
+test('exports a protected PDF as images, in order, with the notice', async () => {
+  const { window, app } = launched
+  await app.evaluate(
+    ({ dialog }, paths) => {
+      dialog.showOpenDialog = (async () => ({ canceled: false, filePaths: paths })) as never
+    },
+    [fixture('owner-locked.pdf')],
+  )
+  await window.getByRole('button', { name: 'Import PDF' }).click()
+  await window.getByTestId('import-dialog').getByRole('button', { name: 'Select all' }).click()
+  await window.getByRole('radio', { name: 'At the end' }).check()
+  await window.getByRole('button', { name: /^Import \d+ pages?$/ }).click()
+  await expect(window.getByTestId('page-count')).not.toHaveText('3 pages')
+  const total = Number((await window.getByTestId('page-count').innerText()).split(' ')[0])
+
+  await window.getByRole('button', { name: 'Export PDF' }).click()
+  await expect(window.getByTestId('export-dialog')).toContainText('exported as images')
+  await window.getByRole('button', { name: 'Cancel' }).click()
+
+  const doc = await exportTo('owner-locked.pdf', `Export ${total} pages`)
+  expect(doc.getPageCount()).toBe(total)
+  expect(widths(doc).slice(0, 2)).toEqual([LETTER, LETTER])
+  expect(
+    widths(doc)
+      .slice(3)
+      .every((w) => w === LETTER),
+  ).toBe(true)
+})

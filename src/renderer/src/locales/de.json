@@ -102,6 +102,7 @@
     "done": "Exportiert nach {path}",
     "rangeOutOfRange": "„{part}“ liegt außerhalb dieses Notizbuchs mit {count} Seiten.",
     "errorProtected": "{name} ist gegen Änderungen geschützt. Inkfold kann Seiten aus geschützten PDFs noch nicht exportieren.",
+    "pictured": "Die Seiten aus {names} lassen sich nicht kopieren (das PDF ist geschützt oder beschädigt) und werden daher als Bild exportiert. Deine Anmerkungen bleiben Vektoren.",
     "errorSource": "{name} konnte nicht gelesen werden, daher wurde das Notizbuch nicht exportiert.",
     "failed": "Das PDF konnte nicht exportiert werden: {message}"
   },

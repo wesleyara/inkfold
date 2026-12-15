@@ -102,6 +102,7 @@
     "done": "Esportato in {path}",
     "rangeOutOfRange": "“{part}” è fuori da questo quaderno, che ha {count} pagine.",
     "errorProtected": "{name} è protetto da modifiche. Inkfold non può ancora esportare pagine da PDF protetti.",
+    "pictured": "Le pagine di {names} non possono essere copiate (il PDF è protetto o danneggiato), quindi vengono esportate come immagine. Le tue annotazioni restano vettoriali.",
     "errorSource": "Impossibile leggere {name}, quindi il quaderno non è stato esportato.",
     "failed": "Impossibile esportare il PDF: {message}"
   },

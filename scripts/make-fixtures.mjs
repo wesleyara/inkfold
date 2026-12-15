@@ -4,6 +4,10 @@
 // made from sample-b.pdf with Ghostscript:
 //   gs -q -dNOPAUSE -dBATCH -sDEVICE=pdfwrite -sOwnerPassword=owner -sUserPassword=secret \
 //      -dEncryptionR=3 -dKeyLength=128 -sOutputFile=tests/fixtures/locked.pdf tests/fixtures/sample-b.pdf
+// tests/fixtures/owner-locked.pdf has only an owner password (opens without one, no changes
+// allowed), the case that makes the export fall back to images:
+//   gs -q -dNOPAUSE -dBATCH -sDEVICE=pdfwrite -sOwnerPassword=owner -dEncryptionR=3 -dKeyLength=128 \
+//      -dPermissions=-3904 -sOutputFile=tests/fixtures/owner-locked.pdf tests/fixtures/sample-b.pdf
 import { mkdir, writeFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { PDFDocument, StandardFonts, degrees, rgb } from 'pdf-lib'

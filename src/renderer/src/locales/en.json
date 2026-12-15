@@ -102,6 +102,7 @@
     "done": "Exported to {path}",
     "rangeOutOfRange": "“{part}” is outside this notebook, which has {count} pages.",
     "errorProtected": "{name} is protected against changes. Inkfold cannot export pages from protected PDFs yet.",
+    "pictured": "Pages from {names} cannot be copied (the PDF is protected or damaged), so they are exported as images. Your annotations stay vector.",
     "errorSource": "Could not read {name}, so the notebook was not exported.",
     "failed": "Could not export the PDF: {message}"
   },

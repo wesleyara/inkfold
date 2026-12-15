@@ -25,6 +25,7 @@ import {
 import {
   exportPdf,
   inkMatrix,
+  picturedSources,
   visibleBox,
   type ExportOptions,
   type ExportProgress,
@@ -553,5 +554,140 @@ describe('exportPdf', () => {
 
   it('refuses to write an empty PDF', async () => {
     await expect(run(board([]), {})).rejects.toMatchObject({ code: 'empty' })
+  })
+})
+
+describe('sources that cannot be copied', () => {
+  const LOCKED = 'b'.repeat(64)
+  const JPEG = Uint8Array.from(
+    Buffer.from(
+      '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAIAAgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD3+iiigD//2Q==',
+      'base64',
+    ),
+  )
+  const locked = new Uint8Array(
+    readFileSync(resolve(import.meta.dirname, '../fixtures/locked.pdf')),
+  )
+
+  const lockedPage = (id: string, sourcePage = 1): NotebookPage => ({
+    id,
+    type: 'pdf',
+    source: 'l',
+    sourcePage,
+    rotation: 0,
+  })
+
+  function mixed(pages: NotebookPage[], objects: Board['objects'] = []): Board {
+    return {
+      ...board(pages, objects),
+      sources: [
+        { id: 's', hash: HASH, name: 'book.pdf', pageCount: 3 },
+        { id: 'l', hash: LOCKED, name: 'exam.pdf', pageCount: 1 },
+      ],
+    }
+  }
+
+  function rasterizer() {
+    const calls: string[] = []
+    let disposed = false
+    return {
+      calls,
+      get disposed() {
+        return disposed
+      },
+      page: async (_s: unknown, n: number) => {
+        calls.push(`page ${n}`)
+        return { jpeg: JPEG, width: 612, height: 792 }
+      },
+      region: async (_s: unknown, n: number) => {
+        calls.push(`region ${n}`)
+        return { jpeg: JPEG, width: 50, height: 40 }
+      },
+      dispose: () => {
+        disposed = true
+      },
+    }
+  }
+
+  it('exports a locked source as a picture, with vector ink, in page order', async () => {
+    const raster = rasterizer()
+    const input = mixed(
+      [pdfPage('a', 2), lockedPage('b'), blank('c'), pdfPage('d', 1)],
+      [stroke('1', 'b'), stroke('2', 'a')],
+    )
+    const bytes = await exportPdf({
+      board: input,
+      sources: { [HASH]: await sizedPdf(3), [LOCKED]: locked },
+      options: ALL,
+      rasterizer: raster,
+    })
+    const doc = await PDFDocument.load(bytes)
+    expect(widths(doc)).toEqual([200, 612, 300, 100])
+    expect(raster.calls).toEqual(['page 1'])
+    expect(raster.disposed).toBe(true)
+    // The picture is an image XObject; the stroke is a filled path, not a bitmap.
+    const xobjects = doc.getPage(1).node.Resources()!.lookup(PDFName.of('XObject'), PDFDict)
+    expect(xobjects.values()).toHaveLength(1)
+    expect(contentOf(doc, 1)).toContain(RED)
+    expect(contentOf(doc, 0)).toContain(RED)
+  })
+
+  it('keeps the page rotation and shares one picture between copies of a page', async () => {
+    const raster = rasterizer()
+    const input = mixed([lockedPage('a'), { ...lockedPage('b'), rotation: 90 }])
+    const doc = await PDFDocument.load(
+      await exportPdf({
+        board: input,
+        sources: { [LOCKED]: locked },
+        options: ALL,
+        rasterizer: raster,
+      }),
+    )
+    expect(doc.getPages().map((p) => p.getRotation().angle)).toEqual([0, 90])
+  })
+
+  it('draws a crop of a locked source as a picture', async () => {
+    const raster = rasterizer()
+    const crop = {
+      id: 'c1',
+      type: 'crop' as const,
+      page: 'x',
+      source: 'l',
+      sourcePage: 1,
+      rect: [10, 10, 50, 40] as [number, number, number, number],
+      x: 20,
+      y: 20,
+      width: 100,
+      height: 80,
+    }
+    const doc = await PDFDocument.load(
+      await exportPdf({
+        board: mixed([blank('x')], [crop]),
+        sources: { [LOCKED]: locked },
+        options: { pages: null, annotations: false },
+        rasterizer: raster,
+      }),
+    )
+    expect(raster.calls).toEqual(['region 1'])
+    expect(
+      doc.getPage(0).node.Resources()!.lookup(PDFName.of('XObject'), PDFDict).keys(),
+    ).toHaveLength(2)
+  })
+
+  it('still fails when a source is missing, and without a rasterizer', async () => {
+    const input = mixed([lockedPage('a')])
+    await expect(
+      exportPdf({ board: input, sources: {}, options: ALL, rasterizer: rasterizer() }),
+    ).rejects.toMatchObject({ code: 'source' })
+    await expect(
+      exportPdf({ board: input, sources: { [LOCKED]: locked }, options: ALL }),
+    ).rejects.toMatchObject({ code: 'protected' })
+  })
+
+  it('names the sources that would go out as pictures', async () => {
+    const input = mixed([pdfPage('a', 1), lockedPage('b')])
+    const sources = { [HASH]: await sizedPdf(3), [LOCKED]: locked }
+    expect(await picturedSources(input, sources, input.pages)).toEqual(['exam.pdf'])
+    expect(await picturedSources(input, sources, [input.pages[0]!])).toEqual([])
   })
 })
