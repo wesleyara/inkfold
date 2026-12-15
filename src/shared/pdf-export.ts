@@ -34,11 +34,12 @@ import {
   stroke,
   type PDFEmbeddedPage,
   type PDFFont,
+  type PDFImage,
   type PDFOperator,
   type PDFPage,
   type PDFRef,
 } from 'pdf-lib'
-import { cropEmbedBox, cropMatrix } from './crop'
+import { compose, cropEmbedBox, cropMatrix } from './crop'
 import { markdownDrawer, type MarkdownRenderer } from './markdown-export'
 import { highlighterBlend, outlinePath, strokeOutline, type Point } from './ink'
 import { shapePath } from './marks'
@@ -75,6 +76,29 @@ export interface ExportOptions {
 export type ExportProgress =
   { stage: 'pages'; done: number; total: number } | { stage: 'saving'; total: number }
 
+/** A source page (or a region of it) drawn by pdf.js, as a JPEG. */
+export interface RasterImage {
+  jpeg: Uint8Array
+  /** Size in view points (the page as pdf.js shows it), not in pixels. */
+  width: number
+  height: number
+}
+
+/**
+ * Draws pages of sources `pdf-lib` cannot copy (owner-password PDFs, files only pdf.js reads).
+ * The export embeds the picture instead; the ink stays vector on top.
+ */
+export interface SourceRasterizer {
+  page(source: { hash: string; name: string }, pageNumber: number): Promise<RasterImage>
+  /** `rect` is `[x, y, width, height]` in view points of the page. */
+  region(
+    source: { hash: string; name: string },
+    pageNumber: number,
+    rect: readonly [number, number, number, number],
+  ): Promise<RasterImage>
+  dispose?(): void | Promise<void>
+}
+
 export interface ExportInput {
   board: Board
   /** Source PDF bytes keyed by SHA-256 hash. */
@@ -84,6 +108,8 @@ export interface ExportInput {
   signal?: AbortSignal
   /** Draws Markdown blocks; without it they are left out. */
   markdown?: MarkdownRenderer
+  /** Without it, a source that cannot be copied fails the export. */
+  rasterizer?: SourceRasterizer
 }
 
 /**
@@ -308,7 +334,12 @@ interface CropSource {
  * Draws crops: the region of a source page embedded as a form XObject (the page's own vectors,
  * clipped to the region), so it stays sharp at any zoom. Equal regions share one form.
  */
-function cropDrawer(target: PDFDocument, { board, sources }: ExportInput) {
+function cropDrawer(
+  target: PDFDocument,
+  { board, sources, rasterizer }: ExportInput,
+  /** Ids of the sources that go out as pictures; a crop may add one no page uses. */
+  pictured: Set<string>,
+) {
   const documents = new Map<string, Promise<PDFDocument>>()
   const pages = new Map<string, CropSource>()
   const forms = new Map<string, PDFEmbeddedPage>()
@@ -334,10 +365,51 @@ function cropDrawer(target: PDFDocument, { board, sources }: ExportInput) {
     return found
   }
 
+  const pictures = new Map<string, PDFImage>()
+
+  /** A crop of a source that cannot be copied: the region as a picture over the same box. */
+  const pictureOperators = async (
+    page: PDFPage,
+    crop: CropObject,
+    targetInk: Matrix,
+  ): Promise<PDFOperator[]> => {
+    const source = board.sources.find((s) => s.id === crop.source)
+    const bytes = source && sources[source.hash]
+    if (!source || !bytes || !rasterizer) throw new ExportError('source', source?.name)
+    const key = JSON.stringify([crop.source, crop.sourcePage, crop.rect])
+    let image = pictures.get(key)
+    if (!image) {
+      const raster = await rasterizer.region(source, crop.sourcePage, crop.rect)
+      image = await target.embedJpg(raster.jpeg)
+      pictures.set(key, image)
+    }
+    const name = page.node.newXObject('Crop', image.ref)
+    // The image is a unit square, y up; ink is y down.
+    const place: Matrix = [crop.width, 0, 0, -crop.height, crop.x, crop.y + crop.height]
+    return [
+      pushGraphicsState(),
+      concatTransformationMatrix(...compose(place, targetInk)),
+      drawObject(name),
+      popGraphicsState(),
+    ]
+  }
+
   return async (page: PDFPage, crops: readonly CropObject[], targetInk: Matrix): Promise<void> => {
     const operators: PDFOperator[] = []
     for (const crop of crops) {
-      const from = await sourcePage(crop)
+      if (pictured.has(crop.source)) {
+        operators.push(...(await pictureOperators(page, crop, targetInk)))
+        continue
+      }
+      let from: CropSource
+      try {
+        from = await sourcePage(crop)
+      } catch (error) {
+        if (!rasterizer || !(error instanceof ExportError)) throw error
+        pictured.add(crop.source)
+        operators.push(...(await pictureOperators(page, crop, targetInk)))
+        continue
+      }
       const key = JSON.stringify([crop.source, crop.sourcePage, crop.rect])
       let form = forms.get(key)
       if (!form) {
@@ -443,9 +515,10 @@ function dropOtherPages(document: PDFDocument, wanted: readonly number[]): void 
 async function copySourcePages(
   target: PDFDocument,
   pages: readonly NotebookPage[],
-  { board, sources, signal }: ExportInput,
-): Promise<Map<number, PDFPage>> {
+  { board, sources, signal, rasterizer }: ExportInput,
+): Promise<{ copied: Map<number, PDFPage>; pictured: Set<string> }> {
   const copied = new Map<number, PDFPage>()
+  const pictured = new Set<string>()
   for (const source of board.sources) {
     const wanted = pages.flatMap((page, index) =>
       page.type === 'pdf' && page.source === source.id
@@ -455,7 +528,14 @@ async function copySourcePages(
     if (wanted.length === 0) continue
     const bytes = sources[source.hash]
     if (!bytes) throw new ExportError('source', source.name)
-    const document = await loadSource(bytes, source.name)
+    let document: PDFDocument
+    try {
+      document = await loadSource(bytes, source.name)
+    } catch (error) {
+      if (!rasterizer) throw error
+      pictured.add(source.id)
+      continue
+    }
     signal?.throwIfAborted()
     let result: PDFPage[]
     try {
@@ -471,13 +551,15 @@ async function copySourcePages(
       })
       attachLinks(result, targets)
     } catch {
-      throw new ExportError('source', source.name)
+      if (!rasterizer) throw new ExportError('source', source.name)
+      pictured.add(source.id)
+      continue
     }
     result.forEach((page, i) => copied.set(wanted[i]!.index, page))
     await yieldToUi()
     signal?.throwIfAborted()
   }
-  return copied
+  return { copied, pictured }
 }
 
 /**
@@ -504,6 +586,36 @@ function templateDrawer(target: PDFDocument) {
  * The exported PDF. Rejects with an `ExportError`, or with the signal's reason when aborted.
  */
 export async function exportPdf(input: ExportInput): Promise<Uint8Array> {
+  try {
+    return await buildPdf(input)
+  } finally {
+    await input.rasterizer?.dispose?.()
+  }
+}
+
+/**
+ * Names of the sources among the chosen pages that cannot be copied, so their pages would be
+ * exported as pictures. Lets the dialog warn before the export starts.
+ */
+export async function picturedSources(
+  board: Board,
+  sources: Record<string, Uint8Array>,
+  pages: readonly NotebookPage[],
+): Promise<string[]> {
+  const names: string[] = []
+  for (const source of board.sources) {
+    const bytes = sources[source.hash]
+    if (!bytes || !pages.some((p) => p.type === 'pdf' && p.source === source.id)) continue
+    try {
+      await loadSource(bytes, source.name)
+    } catch {
+      names.push(source.name)
+    }
+  }
+  return names
+}
+
+async function buildPdf(input: ExportInput): Promise<Uint8Array> {
   const { board, options, onProgress, signal } = input
   signal?.throwIfAborted()
   const pages = options.pages
@@ -538,9 +650,10 @@ export async function exportPdf(input: ExportInput): Promise<Uint8Array> {
   const target = await PDFDocument.create()
   const fonts = fontPool(target)
   onProgress?.({ stage: 'pages', done: 0, total: pages.length })
-  const copied = await copySourcePages(target, pages, input)
+  const { copied, pictured } = await copySourcePages(target, pages, input)
   const drawTemplate = templateDrawer(target)
-  const drawCrops = cropDrawer(target, input)
+  const drawCrops = cropDrawer(target, input, pictured)
+  const pictures = new Map<string, PDFImage>()
   const drawBlocks = input.markdown ? markdownDrawer(target, input.markdown) : null
 
   for (const [index, page] of pages.entries()) {
@@ -558,6 +671,27 @@ export async function exportPdf(input: ExportInput): Promise<Uint8Array> {
       if (written && drawBlocks) await drawBlocks(added, written, inkMatrix(box, 0))
       if (ink) drawInkOnPdfPage(added, ink, inkMatrix(box, 0), page.background)
       if (extras) await drawMarksOnPdfPage(added, extras, inkMatrix(box, 0), fonts)
+      added.setRotation(degrees(page.rotation))
+    } else if (page.type === 'pdf' && pictured.has(page.source)) {
+      // A source that cannot be copied: the page as pdf.js draws it, with the vector ink on top.
+      const source = board.sources.find((s) => s.id === page.source)
+      if (!source || !input.rasterizer) throw new ExportError('source', source?.name)
+      const key = `${source.hash}:${page.sourcePage}`
+      const raster = await input.rasterizer.page(source, page.sourcePage)
+      signal?.throwIfAborted()
+      let image = pictures.get(key)
+      if (!image) {
+        image = await target.embedJpg(raster.jpeg)
+        pictures.set(key, image)
+      }
+      const added = target.addPage([raster.width, raster.height])
+      added.drawImage(image, { x: 0, y: 0, width: raster.width, height: raster.height })
+      const box = { x0: 0, y0: 0, x1: raster.width, y1: raster.height }
+      const matrix = inkMatrix(box, 0)
+      if (pasted) await drawCrops(added, pasted, matrix)
+      if (written && drawBlocks) await drawBlocks(added, written, matrix)
+      if (ink) drawInkOnPdfPage(added, ink, matrix)
+      if (extras) await drawMarksOnPdfPage(added, extras, matrix, fonts)
       added.setRotation(degrees(page.rotation))
     } else {
       if (!output) throw new ExportError('source')

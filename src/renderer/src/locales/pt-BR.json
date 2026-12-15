@@ -102,6 +102,7 @@
     "done": "Exportado para {path}",
     "rangeOutOfRange": "“{part}” está fora deste caderno, que tem {count} páginas.",
     "errorProtected": "{name} é protegido contra alterações. O Inkfold ainda não consegue exportar páginas de PDFs protegidos.",
+    "pictured": "As páginas de {names} não podem ser copiadas (o PDF é protegido ou está danificado) e serão exportadas como imagem. Suas anotações continuam vetoriais.",
     "errorSource": "Não foi possível ler {name}, então o caderno não foi exportado.",
     "failed": "Não foi possível exportar o PDF: {message}"
   },

@@ -209,7 +209,11 @@ e2e spec. See the `testing` skill.
   XObjects (images, forms) that no exported page of a source uses are removed from its
   `Resources` first (`pdf-resources.ts`), as generators often share one dictionary across pages;
   it pools every `/Name` of the content streams and keeps everything if one cannot be read.
-  Encrypted sources are refused (`ExportError`). `ExportPdfDialog.vue` (header button): all pages or
+  A source `pdf-lib` cannot copy (owner-password PDF, or one only pdf.js reads) goes out as pictures:
+  with a `SourceRasterizer` (`lib/source-raster.ts`, pdf.js at 200 DPI, JPEG) each of its pages becomes
+  a page of the view's size with the picture and the vector ink on top, and crops of it are pictures
+  too; `picturedSources` lets `ExportPdfDialog.vue` warn first. Without a rasterizer it still fails
+  (`ExportError`). `ExportPdfDialog.vue` (header button): all pages or
   a range, with or without annotations, save dialog, then progress with cancel; it runs in the
   renderer, yielding between pages, and `file:write` writes atomically.
 - **Unsaved changes (F1):** closing the window, quitting, and New / Open / Close notebook all go
