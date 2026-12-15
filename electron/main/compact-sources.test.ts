@@ -72,6 +72,32 @@ async function widths(bytes: Uint8Array): Promise<number[]> {
 afterEach(() => vi.restoreAllMocks())
 
 describe('compactSources', () => {
+  it('keeps page layers and the layer of a crop while renumbering pages', async () => {
+    const { board, sources } = boardOf({ bytes: long, pageCount: 200, sourcePages: [7] })
+    board.pages[0]!.layers = [{ id: 'layer-1' }, { id: 'layer-2', hidden: true }]
+    board.objects = [
+      {
+        id: 'c',
+        type: 'crop',
+        page: 'p0-0',
+        layer: 'layer-2',
+        source: 's0',
+        sourcePage: 9,
+        rect: [0, 0, 10, 10],
+        x: 0,
+        y: 0,
+        width: 10,
+        height: 10,
+      },
+    ]
+    const compacted = await compactSources(board, sources)
+    expect(compacted.board.pages[0]).toMatchObject({
+      sourcePage: 1,
+      layers: board.pages[0]!.layers,
+    })
+    expect(compacted.board.objects[0]).toMatchObject({ sourcePage: 2, layer: 'layer-2' })
+  })
+
   it('keeps the PDF as it is when every page is used', async () => {
     const pdf = fixture('sample-a.pdf')
     const { board, sources } = boardOf({ bytes: pdf, pageCount: 3, sourcePages: [3, 1, 2] })
