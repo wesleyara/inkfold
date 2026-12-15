@@ -56,12 +56,14 @@ import {
   type ImageObject,
   type MarkdownObject,
   type MarkObject,
+  type NotebookObject,
   type NotebookPage,
   type ShapeObject,
   type StrokeObject,
   type TextFont,
   type TextObject,
 } from './notebook'
+import { shownObjects } from './page-layers'
 import { lineBaseline, textLayout } from './text'
 import { loadTextMetrics, pdfText, STANDARD_FONT_NAMES } from './text-metrics'
 import { parseHex } from './page-template'
@@ -74,6 +76,8 @@ export interface ExportOptions {
   pages: number[] | null
   /** False leaves the ink out: only the assembled pages. */
   annotations: boolean
+  /** Also export what is on hidden page layers. */
+  hiddenLayers?: boolean
 }
 
 export type ExportProgress =
@@ -640,16 +644,22 @@ async function buildPdf(input: ExportInput): Promise<Uint8Array> {
     if (list) list.push(item)
     else map.set(page, [item])
   }
+  // What each page shows, lower layers first; hidden layers only when asked for.
+  const onPage = new Map<string, NotebookObject[]>()
+  for (const object of board.objects) add(onPage, object.page, object)
+  const objects = [...new Set(pages)].flatMap((page) =>
+    shownObjects(page, onPage.get(page.id) ?? [], options.hiddenLayers),
+  )
   // A crop is part of what the page shows, not an annotation: it is exported either way.
-  for (const object of board.objects) if (isCrop(object)) add(crops, object.page, object)
+  for (const object of objects) if (isCrop(object)) add(crops, object.page, object)
   // Pictures too: they are content, and they share the layer under the ink with crops.
-  for (const object of board.objects) if (isImage(object)) add(placedImages, object.page, object)
+  for (const object of objects) if (isImage(object)) add(placedImages, object.page, object)
   // So is a Markdown block: it is the page's content when the page is a Markdown page.
   if (input.markdown) {
-    for (const object of board.objects) if (isMarkdown(object)) add(blocks, object.page, object)
+    for (const object of objects) if (isMarkdown(object)) add(blocks, object.page, object)
   }
   if (options.annotations) {
-    for (const object of board.objects) {
+    for (const object of objects) {
       if (isStroke(object)) add(strokes, object.page, object)
       else if (isMark(object)) add(marks, object.page, object)
     }

@@ -22,6 +22,11 @@ const appContext = getCurrentInstance()!.appContext
 const scope = ref<'all' | 'range'>('all')
 const rangeText = ref('')
 const annotations = ref(true)
+const hiddenLayers = ref(false)
+/** The option only shows when there is something hidden to include. */
+const hasHiddenLayers = computed(
+  () => notebook.board?.pages.some((p) => p.layers?.some((l) => l.hidden)) ?? false,
+)
 const busy = ref(false)
 /** The bytes are on their way to disk; too late to cancel. */
 const writing = ref(false)
@@ -128,7 +133,11 @@ async function confirm(): Promise<void> {
       sources: notebook.sources,
       assets: notebook.assets,
       rasterize: rasterizePicture,
-      options: { pages, annotations: annotations.value },
+      options: {
+        pages,
+        annotations: annotations.value,
+        ...(hiddenLayers.value ? { hiddenLayers: true } : {}),
+      },
       signal: run.signal,
       rasterizer: createSourceRasterizer(notebook.sources),
       markdown: snapshot.objects.some((o) => o.type === 'markdown')
@@ -163,6 +172,7 @@ watch(open, (isOpen) => {
   scope.value = 'all'
   rangeText.value = ''
   annotations.value = true
+  hiddenLayers.value = false
   savedTo.value = null
   failure.value = null
 })
@@ -206,6 +216,11 @@ onBeforeUnmount(cancel)
         <label class="export__check">
           <input v-model="annotations" type="checkbox" />
           {{ t('export.annotations') }}
+        </label>
+
+        <label v-if="hasHiddenLayers" class="export__check">
+          <input v-model="hiddenLayers" type="checkbox" />
+          {{ t('export.hiddenLayers') }}
         </label>
 
         <p v-if="pictured.length > 0" class="export__note" role="status">

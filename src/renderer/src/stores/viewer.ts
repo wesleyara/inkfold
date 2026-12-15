@@ -19,6 +19,7 @@ export interface ViewerPreferences {
   /** Zoom used in `custom` mode; 1 is 100%. */
   zoom: number
   thumbnailsOpen: boolean
+  layersOpen: boolean
 }
 
 export const VIEWER_STORAGE_KEY = 'inkfold.viewer'
@@ -28,6 +29,7 @@ export const DEFAULT_VIEWER_PREFERENCES: ViewerPreferences = {
   zoomMode: 'fit-width',
   zoom: 1,
   thumbnailsOpen: true,
+  layersOpen: false,
 }
 
 /** Reads saved preferences leniently: anything missing or invalid falls back to the default. */
@@ -43,6 +45,7 @@ export function parseViewerPreferences(raw: unknown): ViewerPreferences {
     zoom: typeof o['zoom'] === 'number' ? clampZoom(o['zoom']) : d.zoom,
     thumbnailsOpen:
       typeof o['thumbnailsOpen'] === 'boolean' ? o['thumbnailsOpen'] : d.thumbnailsOpen,
+    layersOpen: typeof o['layersOpen'] === 'boolean' ? o['layersOpen'] : d.layersOpen,
   }
 }
 
@@ -60,13 +63,15 @@ export const useViewerStore = defineStore('viewer', () => {
   const zoomMode = ref<ZoomMode>(saved.zoomMode)
   const zoom = ref(saved.zoom)
   const thumbnailsOpen = ref(saved.thumbnailsOpen)
+  const layersOpen = ref(saved.layersOpen)
 
-  watch([mode, zoomMode, zoom, thumbnailsOpen], () => {
+  watch([mode, zoomMode, zoom, thumbnailsOpen, layersOpen], () => {
     const prefs: ViewerPreferences = {
       mode: mode.value,
       zoomMode: zoomMode.value,
       zoom: zoom.value,
       thumbnailsOpen: thumbnailsOpen.value,
+      layersOpen: layersOpen.value,
     }
     try {
       localStorage.setItem(VIEWER_STORAGE_KEY, JSON.stringify(prefs))
@@ -81,5 +86,5 @@ export const useViewerStore = defineStore('viewer', () => {
     zoomMode.value = 'custom'
   }
 
-  return { mode, zoomMode, zoom, thumbnailsOpen, setZoom }
+  return { mode, zoomMode, zoom, thumbnailsOpen, layersOpen, setZoom }
 })

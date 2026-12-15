@@ -70,6 +70,20 @@ A ZIP with a first `mimetype` entry, `board.json` (`schemaVersion`, sources, pag
 (`electron/main/compact-sources.ts`); memory keeps the whole PDFs for undo. Saves are atomic (temp file + rename); older versions are migrated on open.
 Draft spec: [docs/file-format.md](docs/file-format.md). Update it with any format change.
 
+- **Page layers (F4):** `page.layers` (`{id, name?, hidden?, locked?}`, bottom to top) and
+  `object.layer`, both absent while a page only has the default `layer-1` (schema 2; the parser is
+  lenient and never fails on a bad layer). Pure `src/shared/page-layers.ts` (`shownObjects` filters
+  hidden layers and orders by layer; screen, recent image and export all use it). Layers order
+  objects within a kind, not across kinds. Not the same thing as `layers.ts` (z-order of objects).
+  The active layer is notebook store state (`activeLayer`, `writableLayer`), neither saved nor
+  undone. **The store is the one place that assigns layers:** `addStroke` / `addStrokes` put new
+  objects on the active layer and refuse a hidden or locked one; `editStrokes` keeps the replaced
+  object's layer. `InkLayer.vue` gets all shown objects and filters only what it can hit
+  (`editable`), so eraser previews keep the other layers; the selection store does the same.
+  `LayersPanel.vue` (header button, state in `stores/viewer.ts`) and Mod+PageUp / Mod+PageDown go
+  through `composables/useLayerCommands.ts`, which commits drafts first. Export has "Include hidden
+  layers". New object kinds must be created through the store.
+
 ## Git, commits, releases
 
 Branch `feat/<slug>` or `fix/<slug>` from `develop`; PR back to `develop` with a merge commit;

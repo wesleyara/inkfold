@@ -26,7 +26,9 @@ import {
   type MarkObject,
   type NotebookPage,
   type StrokeObject,
+  type NotebookObject,
 } from '@shared/notebook'
+import { shownObjects } from '@shared/page-layers'
 import { PAGE_PRESETS, type PageSize } from '@shared/page-template'
 import { rotatedSize } from '@/lib/page-canvas'
 import { PageRenderer } from '@/lib/page-renderer'
@@ -103,74 +105,37 @@ export function provideViewerContext(): ViewerContext {
     return displayedSizes(pages.value, (page) => renderer.baseSize(page))
   })
 
-  /** A page whose strokes did not change keeps its list, so only edited pages redraw. */
-  const strokesByPage = computed<Map<string, StrokeObject[]>>((previous) => {
-    const map = new Map<string, StrokeObject[]>()
-    for (const object of notebook.board?.objects ?? []) {
-      if (!isStroke(object)) continue
-      const list = map.get(object.page)
-      if (list) list.push(object)
-      else map.set(object.page, [object])
-    }
-    for (const [page, list] of map) {
-      const old = previous?.get(page)
-      if (old && old.length === list.length && old.every((s, i) => s === list[i])) {
-        map.set(page, old)
+  /**
+   * The objects of one kind that each page shows, in drawing order. A page where they did not
+   * change keeps its list, so only edited pages redraw.
+   */
+  function byPage<T extends NotebookObject>(
+    wanted: (object: NotebookObject) => object is T,
+  ): ComputedRef<Map<string, T[]>> {
+    return computed<Map<string, T[]>>((previous) => {
+      const map = new Map<string, T[]>()
+      for (const object of notebook.board?.objects ?? []) {
+        if (!wanted(object)) continue
+        const list = map.get(object.page)
+        if (list) list.push(object)
+        else map.set(object.page, [object])
       }
-    }
-    return map
-  })
+      for (const page of notebook.board?.pages ?? []) {
+        const list = map.get(page.id)
+        if (!list) continue
+        const shown = shownObjects(page, list) as T[]
+        const old = previous?.get(page.id)
+        const same = old?.length === shown.length && old.every((o, i) => o === shown[i])
+        map.set(page.id, same ? old : shown)
+      }
+      return map
+    })
+  }
 
-  const marksByPage = computed<Map<string, MarkObject[]>>((previous) => {
-    const map = new Map<string, MarkObject[]>()
-    for (const object of notebook.board?.objects ?? []) {
-      if (!isMark(object)) continue
-      const list = map.get(object.page)
-      if (list) list.push(object)
-      else map.set(object.page, [object])
-    }
-    for (const [page, list] of map) {
-      const old = previous?.get(page)
-      if (old && old.length === list.length && old.every((s, i) => s === list[i])) {
-        map.set(page, old)
-      }
-    }
-    return map
-  })
-
-  const cropsByPage = computed<Map<string, PlacedObject[]>>((previous) => {
-    const map = new Map<string, PlacedObject[]>()
-    for (const object of notebook.board?.objects ?? []) {
-      if (!isCrop(object) && !isImage(object)) continue
-      const list = map.get(object.page)
-      if (list) list.push(object)
-      else map.set(object.page, [object])
-    }
-    for (const [page, list] of map) {
-      const old = previous?.get(page)
-      if (old && old.length === list.length && old.every((s, i) => s === list[i])) {
-        map.set(page, old)
-      }
-    }
-    return map
-  })
-
-  const markdownByPage = computed<Map<string, MarkdownObject[]>>((previous) => {
-    const map = new Map<string, MarkdownObject[]>()
-    for (const object of notebook.board?.objects ?? []) {
-      if (!isMarkdown(object)) continue
-      const list = map.get(object.page)
-      if (list) list.push(object)
-      else map.set(object.page, [object])
-    }
-    for (const [page, list] of map) {
-      const old = previous?.get(page)
-      if (old && old.length === list.length && old.every((s, i) => s === list[i])) {
-        map.set(page, old)
-      }
-    }
-    return map
-  })
+  const strokesByPage = byPage(isStroke)
+  const marksByPage = byPage(isMark)
+  const cropsByPage = byPage((object): object is PlacedObject => isCrop(object) || isImage(object))
+  const markdownByPage = byPage(isMarkdown)
 
   const context: ViewerContext = {
     renderer,

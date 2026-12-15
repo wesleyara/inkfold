@@ -108,7 +108,8 @@
     "errorProtected": "{name} ist gegen Änderungen geschützt. Inkfold kann Seiten aus geschützten PDFs noch nicht exportieren.",
     "pictured": "Die Seiten aus {names} lassen sich nicht kopieren (das PDF ist geschützt oder beschädigt) und werden daher als Bild exportiert. Deine Anmerkungen bleiben Vektoren.",
     "errorSource": "{name} konnte nicht gelesen werden, daher wurde das Notizbuch nicht exportiert.",
-    "failed": "Das PDF konnte nicht exportiert werden: {message}"
+    "failed": "Das PDF konnte nicht exportiert werden: {message}",
+    "hiddenLayers": "Ausgeblendete Ebenen einschließen"
   },
   "blank": {
     "action": "Leere Seite",
@@ -324,7 +325,9 @@
     "formula": "Formel einfügen",
     "move": "Verschieben und Größe ändern",
     "layerForward": "Auswahl nach vorn",
-    "layerBackward": "Auswahl nach hinten"
+    "layerBackward": "Auswahl nach hinten",
+    "pageLayerAbove": "Auf der Ebene darüber arbeiten",
+    "pageLayerBelow": "Auf der Ebene darunter arbeiten"
   },
   "pen": {
     "myPen": "Mein Stift",
@@ -361,5 +364,19 @@
     "detectDone": "Stift erkannt, ohne Seitentasten. | Stift erkannt, mit 1 Seitentaste. | Stift erkannt, mit {count} Seitentasten.",
     "missingHint": "Eine nicht erkannte Taste wurde vielleicht vom Tablett-Treiber neu belegt. Prüfen Sie den Treiber oder die Tablett-Einstellungen des Systems.",
     "restore": "Standard wiederherstellen"
+  },
+  "pageLayers": {
+    "title": "Ebenen",
+    "name": "Ebene {n}",
+    "add": "Ebene hinzufügen",
+    "rename": "Ebene umbenennen",
+    "delete": "Ebene löschen",
+    "moveUp": "Ebene nach oben",
+    "moveDown": "Ebene nach unten",
+    "show": "Ebene einblenden",
+    "hide": "Ebene ausblenden",
+    "lock": "Ebene sperren",
+    "unlock": "Ebene entsperren",
+    "blocked": "Die aktive Ebene ist ausgeblendet oder gesperrt."
   }
 }

@@ -27,6 +27,7 @@ import {
   type TextObject,
 } from '@shared/notebook'
 import type { LayerMove } from '@shared/layers'
+import { isOnLayer } from '@shared/page-layers'
 import { useInkStore } from './ink'
 import { useNotebookStore } from './notebook'
 
@@ -57,12 +58,16 @@ export const useSelectionStore = defineStore('selection', () => {
    * brings the selection back with them.
    */
   const objects = computed<Selectable[]>(() => {
-    if (ids.value.size === 0) return []
+    const page = notebook.board?.pages.find((p) => p.id === pageId.value)
+    const layer = page ? notebook.writableLayer(page.id) : null
+    // What is on a hidden, locked or inactive layer cannot be selected.
+    if (ids.value.size === 0 || !page || !layer) return []
     return (notebook.board?.objects ?? []).filter(
       (o): o is Selectable =>
         (isStroke(o) || isMark(o) || isCrop(o) || isMarkdown(o) || isImage(o)) &&
         o.page === pageId.value &&
-        ids.value.has(o.id),
+        ids.value.has(o.id) &&
+        isOnLayer(page, o, layer),
     )
   })
   const hasSelection = computed(() => objects.value.length > 0)
@@ -208,7 +213,7 @@ export const useSelectionStore = defineStore('selection', () => {
   async function paste(): Promise<void> {
     const content = clipboard.value
     const target = notebook.board?.pages[notebook.currentPageIndex]
-    if (!content || !target) return
+    if (!content || !target || !notebook.writableLayer(target.id)) return
     const notebookId = notebook.id
     const [from, to] = await Promise.all([
       notebook.pageSize(content.page),

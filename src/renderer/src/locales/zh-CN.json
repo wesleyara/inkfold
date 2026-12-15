@@ -108,7 +108,8 @@
     "errorProtected": "{name} 受保护，不允许修改。Inkfold 暂时无法导出受保护 PDF 的页面。",
     "pictured": "{names} 的页面无法复制（PDF 受保护或已损坏），将以图片形式导出。你的批注仍为矢量。",
     "errorSource": "无法读取 {name}，笔记本未导出。",
-    "failed": "无法导出 PDF：{message}"
+    "failed": "无法导出 PDF：{message}",
+    "hiddenLayers": "包含隐藏的图层"
   },
   "blank": {
     "action": "空白页",
@@ -324,7 +325,9 @@
     "formula": "插入公式",
     "move": "移动和调整大小",
     "layerForward": "上移所选内容一层",
-    "layerBackward": "下移所选内容一层"
+    "layerBackward": "下移所选内容一层",
+    "pageLayerAbove": "切换到上一图层",
+    "pageLayerBelow": "切换到下一图层"
   },
   "pen": {
     "myPen": "我的数位笔",
@@ -361,5 +364,19 @@
     "detectDone": "已检测到数位笔，没有侧键。 | 已检测到数位笔，有 1 个侧键。 | 已检测到数位笔，有 {count} 个侧键。",
     "missingHint": "未能检测到的按键可能已被数位板驱动重新映射。请检查驱动或系统的数位板设置。",
     "restore": "恢复默认设置"
+  },
+  "pageLayers": {
+    "title": "图层",
+    "name": "图层 {n}",
+    "add": "添加图层",
+    "rename": "重命名图层",
+    "delete": "删除图层",
+    "moveUp": "上移图层",
+    "moveDown": "下移图层",
+    "show": "显示图层",
+    "hide": "隐藏图层",
+    "lock": "锁定图层",
+    "unlock": "解锁图层",
+    "blocked": "当前图层已隐藏或锁定。"
   }
 }

@@ -51,6 +51,7 @@ import type {
   StrokePoint,
   TextObject,
 } from '@shared/notebook'
+import { isOnLayer } from '@shared/page-layers'
 import type { PageSize } from '@shared/page-template'
 import { LINE_HEIGHT, MIN_TEXT_WIDTH } from '@shared/text'
 import {
@@ -109,6 +110,15 @@ const spline = useSplineDraftStore()
 const textEdit = useTextEditStore()
 const markdownEdit = useMarkdownEditStore()
 const canvas = ref<HTMLCanvasElement | null>(null)
+
+/** The layer this page is drawn on; `null` while it is hidden or locked. */
+const layer = computed(() => notebook.writableLayer(props.page.id))
+
+/** The objects of `list` that can be changed: those of the active layer. */
+function editable<T extends Selectable>(list: readonly T[]): T[] {
+  const id = layer.value
+  return id ? list.filter((o) => isOnLayer(props.page, o, id)) : []
+}
 
 interface Drawing {
   kind: 'draw'
@@ -313,10 +323,10 @@ const grabDistance = (event: PointerEvent): number =>
 const selectables = (): Selectable[] => [
   // Underneath what is written on them, so a tap on ink over a block takes the ink. A Markdown
   // page's block covers the whole sheet: it is edited, never selected.
-  ...props.blocks.filter((block) => block.kind !== 'page'),
-  ...props.crops,
-  ...props.strokes,
-  ...props.marks,
+  ...editable(props.blocks).filter((block) => block.kind !== 'page'),
+  ...editable(props.crops),
+  ...editable(props.strokes),
+  ...editable(props.marks),
 ]
 
 const selectedObjects = (): Selectable[] =>
@@ -433,7 +443,7 @@ function finishLasso(lasso: Lassoing): void {
     const tapped = objectAt(selectables(), at, toPoints(GRAB_DISTANCE.mouse))
     // A Markdown page's block is not selectable, but two taps on it still edit it.
     const block =
-      tapped?.type === 'markdown' ? tapped : tapped ? null : objectAt(props.blocks, at, 0)
+      tapped?.type === 'markdown' ? tapped : tapped ? null : objectAt(editable(props.blocks), at, 0)
     if (block && tappedBlock(block)) return
     found = tapped ? [tapped] : []
   }
@@ -628,7 +638,7 @@ function editText(existing: TextObject | null, x: number, y: number, width: numb
 function startText(event: PointerEvent): void {
   const at = pagePoint(event)
   blend.value = 'normal'
-  const texts = props.marks.filter((m): m is TextObject => m.type === 'text')
+  const texts = editable(props.marks).filter((m): m is TextObject => m.type === 'text')
   const hit = objectAt(texts, at, toPoints(GRAB_DISTANCE.mouse))
   if (hit) return editText(hit, hit.x, hit.y, hit.width)
   gesture = { kind: 'textbox', pointer: event.pointerId, start: at, end: at }
@@ -677,7 +687,7 @@ function finishCrop({ start, end }: Cropping): void {
 function startBlock(event: PointerEvent): void {
   const at = pagePoint(event)
   blend.value = 'normal'
-  const hit = objectAt(props.blocks, at, toPoints(GRAB_DISTANCE.mouse))
+  const hit = objectAt(editable(props.blocks), at, toPoints(GRAB_DISTANCE.mouse))
   if (hit) return markdownEdit.edit(hit)
   gesture = { kind: 'block', pointer: event.pointerId, start: at, end: at }
 }
@@ -801,14 +811,14 @@ function eraseTo(erasing: Erasing, to: Point): void {
     erasing.changed.add(id)
     changed = true
   }
-  for (const mark of props.marks) {
+  for (const mark of editable(props.marks)) {
     if (erasing.removed.has(mark.id) || !hitsMark(mark, from, to, erasing.radius)) continue
     erasing.removed.add(mark.id)
     changed = true
   }
   if (changed) {
     emit('preview', {
-      strokes: [...erasing.groups.values()].flat(),
+      strokes: props.strokes.flatMap((s) => erasing.groups.get(s.id) ?? [s]),
       marks: props.marks.filter((m) => !erasing.removed.has(m.id)),
       crops: [...props.crops],
       blocks: [...props.blocks],
@@ -842,6 +852,11 @@ function onPointerDown(event: PointerEvent): void {
   }
   // A side button held in the air: wait for the tip to touch.
   if (!inContact(event)) return
+  // A hidden or locked layer takes no ink; only the crop tool, which just copies, still works.
+  if (!layer.value && !(action === 'draw' && ink.tool === 'crop')) {
+    event.preventDefault()
+    return
+  }
   // Tells the viewer the press is taken; it also stops text selection and the focus change.
   event.preventDefault()
   const el = canvas.value!
@@ -864,7 +879,7 @@ function onPointerDown(event: PointerEvent): void {
       pointer: event.pointerId,
       radius: ink.eraserSize / 2,
       last: at,
-      groups: new Map(props.strokes.map((s) => [s.id, [s]])),
+      groups: new Map(editable(props.strokes).map((s) => [s.id, [s]])),
       changed: new Set(),
       removed: new Set(),
     }
@@ -1103,6 +1118,7 @@ onBeforeUnmount(() => {
       'ink-layer--eraser': mouseAction === 'erase',
       'ink-layer--pan': mouseAction === 'pan',
       'ink-layer--move': ink.tool === 'move' && mouseAction === 'draw',
+      'ink-layer--blocked': !layer && ink.tool !== 'crop' && mouseAction !== 'pan',
       'ink-layer--text': (ink.tool === 'text' || ink.tool === 'block') && mouseAction === 'draw',
       'ink-layer--touch-taken': preferences.input.touch !== 'pan',
       'ink-layer--pen-near': penNear,
@@ -1134,6 +1150,10 @@ onBeforeUnmount(() => {
 
 .ink-layer--eraser {
   cursor: none;
+}
+
+.ink-layer--blocked {
+  cursor: not-allowed;
 }
 
 .ink-layer--pan {

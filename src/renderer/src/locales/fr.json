@@ -108,7 +108,8 @@
     "errorProtected": "{name} est protégé contre les modifications. Inkfold ne peut pas encore exporter les pages de PDF protégés.",
     "pictured": "Les pages de {names} ne peuvent pas être copiées (le PDF est protégé ou endommagé) : elles sont exportées sous forme d’image. Vos annotations restent vectorielles.",
     "errorSource": "Impossible de lire {name}, le carnet n’a donc pas été exporté.",
-    "failed": "Impossible d’exporter le PDF : {message}"
+    "failed": "Impossible d’exporter le PDF : {message}",
+    "hiddenLayers": "Inclure les calques masqués"
   },
   "blank": {
     "action": "Page blanche",
@@ -324,7 +325,9 @@
     "formula": "Insérer une formule",
     "move": "Déplacer et redimensionner",
     "layerForward": "Avancer la sélection",
-    "layerBackward": "Reculer la sélection"
+    "layerBackward": "Reculer la sélection",
+    "pageLayerAbove": "Travailler sur le calque du dessus",
+    "pageLayerBelow": "Travailler sur le calque du dessous"
   },
   "pen": {
     "myPen": "Mon stylet",
@@ -361,5 +364,19 @@
     "detectDone": "Stylet détecté, sans bouton latéral. | Stylet détecté, avec 1 bouton latéral. | Stylet détecté, avec {count} boutons latéraux.",
     "missingHint": "Un bouton non détecté a peut-être été réattribué par le pilote de la tablette. Vérifiez le pilote ou les réglages de tablette du système.",
     "restore": "Rétablir les valeurs par défaut"
+  },
+  "pageLayers": {
+    "title": "Calques",
+    "name": "Calque {n}",
+    "add": "Ajouter un calque",
+    "rename": "Renommer le calque",
+    "delete": "Supprimer le calque",
+    "moveUp": "Monter le calque",
+    "moveDown": "Descendre le calque",
+    "show": "Afficher le calque",
+    "hide": "Masquer le calque",
+    "lock": "Verrouiller le calque",
+    "unlock": "Déverrouiller le calque",
+    "blocked": "Le calque actif est masqué ou verrouillé."
   }
 }
