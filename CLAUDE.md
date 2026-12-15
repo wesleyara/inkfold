@@ -115,6 +115,7 @@ e2e spec. See the `testing` skill.
   exclusive copy), so no file is ever replaced; trash is `shell.trashItem`, never a delete. Open
   sessions follow a rename (`notebooks.relocate`). Name rules in `src/shared/notebook-name.ts`; a
   missing file only offers "Copy path" and "Remove from list".
+  The list's image is a PNG, or a JPEG when the PNG passes `MAX_THUMBNAIL_LENGTH` (`src/shared/recent-thumbnail.ts`); `recents.ts` drops bigger ones, which used to leave scanned PDFs with no image.
 - **Opening from the system (F1):** single instance; `electron/main/open-request.ts` reads the file
   from the command line (first start and second ones) and `composables/useOpenRequests.ts` opens it,
   keeping unsaved changes. The archive starts with an uncompressed `mimetype` entry

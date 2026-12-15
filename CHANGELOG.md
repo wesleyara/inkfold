@@ -12,6 +12,11 @@ All notable changes to Inkfold. The project follows [semantic versioning](https:
   them on the notebook; move, resize, rotate, copy and delete them like other objects; they are
   stored once in the `.inkfold` file and drawn in the exported PDF
 
+### Fixed
+
+- the recent notebooks image no longer goes missing for scanned or image-heavy first pages (it falls
+  back to JPEG when the PNG is too big to keep)
+
 ## [1.0.0] - 2026-12-14
 
 ### Added
