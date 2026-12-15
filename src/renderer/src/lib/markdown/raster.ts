@@ -49,11 +49,20 @@ async function settled(host: HTMLElement, wantsDiagram: boolean): Promise<void> 
   await sleep(120)
 }
 
-/** The block as PNG bytes, or `null` when it cannot be drawn. */
-export async function renderBlockPng(
+/** What a raster may be asked to do besides drawing the block at the export's scale. */
+export interface RasterOptions {
+  /** Pixels per point of the picture (default: the export's). */
+  scale?: number
+  /** Prefix of the ids the preview derives its diagram ids from, so two rasters never clash. */
+  idPrefix?: string
+}
+
+/** The block drawn on a canvas, or `null` when it cannot be. */
+export async function renderBlockCanvas(
   block: MarkdownObject,
   appContext: AppContext,
-): Promise<Uint8Array | null> {
+  options: RasterOptions = {},
+): Promise<HTMLCanvasElement | null> {
   await setupMarkdown()
   const { inlineFontFaces } = await import('./fonts')
   const fonts = await inlineFontFaces()
@@ -67,12 +76,15 @@ export async function renderBlockPng(
   host.append(box)
   document.body.append(host)
   try {
-    const vnode = h(MarkdownPreview, { id: `raster-${block.id}`, markdown: block.markdown })
+    const vnode = h(MarkdownPreview, {
+      id: `${options.idPrefix ?? 'raster'}-${block.id}`,
+      markdown: block.markdown,
+    })
     vnode.appContext = appContext
     render(vnode, box)
     await settled(host, /```\s*mermaid/.test(block.markdown))
 
-    const scale = Math.min(SCALE, MAX_SIDE / Math.max(block.width, block.height))
+    const scale = Math.min(options.scale ?? SCALE, MAX_SIDE / Math.max(block.width, block.height))
     const width = Math.ceil(block.width * scale)
     const height = Math.ceil(block.height * scale)
     const markup = new XMLSerializer().serializeToString(box)
@@ -97,10 +109,20 @@ export async function renderBlockPng(
     canvas.width = width
     canvas.height = height
     canvas.getContext('2d')!.drawImage(image, 0, 0, width, height)
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
-    return blob ? new Uint8Array(await blob.arrayBuffer()) : null
+    return canvas
   } finally {
     render(null, box)
     host.remove()
   }
+}
+
+/** The block as PNG bytes, or `null` when it cannot be drawn. */
+export async function renderBlockPng(
+  block: MarkdownObject,
+  appContext: AppContext,
+): Promise<Uint8Array | null> {
+  const canvas = await renderBlockCanvas(block, appContext)
+  if (!canvas) return null
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
+  return blob ? new Uint8Array(await blob.arrayBuffer()) : null
 }

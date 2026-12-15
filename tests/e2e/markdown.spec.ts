@@ -442,3 +442,78 @@ test('a block goes up and down the layers with the buttons and with the keys', a
   await window.keyboard.press('Control+z')
   await expect.poll(order).toEqual(['under', 'over'])
 })
+
+/** How many pixels of a thumbnail's Markdown layer are painted, and a signature of them. */
+async function thumbInk(index: number): Promise<{ painted: number; sum: number }> {
+  return launched.window
+    .getByTestId('thumbnail')
+    .nth(index)
+    .locator('canvas[data-layer="markdown"]')
+    .evaluate((canvas: HTMLCanvasElement) => {
+      if (canvas.width === 0) return { painted: 0, sum: 0 }
+      const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height)
+      let painted = 0
+      let sum = 0
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3]! > 0) {
+          painted++
+          sum = (sum + data[i]! * 3 + data[i + 1]! * 5 + data[i + 2]! * 7 + (i % 251)) % 1_000_003
+        }
+      }
+      return { painted, sum }
+    })
+}
+
+test('the thumbnail shows a block, follows its edits, and is inverted with the dark pages', async () => {
+  const { window } = launched
+  expect((await thumbInk(0)).painted).toBe(0)
+
+  await window.keyboard.press('b')
+  await drag([0.1, 0.1], [0.9, 0.5])
+  await typing()
+  await window.keyboard.type('# Title\n\nSome text in the block')
+  await window.keyboard.press('Escape')
+  await expect(window.getByTestId('markdown-block-block').locator('h1')).toHaveText('Title')
+
+  await expect.poll(async () => (await thumbInk(0)).painted).toBeGreaterThan(200)
+  const first = await thumbInk(0)
+
+  // Editing the text draws a new picture.
+  await window.keyboard.press('l')
+  const p = await at(0.5, 0.3)
+  await window.mouse.click(p.x, p.y)
+  await window.mouse.click(p.x, p.y)
+  await typing()
+  await window.keyboard.press('Control+End')
+  await window.keyboard.type('\n\nMore lines\n\n- one\n- two')
+  await window.keyboard.press('Escape')
+  await expect.poll(async () => (await thumbInk(0)).sum).not.toBe(first.sum)
+
+  // The dark theme with inverted pages inverts the thumbnail, block included.
+  await window.evaluate(() => document.documentElement.classList.add('invert-pages'))
+  const filter = await window
+    .getByTestId('thumbnail')
+    .first()
+    .locator('.page-canvas')
+    .evaluate((el) => getComputedStyle(el).filter)
+  expect(filter).toContain('invert')
+})
+
+test('the thumbnail of a Markdown page shows its block', async () => {
+  const { window } = launched
+  await window.getByTestId('add-page-menu').click()
+  await window.getByRole('menuitem', { name: 'Markdown page' }).click()
+  await expect(window.getByTestId('page-count')).toHaveText('2 pages')
+  await window.keyboard.press('Escape')
+  await window.getByTestId('thumbnail').nth(1).click()
+  await window.keyboard.press('Escape')
+  // Type in the page block so there is something to see.
+  await window.keyboard.press('l')
+  await window.locator('[data-page-index="1"]').click({ position: { x: 200, y: 120 } })
+  await window.locator('[data-page-index="1"]').click({ position: { x: 200, y: 120 } })
+  await typing()
+  await window.keyboard.type('# Notes\n\nA whole page of Markdown')
+  await window.keyboard.press('Escape')
+  await expect.poll(async () => (await thumbInk(1)).painted).toBeGreaterThan(40)
+  expect((await thumbInk(0)).painted).toBe(0)
+})

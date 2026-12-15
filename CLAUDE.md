@@ -289,7 +289,7 @@ e2e spec. See the `testing` skill.
   change as one undo step). Export (`src/shared/markdown-export.ts`, fed by `lib/markdown/export.ts`):
   formula blocks are **vector paths** (KaTeX cannot emit outlines, so `lib/math-svg.ts` typesets the same
   TeX with MathJax and `math-vector.ts` flattens its SVG); other blocks are a 4x PNG of the preview
-  (`lib/markdown/raster.ts`, SVG `foreignObject` with inlined fonts). Thumbnails do not show blocks yet.
+  (`lib/markdown/raster.ts`, SVG `foreignObject` with inlined fonts). Thumbnails draw each block as a small cached picture on a canvas layer of `PageCanvas.vue` (`blocks` prop, `data-layer="markdown"`; no editor is mounted per thumbnail): `lib/markdown/block-bitmaps.ts` renders blocks one at a time through `renderBlockCanvas` (`raster.ts`, 1 px/pt) and caches them by kind, border, size, font size and text, so an edit renders a new picture; the shared cache is `lib/markdown/thumb.ts`. The dark-pages inversion covers it like the rest of the thumbnail.
   Format notes in [docs/file-format.md](docs/file-format.md#markdown-blocks).
 - **Images (F4):** object `image` (`asset` = SHA-256 of the bytes, `mime` png / jpeg / webp / svg, box `x`, `y`, `width`,
   `height`, `rotation` in quarter turns; validated in `src/shared/notebook.ts`, no schema bump). The bytes are the archive entry

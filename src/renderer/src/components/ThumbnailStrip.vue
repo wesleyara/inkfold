@@ -21,6 +21,7 @@ import {
 } from 'lucide-vue-next'
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import type { MarkdownObject } from '@shared/notebook'
 import type { PageTemplate } from '@shared/page-template'
 import {
   ContextMenu,
@@ -51,7 +52,7 @@ const emit = defineEmits<{ moreBlankOptions: [at: number] }>()
 
 const { t } = useI18n()
 const notebook = useNotebookStore()
-const { sizes, strokesByPage, marksByPage, cropsByPage } = useViewerContext()
+const { sizes, strokesByPage, marksByPage, cropsByPage, markdownByPage } = useViewerContext()
 
 const scroller = ref<HTMLElement | null>(null)
 const view = reactive({ width: 0, height: 0, scrollTop: 0 })
@@ -69,6 +70,8 @@ const targets = computed(() => {
 
 const layout = computed(() => computeLayout(sizes.value, 1, view.width, OPTIONS, THUMB_WIDTH))
 
+const NO_BLOCKS: MarkdownObject[] = []
+
 const items = computed(() => {
   const [start, end] = visibleRange(layout.value, view.scrollTop, view.height, view.height / 2)
   return layout.value.rects.slice(start, end).map((rect) => {
@@ -79,6 +82,7 @@ const items = computed(() => {
       strokes: strokesByPage.value.get(page.id) ?? [],
       marks: marksByPage.value.get(page.id) ?? [],
       crops: cropsByPage.value.get(page.id) ?? [],
+      blocks: markdownByPage.value.get(page.id) ?? NO_BLOCKS,
       selected: targets.value.has(page.id),
     }
   })
@@ -366,6 +370,7 @@ onBeforeUnmount(() => {
                   :strokes="item.strokes"
                   :marks="item.marks"
                   :crops="item.crops"
+                  :blocks="item.blocks"
                   :settle-ms="0"
                 />
               </button>
