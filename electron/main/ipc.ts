@@ -1,8 +1,10 @@
-import { readFile } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron'
 import type { CloseReply, IpcChannel, IpcInvokeMap } from '@shared/ipc'
+import { MAX_IMAGE_BYTES } from '@shared/image'
 import { isAppLocale } from '@shared/locales'
+import { picturePaths, pathsFromUris } from './clipboard-files'
 import { NOTEBOOK_EXTENSION } from '@shared/notebook'
 import { sanitizePreferences } from '@shared/preferences'
 import { writeFileAtomic } from './atomic-write'
@@ -77,12 +79,32 @@ export function registerIpcHandlers({ onCloseReply, takeOpenRequest }: IpcHandle
     return result.canceled ? [] : result.filePaths
   })
 
-  handle('clipboard:read-image', async () => {
-    for (const item of await clipboard.read()) {
+  handle('clipboard:read-images', async () => {
+    const items = await clipboard.read()
+    // Pixels first: a picture copied in a browser or an editor.
+    for (const item of items) {
       const type = item.types.find((t) => /^image\/(png|jpeg|webp|svg\+xml)$/.test(t))
-      if (type) return new Uint8Array(await ((await item.getType(type)) as Blob).arrayBuffer())
+      if (type) return [new Uint8Array(await ((await item.getType(type)) as Blob).arrayBuffer())]
     }
-    return null
+    // Then files copied in a file manager, which arrive as paths.
+    const uris: string[] = []
+    for (const item of items) {
+      for (const type of item.types) {
+        const gnome = type.includes('x-special/gnome-copied-files')
+        if (type !== 'text/uri-list' && !gnome) continue
+        uris.push(await ((await item.getType(type)) as Blob).text())
+      }
+    }
+    const pictures: Uint8Array[] = []
+    for (const path of picturePaths(uris.flatMap(pathsFromUris))) {
+      try {
+        if ((await stat(path)).size > MAX_IMAGE_BYTES) continue
+        pictures.push(new Uint8Array(await readFile(path)))
+      } catch {
+        // A file that went away since it was copied is skipped.
+      }
+    }
+    return pictures
   })
   handle('clipboard:clear', () => clipboard.clear())
 

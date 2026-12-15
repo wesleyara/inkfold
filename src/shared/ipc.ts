@@ -90,8 +90,11 @@ export interface IpcInvokeMap {
   'dialog:open-pdfs': { args: []; result: string[] }
   /** Lets the user pick one or more pictures; an empty list when cancelled. */
   'dialog:open-images': { args: []; result: string[] }
-  /** The picture on the system clipboard as PNG bytes, or `null` when there is none. */
-  'clipboard:read-image': { args: []; result: Uint8Array | null }
+  /**
+   * The pictures on the system clipboard: the image itself, or the picture files copied in a file
+   * manager. Empty when there is none.
+   */
+  'clipboard:read-images': { args: []; result: Uint8Array[] }
   /** Empties the system clipboard (an in-app copy replaces what was there). */
   'clipboard:clear': { args: []; result: void }
   'file:read': { args: [path: string]; result: Uint8Array }
@@ -135,7 +138,7 @@ export const IPC_CHANNELS = [
   'dialog:save-file',
   'dialog:open-pdfs',
   'dialog:open-images',
-  'clipboard:read-image',
+  'clipboard:read-images',
   'clipboard:clear',
   'file:read',
   'file:write',
@@ -171,7 +174,7 @@ export interface InkfoldApi {
   saveFileDialog(options?: SaveFileOptions): Promise<string | null>
   openPdfsDialog(): Promise<string[]>
   openImagesDialog(): Promise<string[]>
-  readClipboardImage(): Promise<Uint8Array | null>
+  readClipboardImages(): Promise<Uint8Array[]>
   clearClipboard(): Promise<void>
   readFile(path: string): Promise<Uint8Array>
   writeFile(path: string, data: Uint8Array): Promise<void>

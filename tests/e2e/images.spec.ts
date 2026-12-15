@@ -1,6 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { crc32, deflateSync } from 'node:zlib'
 import { expect, test } from '@playwright/test'
 import { strFromU8, unzipSync } from 'fflate'
@@ -180,4 +181,24 @@ test('says when a file is not a usable picture', async () => {
   await window.getByTestId('insert-image').click()
   await expect(window.getByTestId('image-notice')).toContainText('Not added: 1')
   expect((await save()).board.objects).toHaveLength(0)
+})
+
+test('pastes picture files copied in a file manager, which reach the clipboard as paths', async () => {
+  const { window, app } = launched
+  const other = join(dir, 'My Pictures (2).png')
+  writeFileSync(other, makePng(40, 40))
+  await app.evaluate(
+    async ({ clipboard, ClipboardItem }, uris) => {
+      const blob = new Blob([uris.join('\r\n')], { type: 'text/uri-list' })
+      await clipboard.write([new ClipboardItem({ 'text/uri-list': blob })])
+    },
+    [
+      pathToFileURL(pngPath).href,
+      pathToFileURL(other).href,
+      pathToFileURL(join(dir, 'x.pdf')).href,
+    ],
+  )
+  await window.keyboard.press('Control+V')
+  await expect.poll(async () => (await save()).board.objects.length).toBe(2)
+  await expect.poll(pictureDrawn).toBe(true)
 })

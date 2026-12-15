@@ -180,11 +180,8 @@ export const useSelectionStore = defineStore('selection', () => {
    * the app is pasted. Returns whether anything was pasted.
    */
   async function pasteAny(): Promise<boolean> {
-    const bytes = await window.api.readClipboardImage().catch(() => null)
-    if (bytes) {
-      const skipped = await insertImages([bytes])
-      if (skipped === 0) return true
-    }
+    const pictures = await window.api.readClipboardImages().catch((): Uint8Array[] => [])
+    if (pictures.length > 0 && (await insertImages(pictures)) < pictures.length) return true
     if (!canPaste.value) return false
     await paste()
     return true

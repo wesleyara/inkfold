@@ -296,7 +296,7 @@ e2e spec. See the `testing` skill.
   is the crop's (`crop.ts` is generic over any `x/y/width/height`), so the lasso/move tool select, move and resize it
   with the crops (`PlacedObject` = crop | image flows through `cropsByPage`, `PageCanvas` paints both under the ink,
   thumbnails included). Ways in: header "Image" button (IPC `dialog:open-images`), Mod+V (`selection.pasteAny`: a
-  picture on the system clipboard, read by IPC `clipboard:read-image`, wins over the in-app clipboard, and an in-app
+  picture on the system clipboard, or picture files copied in a file manager (they arrive as `file://` paths, read in `electron/main/clipboard-files.ts`), via IPC `clipboard:read-images`, wins over the in-app clipboard, and an in-app
   copy clears the system one) and dropping files on the notebook (`NotebookPage.vue` splits pictures from PDFs by
   their bytes). A new picture is shrunk to 60% of the page and selected; rotate with the toolbar buttons (90° steps, no
   free rotation). Copy/paste across notebooks re-adds the asset (`notebook.ensureAsset`). Export:
