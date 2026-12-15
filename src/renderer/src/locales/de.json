@@ -69,7 +69,7 @@
     "addFiles": "PDFs hinzufügen…",
     "files": "PDF-Dateien",
     "removeFile": "{name} entfernen",
-    "dropHint": "PDF-Dateien hier ablegen, um Seiten zu importieren",
+    "dropHint": "PDFs hier ablegen, um Seiten zu importieren, oder Bilder, um sie auf der Seite zu platzieren",
     "loading": "PDF wird gelesen…",
     "page": "Seite {number}",
     "range": "Seiten",
@@ -88,6 +88,10 @@
     "errorPassword": "{name} ist passwortgeschützt. Entferne den Schutz und versuche es erneut.",
     "errorInvalid": "{name} ist kein gültiges PDF oder beschädigt.",
     "failed": "Die Seiten konnten nicht importiert werden. Versuche es erneut."
+  },
+  "image": {
+    "action": "Bild",
+    "skipped": "Nicht hinzugefügt: {count}. Unterstützt werden nur PNG-, JPEG-, WebP- und SVG-Bilder bis 25 MB."
   },
   "export": {
     "action": "PDF exportieren",
@@ -240,7 +244,9 @@
     "layerFront": "In den Vordergrund",
     "layerForward": "Eine Ebene nach vorn",
     "layerBackward": "Eine Ebene nach hinten",
-    "layerBack": "In den Hintergrund"
+    "layerBack": "In den Hintergrund",
+    "rotateImageLeft": "Bild nach links drehen",
+    "rotateImageRight": "Bild nach rechts drehen"
   },
   "preferences": {
     "title": "Einstellungen",

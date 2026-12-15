@@ -6,7 +6,7 @@
 import { computed } from 'vue'
 import { FRAME_MARGIN, HANDLES, handleDirection, inflate, objectsBounds } from '@shared/lasso'
 import type {
-  CropObject,
+  PlacedObject,
   MarkdownObject,
   MarkObject,
   NotebookPage,
@@ -23,7 +23,7 @@ const props = defineProps<{
   /** The page's shapes and text boxes as shown. */
   marks: readonly MarkObject[]
   /** The page's cropped regions as shown. */
-  crops: readonly CropObject[]
+  crops: readonly PlacedObject[]
   /** The page's Markdown blocks as shown. */
   blocks: readonly MarkdownObject[]
   /** Unrotated size in points. */

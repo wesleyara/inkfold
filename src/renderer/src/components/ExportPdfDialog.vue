@@ -6,6 +6,7 @@
 import { computed, getCurrentInstance, onBeforeUnmount, ref, toRaw, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { parsePageRange } from '@shared/page-range'
+import { rasterizePicture } from '@/lib/image-raster'
 import { ExportError, exportPdf, picturedSources, type ExportProgress } from '@shared/pdf-export'
 import { Button, Dialog, Input } from '@/components/ui'
 import { markdownRenderer } from '@/lib/markdown/export'
@@ -125,6 +126,8 @@ async function confirm(): Promise<void> {
     const bytes = await exportPdf({
       board: snapshot,
       sources: notebook.sources,
+      assets: notebook.assets,
+      rasterize: rasterizePicture,
       options: { pages, annotations: annotations.value },
       signal: run.signal,
       rasterizer: createSourceRasterizer(notebook.sources),

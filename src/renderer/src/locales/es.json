@@ -69,7 +69,7 @@
     "addFiles": "Añadir PDF…",
     "files": "Archivos PDF",
     "removeFile": "Quitar {name}",
-    "dropHint": "Suelta archivos PDF aquí para importar páginas",
+    "dropHint": "Suelta PDF para importar páginas, o imágenes para colocarlas en la página",
     "loading": "Leyendo el PDF…",
     "page": "Página {number}",
     "range": "Páginas",
@@ -88,6 +88,10 @@
     "errorPassword": "{name} está protegido con contraseña. Quita la protección e inténtalo de nuevo.",
     "errorInvalid": "{name} no es un PDF válido o está dañado.",
     "failed": "No se pudieron importar las páginas. Inténtalo de nuevo."
+  },
+  "image": {
+    "action": "Imagen",
+    "skipped": "No añadido: {count}. Solo se admiten imágenes PNG, JPEG, WebP y SVG de hasta 25 MB."
   },
   "export": {
     "action": "Exportar PDF",
@@ -240,7 +244,9 @@
     "layerFront": "Traer al frente",
     "layerForward": "Subir capa",
     "layerBackward": "Bajar capa",
-    "layerBack": "Enviar al fondo"
+    "layerBack": "Enviar al fondo",
+    "rotateImageLeft": "Girar imagen a la izquierda",
+    "rotateImageRight": "Girar imagen a la derecha"
   },
   "preferences": {
     "title": "Preferencias",

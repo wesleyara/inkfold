@@ -11,8 +11,10 @@ A notebook is a single self-contained file with the `.inkfold` extension: a ZIP 
 notebook.inkfold
 ├── mimetype                # "application/x-inkfold", first entry, stored uncompressed
 ├── board.json              # notebook structure (schema below), deflated
-└── sources/
-    └── <hash>.pdf          # each imported PDF, copied in, stored uncompressed
+├── sources/
+│   └── <hash>.pdf          # each imported PDF, copied in, stored uncompressed
+└── assets/
+    └── <hash>              # each picture an `image` object uses, stored uncompressed
 ```
 
 ### Recognizing the file
@@ -182,6 +184,36 @@ written as `?` in the exported PDF.
 
 Shapes and text boxes need no schema change (`schemaVersion` stays 1): an older build keeps them as
 unknown objects. They are drawn above the strokes of their page, in the order of the array.
+
+### Assets
+
+Pictures placed on pages (`image` objects) are stored as `assets/<hash>`, named by the SHA-256 of
+their bytes (lowercase hex, no extension: the format is the object's `mime`). The same picture
+placed or pasted any number of times is stored once. Only assets some `image` object uses are
+written; one that is no longer used is dropped on the next save (the open notebook keeps the bytes
+so undo can bring it back). A missing asset, or one whose bytes do not match its name, makes the
+file `corrupt`.
+
+### Images
+
+An `image` is a picture (PNG, JPEG, WebP or SVG) placed on a page.
+
+- `asset` is the hash of the picture's bytes and names the entry in `assets/`; `mime` is one of
+  `image/png`, `image/jpeg`, `image/webp`, `image/svg+xml`.
+- `x`, `y`, `width` and `height` are the box as it shows on `page` (unrotated page points, like
+  every object). Resizing keeps the proportions at the corners and stretches at the sides.
+- `rotation` (0, 90, 180 or 270, omitted when 0) turns the picture clockwise inside its box. A
+  quarter turn swaps the box's width and height around its center, so the picture is not distorted.
+- It has no color. It is drawn above the paper and under the ink of its page, in list order with the
+  crops.
+- Export: PNG and JPEG are embedded as they are (`embedPng` / `embedJpg`, shared by every image with
+  the same asset); WebP, SVG and JPEGs with an EXIF orientation are drawn from a PNG the renderer
+  makes (at most 3000 px on the long side). It is exported also when annotations are left out.
+- The recent-notebook image does not show pictures yet.
+
+Adding `image` and `assets/` needs no schema change (`schemaVersion` stays 1): a notebook from
+before opens as it is, with no assets. An older build keeps an `image` as an unknown object, but
+does not copy `assets/` on its next save, so the picture would be lost.
 
 ### Crops
 

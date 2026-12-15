@@ -119,3 +119,52 @@ describe('notebook archive', () => {
     ).toBe('newer-version')
   })
 })
+
+describe('pictures', () => {
+  const bytes = new Uint8Array([1, 2, 3, 4])
+  const asset = sha256(bytes)
+  const withImage = (): Board => ({
+    ...board(),
+    objects: [
+      {
+        id: 'img',
+        type: 'image',
+        page: 'p2',
+        asset,
+        mime: 'image/png',
+        x: 1,
+        y: 2,
+        width: 30,
+        height: 40,
+      },
+    ],
+  })
+  const sources = new Map([[hash, pdf]])
+
+  it('stores them under assets/ and reads them back', () => {
+    const encoded = encodeNotebook({
+      board: withImage(),
+      sources,
+      assets: new Map([[asset, bytes]]),
+    })
+    expect(unzipSync(encoded)[`assets/${asset}`]).toEqual(bytes)
+    expect(decodeNotebook(encoded).assets?.get(asset)).toEqual(bytes)
+  })
+
+  it('refuses to write a picture it has no bytes for, and to read one that is missing or altered', () => {
+    expect(() => encodeNotebook({ board: withImage(), sources })).toThrow('Missing bytes')
+    const files = unzipSync(
+      encodeNotebook({ board: withImage(), sources, assets: new Map([[asset, bytes]]) }),
+    )
+    delete files[`assets/${asset}`]
+    expect(codeOf(zipSync(files))).toBe('corrupt')
+    files[`assets/${asset}`] = new Uint8Array([7])
+    expect(codeOf(zipSync(files))).toBe('corrupt')
+  })
+
+  it('opens a notebook from before pictures existed', () => {
+    const decoded = decodeNotebook(encodeNotebook({ board: board(), sources }))
+    expect(decoded.board).toEqual(board())
+    expect(decoded.assets?.size).toBe(0)
+  })
+})

@@ -276,3 +276,54 @@ describe('crop objects', () => {
     expect(() => parseBoard(boardWith(patch))).toThrow(NotebookFormatError)
   })
 })
+
+describe('image objects', () => {
+  const asset = 'c'.repeat(64)
+  const boardWith = (image: Record<string, unknown>): unknown => ({
+    schemaVersion: 1,
+    sources: [],
+    pages: [{ id: 'p', type: 'blank', template: 'plain', size: [300, 200], rotation: 0 }],
+    objects: [
+      {
+        id: 'i',
+        type: 'image',
+        page: 'p',
+        asset,
+        mime: 'image/png',
+        x: 5,
+        y: 6,
+        width: 100,
+        height: 50,
+        ...image,
+      },
+    ],
+    tags: [],
+    preferences: {},
+  })
+
+  it('reads a picture, with no rotation unless it is turned', () => {
+    expect(parseBoard(boardWith({})).objects[0]).toEqual({
+      id: 'i',
+      type: 'image',
+      page: 'p',
+      asset,
+      mime: 'image/png',
+      x: 5,
+      y: 6,
+      width: 100,
+      height: 50,
+    })
+    expect(parseBoard(boardWith({ rotation: 270 })).objects[0]).toMatchObject({ rotation: 270 })
+    expect(parseBoard(boardWith({ rotation: 0 })).objects[0]).not.toHaveProperty('rotation')
+  })
+
+  it.each([
+    ['an asset that is not a hash', { asset: 'nope' }],
+    ['a format that is not a picture', { mime: 'application/pdf' }],
+    ['no placement', { x: undefined }],
+    ['a box without size', { height: 0 }],
+    ['a rotation that is not a quarter turn', { rotation: 45 }],
+  ])('refuses %s', (_name, patch) => {
+    expect(errorOf(() => parseBoard(boardWith(patch))).code).toBe('corrupt')
+  })
+})

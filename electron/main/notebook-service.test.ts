@@ -1,6 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { unzipSync } from 'fflate'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CURRENT_SCHEMA_VERSION, type Board } from '@shared/notebook'
 import { sha256 } from './notebook-archive'
@@ -137,5 +138,42 @@ describe('notebook service', () => {
     const service = createNotebookService()
     const result = await service.save('nope', boardWithPdf(), join(dir, 'x.inkfold'))
     expect(result.ok).toBe(false)
+  })
+
+  it('writes each picture once, only while an image uses it, and reads it back', async () => {
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3])
+    const unused = new Uint8Array([9, 9, 9])
+    const service = createNotebookService()
+    const { id } = service.create()
+    service.addSource(id, pdf)
+    const asset = service.addAsset(id, png)
+    expect(service.addAsset(id, png.slice())).toBe(asset)
+    service.addAsset(id, unused)
+    const image = (n: string): Board['objects'][number] => ({
+      id: n,
+      type: 'image',
+      page: 'p',
+      asset,
+      mime: 'image/png',
+      x: 0,
+      y: 0,
+      width: 10,
+      height: 10,
+    })
+    const board = { ...boardWithPdf(), objects: [image('a'), image('b')] }
+
+    const file = join(dir, 'pictures.inkfold')
+    expect((await service.save(id, board, file)).ok).toBe(true)
+    const entries = Object.keys(unzipSync(new Uint8Array(readFileSync(file))))
+    expect(entries.filter((name) => name.startsWith('assets/'))).toEqual([`assets/${asset}`])
+
+    const reopened = await service.open(file)
+    if (!reopened.ok) throw new Error(reopened.error)
+    expect(reopened.notebook.assets).toEqual({ [asset]: png })
+
+    // Undo can bring a picture back after a save without it.
+    expect((await service.save(id, boardWithPdf(), file)).ok).toBe(true)
+    expect((await service.save(id, board, file)).ok).toBe(true)
+    expect(() => service.addAsset('nope', png)).toThrow('Unknown notebook')
   })
 })

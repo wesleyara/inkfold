@@ -1,8 +1,10 @@
-import { readFile } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron'
 import type { CloseReply, IpcChannel, IpcInvokeMap } from '@shared/ipc'
+import { MAX_IMAGE_BYTES } from '@shared/image'
 import { isAppLocale } from '@shared/locales'
+import { picturePaths, pathsFromUris } from './clipboard-files'
 import { NOTEBOOK_EXTENSION } from '@shared/notebook'
 import { sanitizePreferences } from '@shared/preferences'
 import { writeFileAtomic } from './atomic-write'
@@ -65,6 +67,47 @@ export function registerIpcHandlers({ onCloseReply, takeOpenRequest }: IpcHandle
     return result.canceled ? [] : result.filePaths
   })
 
+  handle('dialog:open-images', async () => {
+    const win = parent()
+    const params = {
+      filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'svg'] }],
+      properties: ['openFile' as const, 'multiSelections' as const],
+    }
+    const result = win
+      ? await dialog.showOpenDialog(win, params)
+      : await dialog.showOpenDialog(params)
+    return result.canceled ? [] : result.filePaths
+  })
+
+  handle('clipboard:read-images', async () => {
+    const items = await clipboard.read()
+    // Pixels first: a picture copied in a browser or an editor.
+    for (const item of items) {
+      const type = item.types.find((t) => /^image\/(png|jpeg|webp|svg\+xml)$/.test(t))
+      if (type) return [new Uint8Array(await ((await item.getType(type)) as Blob).arrayBuffer())]
+    }
+    // Then files copied in a file manager, which arrive as paths.
+    const uris: string[] = []
+    for (const item of items) {
+      for (const type of item.types) {
+        const gnome = type.includes('x-special/gnome-copied-files')
+        if (type !== 'text/uri-list' && !gnome) continue
+        uris.push(await ((await item.getType(type)) as Blob).text())
+      }
+    }
+    const pictures: Uint8Array[] = []
+    for (const path of picturePaths(uris.flatMap(pathsFromUris))) {
+      try {
+        if ((await stat(path)).size > MAX_IMAGE_BYTES) continue
+        pictures.push(new Uint8Array(await readFile(path)))
+      } catch {
+        // A file that went away since it was copied is skipped.
+      }
+    }
+    return pictures
+  })
+  handle('clipboard:clear', () => clipboard.clear())
+
   handle('file:read', async (path) => new Uint8Array(await readFile(path)))
   handle('file:write', async (path, data) => {
     await writeFileAtomic(path, data)
@@ -119,6 +162,7 @@ export function registerIpcHandlers({ onCloseReply, takeOpenRequest }: IpcHandle
 
   handle('notebook:close', (id) => notebooks.close(id))
   handle('notebook:add-source', (id, bytes) => notebooks.addSource(id, bytes))
+  handle('notebook:add-asset', (id, bytes) => notebooks.addAsset(id, bytes))
 
   handle('recents:list', () => recents.list())
   handle('recents:remove', (path) => recents.remove(path))

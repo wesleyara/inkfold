@@ -17,10 +17,11 @@ import {
 } from 'vue'
 import {
   isCrop,
+  isImage,
   isMarkdown,
   isMark,
   isStroke,
-  type CropObject,
+  type PlacedObject,
   type MarkdownObject,
   type MarkObject,
   type NotebookPage,
@@ -40,7 +41,7 @@ export interface ViewerContext {
   /** Shapes and text boxes of each page, by page id. */
   marksByPage: ComputedRef<Map<string, MarkObject[]>>
   /** Cropped regions of each page, by page id. */
-  cropsByPage: ComputedRef<Map<string, CropObject[]>>
+  cropsByPage: ComputedRef<Map<string, PlacedObject[]>>
   /** Markdown blocks of each page, by page id. */
   markdownByPage: ComputedRef<Map<string, MarkdownObject[]>>
 }
@@ -137,10 +138,10 @@ export function provideViewerContext(): ViewerContext {
     return map
   })
 
-  const cropsByPage = computed<Map<string, CropObject[]>>((previous) => {
-    const map = new Map<string, CropObject[]>()
+  const cropsByPage = computed<Map<string, PlacedObject[]>>((previous) => {
+    const map = new Map<string, PlacedObject[]>()
     for (const object of notebook.board?.objects ?? []) {
-      if (!isCrop(object)) continue
+      if (!isCrop(object) && !isImage(object)) continue
       const list = map.get(object.page)
       if (list) list.push(object)
       else map.set(object.page, [object])

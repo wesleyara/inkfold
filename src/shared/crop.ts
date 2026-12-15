@@ -19,8 +19,8 @@ export const MIN_CROP_SIZE = 8
 /** `[a, b, c, d, e, f]` as in PDF: `x' = a x + c y + e`, `y' = b x + d y + f`. */
 export type Affine = [a: number, b: number, c: number, d: number, e: number, f: number]
 
-/** Where a crop sits on its page. */
-export const cropBounds = ({ x, y, width, height }: CropObject): CropBox => ({
+/** Where a crop (or any other box placed on a page, like a picture) sits on its page. */
+export const cropBounds = ({ x, y, width, height }: CropBox): CropBox => ({
   x,
   y,
   width,
@@ -28,14 +28,14 @@ export const cropBounds = ({ x, y, width, height }: CropObject): CropBox => ({
 })
 
 /** Points that stand for a crop when the lasso decides whether it caught it (a 3 x 3 grid). */
-export function cropSamples(crop: CropObject): Point[] {
+export function cropSamples(crop: CropBox): Point[] {
   const xs = [crop.x, crop.x + crop.width / 2, crop.x + crop.width]
   const ys = [crop.y, crop.y + crop.height / 2, crop.y + crop.height]
   return ys.flatMap((y) => xs.map((x): Point => [x, y]))
 }
 
 /** Whether something of `radius` moving from `from` to `to` touches the crop's box. */
-export function hitsCrop(crop: CropObject, from: Point, to: Point, radius: number): boolean {
+export function hitsCrop(crop: CropBox, from: Point, to: Point, radius: number): boolean {
   const steps = Math.max(1, Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / 2))
   for (let i = 0; i <= steps; i += 1) {
     const t = i / steps
@@ -56,7 +56,7 @@ export function hitsCrop(crop: CropObject, from: Point, to: Point, radius: numbe
 const round = (value: number): number => Math.round(value * 100) / 100
 
 /** The crop mapped from the box `from` to the box `to`, keeping its id and its region. */
-export function transformCrop(crop: CropObject, from: CropBox, to: CropBox): CropObject {
+export function transformCrop<T extends CropBox>(crop: T, from: CropBox, to: CropBox): T {
   const sx = from.width > 0 ? to.width / from.width : 1
   const sy = from.height > 0 ? to.height / from.height : 1
   return {
@@ -72,7 +72,7 @@ export function transformCrop(crop: CropObject, from: CropBox, to: CropBox): Cro
  * The crop with its middle carried by `map`: like a text box it stays upright on the page, so only
  * the middle follows a turn.
  */
-export function mapCropCenter(crop: CropObject, map: (p: Point) => Point): CropObject {
+export function mapCropCenter<T extends CropBox>(crop: T, map: (p: Point) => Point): T {
   const [cx, cy] = map([crop.x + crop.width / 2, crop.y + crop.height / 2])
   return { ...crop, x: round(cx - crop.width / 2), y: round(cy - crop.height / 2) }
 }

@@ -69,7 +69,7 @@
     "addFiles": "添加 PDF…",
     "files": "PDF 文件",
     "removeFile": "移除 {name}",
-    "dropHint": "将 PDF 文件拖放到此处以导入页面",
+    "dropHint": "拖放 PDF 以导入页面，或拖放图片以放置到页面上",
     "loading": "正在读取 PDF…",
     "page": "第 {number} 页",
     "range": "页码",
@@ -88,6 +88,10 @@
     "errorPassword": "{name} 受密码保护。请移除保护后重试。",
     "errorInvalid": "{name} 不是有效的 PDF，或已损坏。",
     "failed": "无法导入页面，请重试。"
+  },
+  "image": {
+    "action": "图片",
+    "skipped": "未添加：{count}。仅支持 25 MB 以内的 PNG、JPEG、WebP 和 SVG 图片。"
   },
   "export": {
     "action": "导出 PDF",
@@ -240,7 +244,9 @@
     "layerFront": "置于顶层",
     "layerForward": "上移一层",
     "layerBackward": "下移一层",
-    "layerBack": "置于底层"
+    "layerBack": "置于底层",
+    "rotateImageLeft": "向左旋转图片",
+    "rotateImageRight": "向右旋转图片"
   },
   "preferences": {
     "title": "偏好设置",
