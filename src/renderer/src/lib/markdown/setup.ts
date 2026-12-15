@@ -41,6 +41,7 @@ async function load(): Promise<void> {
     itIT,
     frFR,
     deDE,
+    hljsTheme,
   ] = await Promise.all([
     import('md-editor-v3'),
     import('katex'),
@@ -51,10 +52,19 @@ async function load(): Promise<void> {
     import('@vavt/cm-extension/dist/locale/it-IT'),
     import('@vavt/cm-extension/dist/locale/fr-FR'),
     import('@vavt/cm-extension/dist/locale/de-DE'),
+    import('highlight.js/styles/github.css?inline'),
     import('md-editor-v3/lib/style.css'),
     import('katex/dist/katex.min.css'),
     import('./markdown.css'),
   ])
+  // With a local highlight.js the editor does not load a code theme, so the light one is added here,
+  // scoped to blocks (nesting) and in the page, where the export's picture also reads it.
+  if (!document.getElementById('md-hljs-theme')) {
+    const style = document.createElement('style')
+    style.id = 'md-hljs-theme'
+    style.textContent = `.md-block {\n${hljsTheme.default}\n}`
+    document.head.append(style)
+  }
   config({
     mermaidConfig: (base) => ({
       ...base,

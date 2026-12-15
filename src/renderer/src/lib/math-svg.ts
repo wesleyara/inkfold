@@ -46,10 +46,18 @@ export async function texToVector(tex: string, display = true): Promise<MathVect
  * The `$$ ... $$` and `$ ... $` formulas of a Markdown text, in order, with whether each is a
  * display formula.
  */
+const FORMULA = /\$\$([\s\S]+?)\$\$|(?<![\\$])\$([^$\n]+?)\$(?!\$)/g
+
+/** Whether `markdown` is nothing but formulas, so drawing the formulas draws all of it. */
+export function isOnlyFormulas(markdown: string): boolean {
+  const rest = markdown.replace(FORMULA, '')
+  return rest.trim() === '' && extractFormulas(markdown).length > 0
+}
+
 export function extractFormulas(markdown: string): { tex: string; display: boolean }[] {
   const found: { tex: string; display: boolean }[] = []
   const withoutCode = markdown.replace(/```[\s\S]*?```|`[^`\n]*`/g, '')
-  for (const m of withoutCode.matchAll(/\$\$([\s\S]+?)\$\$|(?<![\\$])\$([^$\n]+?)\$(?!\$)/g)) {
+  for (const m of withoutCode.matchAll(FORMULA)) {
     const tex = (m[1] ?? m[2] ?? '').trim()
     if (tex) found.push({ tex, display: m[1] !== undefined })
   }

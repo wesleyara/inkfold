@@ -127,7 +127,7 @@ function onFocusOut(event: FocusEvent): void {
   z-index: 3;
   transform-origin: top left;
   overflow: hidden;
-  background: #ffffff;
+  background: var(--color-paper);
   border: 1.5px solid var(--color-accent);
   border-radius: var(--radius);
   box-shadow: var(--shadow-md);

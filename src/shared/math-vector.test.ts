@@ -1,7 +1,6 @@
-// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 
-import { parseTransform, transformPath } from './math-vector'
+import { parseMathSvg, parseTransform, transformPath } from './math-vector'
 
 describe('parseTransform', () => {
   it('composes translate and scale in order', () => {
@@ -32,5 +31,27 @@ describe('transformPath smooth curves', () => {
       'M0 0C0 1 1 2 2 2C3 2 4 3 5 3',
     )
     expect(transformPath('M0 0Q1 1 2 0T4 0', [1, 0, 0, 1, 0, 0])).toBe('M0 0Q1 1 2 0Q3 -1 4 0')
+  })
+})
+
+describe('parseMathSvg', () => {
+  const parse = (markup: string): Document =>
+    new DOMParser().parseFromString(markup, 'image/svg+xml')
+  const svg = (inner: string): string =>
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -800 1000 1000">${inner}</svg>`
+
+  it('flattens paths and rectangles into one space, origin at the top left', () => {
+    const math = parseMathSvg(
+      svg(
+        '<g transform="scale(1,-1)"><path d="M0 0L100 0L100 100Z"/><rect x="0" y="0" width="50" height="10"/></g>',
+      ),
+      parse,
+    )
+    expect(math).toMatchObject({ width: 1000, height: 1000, baseline: 800 })
+    expect(math.paths).toEqual(['M0 800L100 800L100 700Z', 'M0 800L50 800L50 790L0 790Z'])
+  })
+
+  it('refuses live text, which has no outline to draw', () => {
+    expect(() => parseMathSvg(svg('<text>média</text>'), parse)).toThrow(/text/)
   })
 })

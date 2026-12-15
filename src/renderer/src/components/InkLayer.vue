@@ -296,10 +296,12 @@ const grabDistance = (event: PointerEvent): number =>
 
 /** Everything the lasso can pick on this page, the last drawn on top. */
 const selectables = (): Selectable[] => [
+  // Underneath what is written on them, so a tap on ink over a block takes the ink. A Markdown
+  // page's block covers the whole sheet: it is edited, never selected.
+  ...props.blocks.filter((block) => block.kind !== 'page'),
+  ...props.crops,
   ...props.strokes,
   ...props.marks,
-  ...props.crops,
-  ...props.blocks,
 ]
 
 const selectedObjects = (): Selectable[] =>

@@ -259,3 +259,96 @@ test('a Markdown page is a blank page whose block fills it, added and undone as 
   await expect(window.getByTestId('page-count')).toHaveText('1 page')
   await expect.poll(() => read().length).toBe(0)
 })
+
+test('the text of a block follows the page zoom', async () => {
+  const { window } = launched
+  await seed([
+    {
+      kind: 'block',
+      x: 40,
+      y: 40,
+      width: 400,
+      height: 200,
+      fontSize: 12,
+      markdown: '# Title\n\nSome text.',
+    },
+  ])
+  const paragraph = window.locator('[data-testid="markdown-block-block"] .md-editor-preview p')
+  await expect(paragraph).toBeVisible()
+  const ratio = async (): Promise<number> =>
+    window.evaluate(() => {
+      const block = document.querySelector('[data-testid="markdown-block-block"]')!
+      const p = block.querySelector('.md-editor-preview p')!
+      return parseFloat(getComputedStyle(p).fontSize) / block.getBoundingClientRect().width
+    })
+  // 12 pt of text in a 400 pt wide block, whatever the zoom.
+  expect(await ratio()).toBeCloseTo(12 / 400, 3)
+  await window.keyboard.press('Control+=')
+  await window.keyboard.press('Control+=')
+  await expect.poll(ratio).toBeCloseTo(12 / 400, 3)
+})
+
+test('a formula on screen takes the box its export is drawn in', async () => {
+  const { window } = launched
+  await window.keyboard.press('f')
+  await typing()
+  await window.keyboard.press('Control+Home')
+  await window.keyboard.press('ArrowDown')
+  await window.keyboard.type('\\frac{a}{b}+\\sqrt{x}')
+  await window.keyboard.press('Escape')
+  const formula = window.getByTestId('markdown-block-formula')
+  await expect(formula).toBeVisible()
+  // Wait for the MathJax-measured box to replace the one the editor opened in.
+  await expect.poll(() => read()[0]?.width).not.toBe(180)
+  const [box, katex] = await formula.evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    const k = el.querySelector('.katex-html')!.getBoundingClientRect()
+    return [
+      [r.width, r.height],
+      [k.width, k.height],
+    ]
+  })
+  expect(Math.abs(box![0]! - katex![0]!)).toBeLessThan(3)
+  expect(Math.abs(box![1]! - katex![1]!)).toBeLessThan(3)
+})
+
+test('a tap with the lasso on ink written over a block selects the ink, not the block', async () => {
+  const { window } = launched
+  await seed([
+    { kind: 'block', x: 40, y: 60, width: 400, height: 300, fontSize: 12, markdown: '# Title' },
+  ])
+  await expect(window.getByTestId('markdown-block-block')).toBeVisible()
+  await window.keyboard.press('p')
+  await drag([0.2, 0.3], [0.7, 0.3])
+  await expect.poll(() => read().filter((o) => o.type === 'stroke').length).toBe(1)
+  await window.keyboard.press('l')
+  const p = await at(0.45, 0.3)
+  await window.mouse.click(p.x, p.y)
+  const selected = await window.evaluate(() => {
+    const app = (document.querySelector('#app') as unknown as { __vue_app__: never })
+      .__vue_app__ as { config: { globalProperties: { $pinia: { _s: Map<string, never> } } } }
+    const store = app.config.globalProperties.$pinia._s.get('selection') as unknown as {
+      objects: { type: string }[]
+    }
+    return store.objects.map((o) => o.type)
+  })
+  expect(selected).toEqual(['stroke'])
+})
+
+test('a Markdown page block is edited, not selected by the lasso', async () => {
+  const { window } = launched
+  await window.getByTestId('add-page-menu').click()
+  await window.getByRole('menuitem', { name: 'Markdown page' }).click()
+  await expect(window.getByTestId('page-count')).toHaveText('2 pages')
+  await window.keyboard.press('l')
+  const p = await at(0.5, 0.5)
+  await window.mouse.click(p.x, p.y)
+  const selection = await window.evaluate(() => {
+    const app = (document.querySelector('#app') as unknown as { __vue_app__: never })
+      .__vue_app__ as { config: { globalProperties: { $pinia: { _s: Map<string, never> } } } }
+    return (
+      app.config.globalProperties.$pinia._s.get('selection') as unknown as { hasSelection: boolean }
+    ).hasSelection
+  })
+  expect(selection).toBe(false)
+})

@@ -173,6 +173,10 @@ function walk(element: Element, parent: Matrix, paths: string[]): void {
       walk(child, m, paths)
     } else if (tag === 'g' || tag === 'a') {
       walk(child, m, paths)
+    } else if (tag === 'text') {
+      // Characters outside MathJax's TeX fonts come out as live text, which has no outline here:
+      // better an error (the export falls back to a picture) than letters missing from the PDF.
+      throw new Error('Formula SVG has text outside the TeX fonts')
     } else if (tag === 'use') {
       throw new Error('Formula SVG uses <use>: render it with fontCache "none"')
     }

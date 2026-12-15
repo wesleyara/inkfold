@@ -121,10 +121,13 @@ export const useMarkdownEditStore = defineStore('markdownEdit', () => {
       if (ink.tool === 'block' || ink.tool === 'lasso') selection.select(value.page, [value.id])
     }
     if (block.kind !== 'formula') return save(block)
-    // A formula is sized to its content, which MathJax measures the way the export draws it.
-    void formulaBlockSize(block.markdown, block.fontSize).then((size) =>
-      save(size ? { ...block, width: size.width, height: size.height } : block),
-    )
+    // A formula is sized to its content, which MathJax measures the way the export draws it. The
+    // measuring is async: it must not write into a notebook the user switched to meanwhile.
+    const notebookId = notebook.id
+    void formulaBlockSize(block.markdown, block.fontSize).then((size) => {
+      if (notebook.id !== notebookId) return
+      save(size ? { ...block, width: size.width, height: size.height } : block)
+    })
   }
 
   function cancel(): void {

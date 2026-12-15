@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { extractFormulas, texToVector } from './math-svg'
+import { extractFormulas, isOnlyFormulas, texToVector } from './math-svg'
 
 describe('texToVector', () => {
   it('turns a formula into outlines inside its box', async () => {
@@ -32,5 +32,20 @@ describe('extractFormulas', () => {
       { tex: 'x^2', display: false },
       { tex: '\\sum_i i', display: true },
     ])
+  })
+})
+
+describe('isOnlyFormulas', () => {
+  it('is true only when drawing the formulas draws everything', () => {
+    expect(isOnlyFormulas('$$a$$\n\n$b$')).toBe(true)
+    expect(isOnlyFormulas('Let $$a$$ be')).toBe(false)
+    expect(isOnlyFormulas('# Title\n$a$')).toBe(false)
+    expect(isOnlyFormulas('plain')).toBe(false)
+  })
+})
+
+describe('characters outside the TeX fonts', () => {
+  it('are refused, so the export falls back to the picture instead of dropping them', async () => {
+    await expect(texToVector('\\text{日本語}')).rejects.toThrow()
   })
 })

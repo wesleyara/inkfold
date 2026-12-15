@@ -1,33 +1,25 @@
 /*
- * md-editor-v3 dressed for the page: the app's fonts (JetBrains Mono for code) and the radius token.
- * A block sits on paper, which is white whatever the app theme is (the "invert pages" option turns
- * the whole page, blocks included, with a CSS filter), so its colors are the paper's own: ink on
- * white, not the interface's text color.
+ * md-editor-v3 dressed for the page: the app's fonts (JetBrains Mono for code) and the paper
+ * tokens. A block sits on paper, which is white whatever the app theme is (the "invert pages"
+ * option turns the whole page, blocks included, with a CSS filter), so its colors are the paper's
+ * own: ink on white, not the interface's text color.
  */
-
-.md-block {
-  --paper-ink: #1b1f27;
-  --paper-ink-muted: #5b6472;
-  --paper-rule: #d6dae1;
-  --paper-wash: #f1f3f6;
-  --paper-accent: #1f4fd8;
-}
 
 .md-block .md-editor,
 .md-block .md-editor-preview-wrapper {
-  --md-color: var(--paper-ink);
-  --md-hover-color: var(--paper-ink);
+  --md-color: var(--color-paper-ink);
+  --md-hover-color: var(--color-paper-ink);
   --md-bk-color: transparent;
-  --md-bk-color-outstand: var(--paper-wash);
-  --md-bk-hover-color: var(--paper-wash);
-  --md-border-color: var(--paper-rule);
-  --md-border-hover-color: var(--paper-rule);
-  --md-border-active-color: var(--paper-accent);
+  --md-bk-color-outstand: var(--color-paper-wash);
+  --md-bk-hover-color: var(--color-paper-wash);
+  --md-border-color: var(--color-paper-rule);
+  --md-border-hover-color: var(--color-paper-rule);
+  --md-border-active-color: var(--color-paper-accent);
   --md-modal-mask: transparent;
   --md-scrollbar-bg-color: transparent;
-  --md-scrollbar-thumb-color: var(--paper-rule);
-  --md-scrollbar-thumb-hover-color: var(--paper-rule);
-  --md-scrollbar-thumb-active-color: var(--paper-rule);
+  --md-scrollbar-thumb-color: var(--color-paper-rule);
+  --md-scrollbar-thumb-hover-color: var(--color-paper-rule);
+  --md-scrollbar-thumb-active-color: var(--color-paper-rule);
   font-family: var(--font-ui);
 }
 
@@ -45,7 +37,7 @@
 
 .md-block .md-editor-preview {
   font-family: var(--font-ui);
-  color: var(--paper-ink);
+  color: var(--color-paper-ink);
 }
 
 .md-block .md-editor-preview h1,
@@ -72,15 +64,15 @@
   position: absolute;
   transform-origin: top left;
   overflow: hidden;
-  color: var(--paper-ink);
+  color: var(--color-paper-ink);
 }
 
 /* A block is a card on the paper; a formula and a Markdown page are the paper itself. */
 .md-block--block {
   padding: 0.5em 0.75em;
   box-sizing: border-box;
-  background: #ffffff;
-  border: 1px solid var(--paper-rule);
+  background: var(--color-paper);
+  border: 1px solid var(--color-paper-rule);
   border-radius: var(--radius);
 }
 
@@ -91,4 +83,42 @@
 /* The copy and collapse buttons are for screens; a block on a page is a printed thing. */
 .md-block .md-editor-preview .md-editor-code .md-editor-code-head .md-editor-code-action {
   display: none !important;
+}
+
+/* Code sits on a light wash with the paper's ink; the editor's own look is a dark terminal card. */
+.md-block .md-editor .md-editor-preview {
+  --md-theme-code-block-color: var(--color-paper-ink);
+  --md-theme-code-block-bg-color: var(--color-paper-wash);
+  --md-theme-code-before-bg-color: var(--color-paper-wash);
+  --md-theme-code-inline-color: var(--color-paper-accent);
+  --md-theme-code-inline-bg-color: var(--color-paper-wash);
+  --md-theme-code-active-color: var(--color-paper-ink);
+}
+
+.md-block .md-editor-preview .md-editor-code .md-editor-code-head {
+  display: none;
+}
+
+.md-block .md-editor-preview .md-editor-code {
+  border: 1px solid var(--color-paper-rule);
+  border-radius: var(--md-theme-code-block-radius);
+}
+
+/*
+ * Text follows the block's font size (which follows the page zoom), not the editor's fixed 16px.
+ * KaTeX's display math keeps its margins and 1.21em bump in a regular block; in a formula block the
+ * box is the formula's, so they go and the size is exactly what MathJax measures for the export.
+ */
+.md-block .md-editor-preview,
+.md-block .md-editor-preview-wrapper {
+  font-size: inherit;
+}
+
+.md-block--formula .md-editor-preview p,
+.md-block--formula .md-editor-preview .katex-display {
+  margin: 0;
+}
+
+.md-block--formula .md-editor-preview .katex {
+  font-size: 1em;
 }
