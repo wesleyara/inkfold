@@ -106,6 +106,7 @@
     "done": "已导出到 {path}",
     "rangeOutOfRange": "“{part}”超出了此笔记本的范围，笔记本共有 {count} 页。",
     "errorProtected": "{name} 受保护，不允许修改。Inkfold 暂时无法导出受保护 PDF 的页面。",
+    "pictured": "{names} 的页面无法复制（PDF 受保护或已损坏），将以图片形式导出。你的批注仍为矢量。",
     "errorSource": "无法读取 {name}，笔记本未导出。",
     "failed": "无法导出 PDF：{message}"
   },

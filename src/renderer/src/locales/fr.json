@@ -106,6 +106,7 @@
     "done": "Exporté vers {path}",
     "rangeOutOfRange": "« {part} » est hors de ce carnet, qui compte {count} pages.",
     "errorProtected": "{name} est protégé contre les modifications. Inkfold ne peut pas encore exporter les pages de PDF protégés.",
+    "pictured": "Les pages de {names} ne peuvent pas être copiées (le PDF est protégé ou endommagé) : elles sont exportées sous forme d’image. Vos annotations restent vectorielles.",
     "errorSource": "Impossible de lire {name}, le carnet n’a donc pas été exporté.",
     "failed": "Impossible d’exporter le PDF : {message}"
   },
