@@ -149,6 +149,29 @@ export interface CropObject {
 }
 
 /**
+ * A box of Markdown (code, LaTeX, mermaid) placed on a page. On screen it shows the rendered
+ * preview and is edited in place; the export draws it as a picture, except `formula` blocks, whose
+ * LaTeX is drawn as vector paths. A Markdown page is a blank page with one `page` block.
+ */
+export interface MarkdownObject {
+  id: string
+  type: 'markdown'
+  page: string
+  /** `block`: a card with paper. `formula`: no background, sized to its content, scales on resize. `page`: fills a Markdown page. */
+  kind: 'block' | 'formula' | 'page'
+  x: number
+  y: number
+  /** Width and height of the box in page points. */
+  width: number
+  height: number
+  markdown: string
+  /** Base font size in page points (the preview scales with it). */
+  fontSize: number
+}
+
+export const MARKDOWN_KINDS: readonly MarkdownObject['kind'][] = ['block', 'formula', 'page']
+
+/**
  * Objects of kinds this build does not know yet are kept as they are, so a file edited by a
  * newer release (same schema version) does not lose them when saved again.
  */
@@ -159,7 +182,8 @@ export interface UnknownObject {
   [key: string]: unknown
 }
 
-export type NotebookObject = StrokeObject | ShapeObject | TextObject | CropObject | UnknownObject
+export type NotebookObject =
+  StrokeObject | ShapeObject | TextObject | CropObject | MarkdownObject | UnknownObject
 
 export interface NotebookTag {
   id: string
@@ -202,6 +226,10 @@ export function isText(object: NotebookObject): object is TextObject {
 
 export function isCrop(object: NotebookObject): object is CropObject {
   return object.type === 'crop'
+}
+
+export function isMarkdown(object: NotebookObject): object is MarkdownObject {
+  return object.type === 'markdown'
 }
 
 export function isMark(object: NotebookObject): object is MarkObject {
@@ -521,6 +549,33 @@ function parseCrop(
   }
 }
 
+function parseMarkdown(o: Json, id: string, page: string, where: string): MarkdownObject {
+  if (!MARKDOWN_KINDS.includes(o['kind'] as MarkdownObject['kind'])) {
+    throw corrupt(`${where}.kind must be "block", "formula" or "page"`)
+  }
+  if (!isFiniteNumber(o['x']) || !isFiniteNumber(o['y'])) {
+    throw corrupt(`${where}.x and ${where}.y must be numbers`)
+  }
+  for (const key of ['width', 'height', 'fontSize'] as const) {
+    if (!isFiniteNumber(o[key]) || o[key] <= 0) {
+      throw corrupt(`${where}.${key} must be a positive number`)
+    }
+  }
+  if (typeof o['markdown'] !== 'string') throw corrupt(`${where}.markdown must be a string`)
+  return {
+    id,
+    type: 'markdown',
+    page,
+    kind: o['kind'] as MarkdownObject['kind'],
+    x: o['x'],
+    y: o['y'],
+    width: o['width'] as number,
+    height: o['height'] as number,
+    markdown: o['markdown'],
+    fontSize: o['fontSize'] as number,
+  }
+}
+
 function parseObject(
   raw: unknown,
   where: string,
@@ -539,6 +594,7 @@ function parseObject(
   if (o['type'] === 'shape') return parseShape(o, id, page, where)
   if (o['type'] === 'text') return parseText(o, id, page, where)
   if (o['type'] === 'crop') return parseCrop(o, id, page, where, sources)
+  if (o['type'] === 'markdown') return parseMarkdown(o, id, page, where)
   return { ...o, id, type: o['type'], page }
 }
 

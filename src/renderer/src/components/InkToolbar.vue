@@ -206,7 +206,7 @@ const selectionColor = computed({
   get: () => {
     const colors = new Set(
       selection.objects.flatMap((s) =>
-        s.type === 'crop' ? [] : [s.color.slice(0, 7).toLowerCase()],
+        s.type === 'crop' || s.type === 'markdown' ? [] : [s.color.slice(0, 7).toLowerCase()],
       ),
     )
     return colors.size === 1 ? [...colors][0]! : ''

@@ -14,6 +14,7 @@ import {
 } from '@shared/lasso'
 import {
   isCrop,
+  isMarkdown,
   type CropObject,
   isMark,
   isStroke,
@@ -54,7 +55,9 @@ export const useSelectionStore = defineStore('selection', () => {
     if (ids.value.size === 0) return []
     return (notebook.board?.objects ?? []).filter(
       (o): o is Selectable =>
-        (isStroke(o) || isMark(o) || isCrop(o)) && o.page === pageId.value && ids.value.has(o.id),
+        (isStroke(o) || isMark(o) || isCrop(o) || isMarkdown(o)) &&
+        o.page === pageId.value &&
+        ids.value.has(o.id),
     )
   })
   const hasSelection = computed(() => objects.value.length > 0)
