@@ -30,4 +30,10 @@ describe('picturePaths', () => {
       picturePaths(['/a/b.PNG', '/a/c.pdf', '/a/d.webp', '/a/e', '/a/f.SVG', '/a/g.jpeg']),
     ).toEqual(['/a/b.PNG', '/a/d.webp', '/a/f.SVG', '/a/g.jpeg'])
   })
+
+  it('lists a file once when several formats name it', () => {
+    const uriList = pathsFromUris('file:///tmp/a.png\nfile:///tmp/b.png')
+    const gnome = pathsFromUris('copy\nfile:///tmp/a.png\nfile:///tmp/b.png')
+    expect(picturePaths([...uriList, ...gnome])).toEqual(['/tmp/a.png', '/tmp/b.png'])
+  })
 })

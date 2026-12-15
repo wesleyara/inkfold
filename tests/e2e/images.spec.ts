@@ -202,3 +202,42 @@ test('pastes picture files copied in a file manager, which reach the clipboard a
   await expect.poll(async () => (await save()).board.objects.length).toBe(2)
   await expect.poll(pictureDrawn).toBe(true)
 })
+
+test('the move tool picks a picture up and moves it, even after it was pasted', async () => {
+  const { window, app } = launched
+  await expect(window.locator('[data-page-index="0"] [data-rendered="true"]')).toHaveCount(1)
+  await app.evaluate(
+    async ({ clipboard, ClipboardItem }, bytes) => {
+      const blob = new Blob([new Uint8Array(bytes)], { type: 'image/png' })
+      await clipboard.write([new ClipboardItem({ 'image/png': blob })])
+    },
+    [...png],
+  )
+  await window.keyboard.press('Control+V')
+  await expect.poll(async () => (await save()).board.objects.length).toBe(1)
+  const before = (await save()).board.objects[0] as unknown as {
+    x: number
+    y: number
+    width: number
+    height: number
+  }
+
+  // Nothing selected, as after a click on empty paper: the tool itself has to find the picture.
+  await window.keyboard.press('Escape')
+  await window.keyboard.press('v')
+  // Zoom out until the whole page is on screen, then press on the picture's middle.
+  for (let i = 0; i < 4; i += 1) await window.keyboard.press('Control+-')
+  const page = (await window.locator('[data-page-index="0"]').boundingBox())!
+  const scale = page.width / 595
+  const at = {
+    x: page.x + (before.x + before.width / 2) * scale,
+    y: page.y + (before.y + before.height / 2) * scale,
+  }
+  await window.mouse.move(at.x, at.y)
+  await window.mouse.down()
+  await window.mouse.move(at.x + 60, at.y + 40, { steps: 8 })
+  await window.mouse.up()
+  await expect
+    .poll(async () => ((await save()).board.objects[0] as unknown as { x: number }).x)
+    .toBeGreaterThan(before.x)
+})

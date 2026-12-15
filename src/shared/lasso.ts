@@ -398,7 +398,7 @@ export function objectAt<T extends Selectable>(
         ? hitsStroke(object as StrokeObject, p, p, radius)
         : object.type === 'markdown'
           ? hitsMarkdown(object as MarkdownObject, p, p, radius)
-          : object.type === 'crop'
+          : object.type === 'crop' || object.type === 'image'
             ? hitsCrop(object as CropObject, p, p, radius)
             : hitsMark(object as MarkObject, p, p, radius)
     if (hit) return object

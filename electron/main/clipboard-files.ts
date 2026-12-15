@@ -28,6 +28,10 @@ export function pathsFromUris(text: string): string[] {
   return paths
 }
 
-/** The paths among `paths` whose extension is a picture format. */
-export const picturePaths = (paths: readonly string[]): string[] =>
-  paths.filter((path) => PICTURE_EXTENSIONS.has(extname(path).toLowerCase()))
+/**
+ * The paths among `paths` whose extension is a picture format, each once: file managers put the
+ * same files on the clipboard in several formats, and each of them is read.
+ */
+export const picturePaths = (paths: readonly string[]): string[] => [
+  ...new Set(paths.filter((path) => PICTURE_EXTENSIONS.has(extname(path).toLowerCase()))),
+]

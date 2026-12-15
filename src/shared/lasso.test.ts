@@ -3,6 +3,7 @@ import type { Point } from './ink'
 import {
   handlePoint,
   objectAt,
+  objectBounds,
   objectsBounds,
   objectsInPolygon,
   placeObjects,
@@ -20,7 +21,7 @@ import {
   strokesInPolygon,
   transformStrokes,
 } from './lasso'
-import type { ShapeObject, StrokeObject, TextObject } from './notebook'
+import type { ImageObject, ShapeObject, StrokeObject, TextObject } from './notebook'
 
 const stroke = (id: string, points: [number, number][], extra = {}): StrokeObject => ({
   id,
@@ -293,5 +294,56 @@ describe('any selectable object', () => {
     const [fitted] = placeObjects([box], source, tall)
     expect((fitted as TextObject).x).toBeGreaterThanOrEqual(0)
     expect((fitted as TextObject).x + (fitted as TextObject).width).toBeLessThanOrEqual(100)
+  })
+})
+
+describe('pictures', () => {
+  const picture: ImageObject = {
+    id: 'pic',
+    type: 'image',
+    page: 'p',
+    asset: 'a'.repeat(64),
+    mime: 'image/png',
+    x: 100,
+    y: 100,
+    width: 200,
+    height: 100,
+  }
+
+  it('is caught by a tap anywhere in its box, and under what is drawn over it', () => {
+    expect(objectAt([picture], [200, 150], 2)?.id).toBe('pic')
+    expect(objectAt([picture], [301, 150], 2)?.id).toBe('pic')
+    expect(objectAt([picture], [400, 150], 2)).toBeNull()
+  })
+
+  it('is caught by a lasso around it', () => {
+    const around: Point[] = [
+      [90, 90],
+      [310, 90],
+      [310, 210],
+      [90, 210],
+    ]
+    expect(objectsInPolygon([picture], around)).toEqual([picture])
+    expect(
+      objectsInPolygon(
+        [picture],
+        [
+          [0, 0],
+          [20, 0],
+          [20, 20],
+        ],
+      ),
+    ).toEqual([])
+  })
+
+  it('moves and resizes with its box, and has no color to change', () => {
+    expect(objectBounds(picture)).toEqual({ x: 100, y: 100, width: 200, height: 100 })
+    const [moved] = transformObjects(
+      [picture],
+      { x: 100, y: 100, width: 200, height: 100 },
+      { x: 150, y: 120, width: 400, height: 200 },
+    )
+    expect(moved).toMatchObject({ x: 150, y: 120, width: 400, height: 200, asset: picture.asset })
+    expect(recolorObject(picture, '#ff0000')).toBe(picture)
   })
 })
