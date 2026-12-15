@@ -1,8 +1,9 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { strFromU8, unzipSync } from 'fflate'
+import { PDFDict, PDFDocument, PDFName } from 'pdf-lib'
 import { launchApp, type LaunchedApp } from './app'
 
 interface Block {
@@ -149,4 +150,112 @@ test('an empty block is not kept', async () => {
   await window.keyboard.press('Escape')
   await expect(window.getByTestId('markdown-editor')).toHaveCount(0)
   expect(read()).toHaveLength(0)
+})
+
+/** Adds blocks to the first page the way the editor would, without typing them. */
+async function seed(blocks: Partial<Block>[]): Promise<void> {
+  await launched.window.evaluate((items) => {
+    const app = (document.querySelector('#app') as unknown as { __vue_app__: never })
+      .__vue_app__ as { config: { globalProperties: { $pinia: { _s: Map<string, never> } } } }
+    const store = app.config.globalProperties.$pinia._s.get('notebook') as unknown as {
+      board: { pages: { id: string }[] }
+      addStrokes: (label: string, objects: unknown[]) => void
+    }
+    const page = store.board.pages[0]!.id
+    store.addStrokes(
+      'Add Markdown',
+      items.map((item, i) => ({ id: `seed-${i}`, type: 'markdown', page, ...item })),
+    )
+  }, blocks)
+}
+
+const DIAGRAM = '```mermaid\ngraph LR\n  A[Start] --> B[End]\n```'
+const CODE = '```js\nconst answer = 42\n```'
+
+test('code, LaTeX and mermaid render offline in a block', async () => {
+  const { window } = launched
+  const violations: string[] = []
+  window.on('console', (m) => {
+    if (m.type() === 'error' && m.text().includes('Content Security Policy'))
+      violations.push(m.text())
+  })
+  await seed([
+    {
+      kind: 'block',
+      x: 40,
+      y: 40,
+      width: 400,
+      height: 420,
+      fontSize: 12,
+      markdown: `# Notes\n\n${CODE}\n\nInline $a^2+b^2=c^2$.\n\n${DIAGRAM}`,
+    },
+  ])
+  const block = window.getByTestId('markdown-block-block')
+  await expect(block.locator('.hljs-keyword').first()).toBeVisible()
+  await expect(block.locator('.katex').first()).toBeVisible()
+  await expect(block.locator('.md-editor-mermaid > svg')).toBeVisible({ timeout: 15000 })
+  expect(violations).toEqual([])
+})
+
+test('the export draws a formula as vectors and the rest of a block as a picture', async () => {
+  const { window, app } = launched
+  await seed([
+    {
+      kind: 'block',
+      x: 40,
+      y: 40,
+      width: 400,
+      height: 420,
+      fontSize: 12,
+      markdown: `# Notes\n\n${CODE}\n\n${DIAGRAM}`,
+    },
+    {
+      kind: 'formula',
+      x: 40,
+      y: 500,
+      width: 120,
+      height: 40,
+      fontSize: 24,
+      markdown: '$$\\frac{a}{b}$$',
+    },
+  ])
+  await expect(
+    window.getByTestId('markdown-block-block').locator('.md-editor-mermaid > svg'),
+  ).toBeVisible({
+    timeout: 15000,
+  })
+  const out = join(dir, 'blocks.pdf')
+  await app.evaluate(({ dialog }, target) => {
+    dialog.showSaveDialog = (async () => ({ canceled: false, filePath: target })) as never
+  }, out)
+  await window.getByRole('button', { name: 'Export PDF' }).click()
+  await window.getByRole('button', { name: /^Export \d+ pages?$/ }).click()
+  await expect(window.getByTestId('export-dialog')).toContainText(`Exported to ${out}`, {
+    timeout: 30000,
+  })
+  if (process.env.KEEP_PDF) writeFileSync(process.env.KEEP_PDF, readFileSync(out))
+  const pdf = await PDFDocument.load(readFileSync(out))
+  const xobjects = pdf.getPages()[0]!.node.Resources()!.lookup(PDFName.of('XObject'), PDFDict)
+  const pictures = xobjects.keys().filter((key) => key.toString().startsWith('/Md'))
+  // One picture, for the block; the formula is drawn with paths and needs none.
+  expect(pictures).toHaveLength(1)
+  const image = xobjects.lookup(pictures[0]!) as unknown as { dict: PDFDict }
+  const width = Number(image.dict.lookup(PDFName.of('Width')))
+  expect(width).toBeGreaterThan(1000)
+  // Not a blank picture: a diagram, code and text compress to well over a few hundred bytes.
+  const size = (image as unknown as { contents: Uint8Array }).contents.length
+  expect(size).toBeGreaterThan(8000)
+})
+
+test('a Markdown page is a blank page whose block fills it, added and undone as one step', async () => {
+  const { window } = launched
+  await window.getByTestId('add-page-menu').click()
+  await window.getByRole('menuitem', { name: 'Markdown page' }).click()
+  await expect(window.getByTestId('page-count')).toHaveText('2 pages')
+  const objects = await saved(1)
+  expect(objects[0]).toMatchObject({ type: 'markdown', kind: 'page', x: 36, y: 36 })
+  // One undo step takes back the page and its block together.
+  await window.keyboard.press('Control+z')
+  await expect(window.getByTestId('page-count')).toHaveText('1 page')
+  await expect.poll(() => read().length).toBe(0)
 })

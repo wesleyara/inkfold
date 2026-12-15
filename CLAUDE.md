@@ -13,7 +13,7 @@ Everything in the repository (code, comments, docs, commits, PRs, UI source stri
 
 Electron 45, Vue 3 (Composition API, `<script setup lang="ts">`), TypeScript, Pinia, vue-i18n,
 reka-ui (headless primitives), lucide-vue-next (icons), pdfjs-dist (render), pdf-lib (export),
-perfect-freehand (ink), electron-vite, Vitest, Playwright (`_electron`), pnpm, Node >= 24.
+perfect-freehand (ink), md-editor-v3 + KaTeX + mermaid + highlight.js (Markdown blocks), mathjax-full (formula vectors), electron-vite, Vitest, Playwright (`_electron`), pnpm, Node >= 24.
 
 ## Layout
 
@@ -268,3 +268,19 @@ e2e spec. See the `testing` skill.
   annotations. The eraser leaves crops alone (the user writes over them); they go with the lasso.
   Crops are not drawn in the recent-notebook image. Pasting into a notebook without the same
   source PDF skips the crop. Format notes in [docs/file-format.md](docs/file-format.md#crops).
+- **Markdown (F2):** object `markdown` (`kind` block / formula / page; `x`, `y`, `width`, `height`,
+  `markdown`, `fontSize`; validated in `src/shared/notebook.ts`, no schema bump). Geometry in
+  `src/shared/markdown-block.ts` (like `crop.ts`; a formula scales its font with the box); the lasso
+  treats it as a `Selectable` (move, resize, delete, copy). Tool `block` (B; a drag draws the box, a
+  click on a block edits it, a double click edits with the lasso) and quick "Formula" (F or the toolbar
+  button: a borderless `$$ $$` block sized to its LaTeX). A **Markdown page** is a blank page plus one
+  `page` block (`notebookStore.addBlankPageQuick('markdown')`, one undo step). The editor is md-editor-v3
+  configured offline in `lib/markdown/setup.ts` (KaTeX, highlight.js, mermaid, loaded on first use;
+  `markdown.css` dresses it with the app fonts and paper colors). `MarkdownBlocks.vue` draws the blocks
+  as DOM in the `PageCanvas` slot (under the ink canvases, never taking pointer events);
+  `MarkdownBlockEditor.vue` + `stores/markdownEdit.ts` edit in place (committed on Escape / blur / tool
+  change as one undo step). Export (`src/shared/markdown-export.ts`, fed by `lib/markdown/export.ts`):
+  formula blocks are **vector paths** (KaTeX cannot emit outlines, so `lib/math-svg.ts` typesets the same
+  TeX with MathJax and `math-vector.ts` flattens its SVG); other blocks are a 4x PNG of the preview
+  (`lib/markdown/raster.ts`, SVG `foreignObject` with inlined fonts). Thumbnails do not show blocks yet.
+  Format notes in [docs/file-format.md](docs/file-format.md#markdown-blocks).

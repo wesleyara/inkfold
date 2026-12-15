@@ -3,17 +3,19 @@
  * Export dialog: which pages, with or without annotations, then where to save. The PDF is built
  * page by page with a progress bar and can be cancelled until the file starts being written.
  */
-import { computed, onBeforeUnmount, ref, toRaw, watch } from 'vue'
+import { computed, getCurrentInstance, onBeforeUnmount, ref, toRaw, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { parsePageRange } from '@shared/page-range'
 import { ExportError, exportPdf, type ExportProgress } from '@shared/pdf-export'
 import { Button, Dialog, Input } from '@/components/ui'
+import { markdownRenderer } from '@/lib/markdown/export'
 import { useNotebookStore } from '@/stores/notebook'
 
 const open = defineModel<boolean>('open', { default: false })
 
 const { t } = useI18n()
 const notebook = useNotebookStore()
+const appContext = getCurrentInstance()!.appContext
 
 const scope = ref<'all' | 'range'>('all')
 const rangeText = ref('')
@@ -105,6 +107,9 @@ async function confirm(): Promise<void> {
       sources: notebook.sources,
       options: { pages, annotations: annotations.value },
       signal: run.signal,
+      markdown: snapshot.objects.some((o) => o.type === 'markdown')
+        ? markdownRenderer(appContext)
+        : undefined,
       onProgress: (value) => {
         if (!run.signal.aborted) progress.value = value
       },

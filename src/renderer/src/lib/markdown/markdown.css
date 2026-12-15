@@ -66,3 +66,29 @@
 .md-block .md-editor-preview > :last-child {
   margin-bottom: 0;
 }
+
+/* The box of a block, on the page and in the picture the export makes of it. */
+.md-block {
+  position: absolute;
+  transform-origin: top left;
+  overflow: hidden;
+  color: var(--paper-ink);
+}
+
+/* A block is a card on the paper; a formula and a Markdown page are the paper itself. */
+.md-block--block {
+  padding: 0.5em 0.75em;
+  box-sizing: border-box;
+  background: #ffffff;
+  border: 1px solid var(--paper-rule);
+  border-radius: var(--radius);
+}
+
+.md-block--formula {
+  overflow: visible;
+}
+
+/* The copy and collapse buttons are for screens; a block on a page is a printed thing. */
+.md-block .md-editor-preview .md-editor-code .md-editor-code-head .md-editor-code-action {
+  display: none !important;
+}

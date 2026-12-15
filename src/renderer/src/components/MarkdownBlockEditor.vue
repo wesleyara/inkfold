@@ -112,6 +112,7 @@ function onFocusOut(event: FocusEvent): void {
       :toolbars="[]"
       :footers="[]"
       :no-upload-img="true"
+      :no-echarts="true"
       :no-prettier="true"
       :auto-focus="true"
       :placeholder="t('ink.markdownPlaceholder')"

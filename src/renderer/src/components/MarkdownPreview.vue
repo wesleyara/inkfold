@@ -35,6 +35,7 @@ const language = computed(() => EDITOR_LANGUAGES[locale.value as AppLocale] ?? '
       preview-theme="default"
       code-theme="atom"
       :no-img-zoom-in="true"
+      :no-echarts="true"
       :show-code-row-number="false"
     />
   </div>

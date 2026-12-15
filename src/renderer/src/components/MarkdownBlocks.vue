@@ -76,24 +76,4 @@ const boxes = computed(() => {
   inset: 0;
   pointer-events: none;
 }
-
-.md-block {
-  position: absolute;
-  transform-origin: top left;
-  overflow: hidden;
-  color: #1b1f27;
-}
-
-/* A block is a card on the paper; a formula and a Markdown page are the paper itself. */
-.md-block--block {
-  padding: 0.5em 0.75em;
-  box-sizing: border-box;
-  background: #ffffff;
-  border: 1px solid #d6dae1;
-  border-radius: var(--radius);
-}
-
-.md-block--formula {
-  overflow: visible;
-}
 </style>
