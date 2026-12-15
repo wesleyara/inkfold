@@ -9,6 +9,7 @@ import {
   closePath,
   concatTransformationMatrix,
   degrees,
+  drawObject,
   endText,
   fill,
   LineCapStyle,
@@ -37,13 +38,16 @@ import {
   type PDFPage,
   type PDFRef,
 } from 'pdf-lib'
+import { cropEmbedBox, cropMatrix } from './crop'
 import { highlighterBlend, outlinePath, strokeOutline, type Point } from './ink'
 import { shapePath } from './marks'
 import {
+  isCrop,
   isMark,
   isStroke,
   type BlankPage,
   type Board,
+  type CropObject,
   type MarkObject,
   type NotebookPage,
   type ShapeObject,
@@ -288,6 +292,67 @@ async function drawMarksOnPdfPage(
   page.pushOperators(...operators)
 }
 
+/** What the crops of an export need of a source page: its place on the page and its form. */
+interface CropSource {
+  page: PDFPage
+  /** `inkMatrix` of the source page: view points to PDF user space. */
+  ink: Matrix
+}
+
+/**
+ * Draws crops: the region of a source page embedded as a form XObject (the page's own vectors,
+ * clipped to the region), so it stays sharp at any zoom. Equal regions share one form.
+ */
+function cropDrawer(target: PDFDocument, { board, sources }: ExportInput) {
+  const documents = new Map<string, Promise<PDFDocument>>()
+  const pages = new Map<string, CropSource>()
+  const forms = new Map<string, PDFEmbeddedPage>()
+
+  const sourcePage = async (crop: CropObject): Promise<CropSource> => {
+    const source = board.sources.find((s) => s.id === crop.source)
+    const bytes = source && sources[source.hash]
+    if (!source || !bytes) throw new ExportError('source', source?.name)
+    const key = `${source.hash}:${crop.sourcePage}`
+    const known = pages.get(key)
+    if (known) return known
+    let document = documents.get(source.hash)
+    if (!document) {
+      document = loadSource(bytes, source.name)
+      documents.set(source.hash, document)
+    }
+    const page = (await document).getPages()[crop.sourcePage - 1]
+    if (!page) throw new ExportError('source', source.name)
+    const box = visibleBox(page.getMediaBox(), page.getCropBox())
+    const unit = Number(page.node.lookup(PDFName.of('UserUnit'))?.toString() ?? 1) || 1
+    const found = { page, ink: inkMatrix(box, rightAngle(page.getRotation().angle), unit) }
+    pages.set(key, found)
+    return found
+  }
+
+  return async (page: PDFPage, crops: readonly CropObject[], targetInk: Matrix): Promise<void> => {
+    const operators: PDFOperator[] = []
+    for (const crop of crops) {
+      const from = await sourcePage(crop)
+      const key = JSON.stringify([crop.source, crop.sourcePage, crop.rect])
+      let form = forms.get(key)
+      if (!form) {
+        // An identity matrix keeps the form in the source's user space (the default would move
+        // the region to the origin); the bounding box is the clip.
+        form = await target.embedPage(from.page, cropEmbedBox(crop, from.ink), [1, 0, 0, 1, 0, 0])
+        forms.set(key, form)
+      }
+      const name = page.node.newXObject('Crop', form.ref)
+      operators.push(
+        pushGraphicsState(),
+        concatTransformationMatrix(...cropMatrix(crop, from.ink, targetInk)),
+        drawObject(name),
+        popGraphicsState(),
+      )
+    }
+    page.pushOperators(...operators)
+  }
+}
+
 /** Draws the ink of one page: highlighters first, blended with the paper, then the pen. */
 function drawInkOnPdfPage(
   page: PDFPage,
@@ -443,12 +508,15 @@ export async function exportPdf(input: ExportInput): Promise<Uint8Array> {
 
   const strokes = new Map<string, StrokeObject[]>()
   const marks = new Map<string, MarkObject[]>()
+  const crops = new Map<string, CropObject[]>()
+  const add = <T>(map: Map<string, T[]>, page: string, item: T): void => {
+    const list = map.get(page)
+    if (list) list.push(item)
+    else map.set(page, [item])
+  }
+  // A crop is part of what the page shows, not an annotation: it is exported either way.
+  for (const object of board.objects) if (isCrop(object)) add(crops, object.page, object)
   if (options.annotations) {
-    const add = <T>(map: Map<string, T[]>, page: string, item: T): void => {
-      const list = map.get(page)
-      if (list) list.push(item)
-      else map.set(page, [item])
-    }
     for (const object of board.objects) {
       if (isStroke(object)) add(strokes, object.page, object)
       else if (isMark(object)) add(marks, object.page, object)
@@ -462,16 +530,19 @@ export async function exportPdf(input: ExportInput): Promise<Uint8Array> {
   onProgress?.({ stage: 'pages', done: 0, total: pages.length })
   const copied = await copySourcePages(target, pages, input)
   const drawTemplate = templateDrawer(target)
+  const drawCrops = cropDrawer(target, input)
 
   for (const [index, page] of pages.entries()) {
     const output = copied.get(index)
     const ink = strokes.get(page.id)
     const extras = marks.get(page.id)
+    const pasted = crops.get(page.id)
     if (page.type === 'blank') {
       const added = target.addPage([...page.size])
       await drawTemplate(added, page)
       const [width, height] = page.size
       const box = { x0: 0, y0: 0, x1: width, y1: height }
+      if (pasted) await drawCrops(added, pasted, inkMatrix(box, 0))
       if (ink) drawInkOnPdfPage(added, ink, inkMatrix(box, 0), page.background)
       if (extras) await drawMarksOnPdfPage(added, extras, inkMatrix(box, 0), fonts)
       added.setRotation(degrees(page.rotation))
@@ -479,11 +550,12 @@ export async function exportPdf(input: ExportInput): Promise<Uint8Array> {
       if (!output) throw new ExportError('source')
       target.addPage(output)
       const rotate = rightAngle(output.getRotation().angle)
-      if (ink || extras) {
+      if (ink || extras || pasted) {
         const box = visibleBox(output.getMediaBox(), output.getCropBox())
         const unit = Number(output.node.lookup(PDFName.of('UserUnit'))?.toString() ?? 1) || 1
         const matrix = inkMatrix(box, rotate, unit)
         detachContents(output)
+        if (pasted) await drawCrops(output, pasted, matrix)
         if (ink) drawInkOnPdfPage(output, ink, matrix)
         if (extras) await drawMarksOnPdfPage(output, extras, matrix, fonts)
       }

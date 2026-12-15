@@ -125,6 +125,30 @@ export interface TextObject {
 export type MarkObject = ShapeObject | TextObject
 
 /**
+ * A region of a source PDF page placed on a page, drawn as the PDF itself (vectors, not a picture).
+ * It is not a `MarkObject`: it has no color and its content comes from another page.
+ */
+export interface CropObject {
+  id: string
+  type: 'crop'
+  /** Id of the page the crop is placed on. */
+  page: string
+  /** Id of a `NotebookSource`, and the 1-based page of it the region is cut from. */
+  source: string
+  sourcePage: number
+  /**
+   * The region, `[x, y, width, height]` in points of the source page as a viewer shows it (crop box
+   * and `/Rotate` applied, origin top left): the coordinates the ink of that page uses.
+   */
+  rect: [x: number, y: number, width: number, height: number]
+  /** Where it lands on `page`, in points. Width and height may differ from `rect` (resized). */
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+/**
  * Objects of kinds this build does not know yet are kept as they are, so a file edited by a
  * newer release (same schema version) does not lose them when saved again.
  */
@@ -135,7 +159,7 @@ export interface UnknownObject {
   [key: string]: unknown
 }
 
-export type NotebookObject = StrokeObject | ShapeObject | TextObject | UnknownObject
+export type NotebookObject = StrokeObject | ShapeObject | TextObject | CropObject | UnknownObject
 
 export interface NotebookTag {
   id: string
@@ -174,6 +198,10 @@ export function isShape(object: NotebookObject): object is ShapeObject {
 
 export function isText(object: NotebookObject): object is TextObject {
   return object.type === 'text'
+}
+
+export function isCrop(object: NotebookObject): object is CropObject {
+  return object.type === 'crop'
 }
 
 export function isMark(object: NotebookObject): object is MarkObject {
@@ -447,11 +475,58 @@ function parseText(o: Json, id: string, page: string, where: string): TextObject
   }
 }
 
+function parseCrop(
+  o: Json,
+  id: string,
+  page: string,
+  where: string,
+  sources: ReadonlyMap<string, NotebookSource>,
+): CropObject {
+  const source = typeof o['source'] === 'string' ? sources.get(o['source']) : undefined
+  if (!source) throw corrupt(`${where}.source does not match any source`)
+  const sourcePage = o['sourcePage']
+  if (!isFiniteNumber(sourcePage) || !Number.isInteger(sourcePage)) {
+    throw corrupt(`${where}.sourcePage must be an integer`)
+  }
+  if (sourcePage < 1 || sourcePage > source.pageCount) {
+    throw corrupt(`${where}.sourcePage is outside the source`)
+  }
+  const rect = o['rect']
+  if (!Array.isArray(rect) || rect.length !== 4 || !rect.every(isFiniteNumber)) {
+    throw corrupt(`${where}.rect must be [x, y, width, height]`)
+  }
+  if (rect[2]! <= 0 || rect[3]! <= 0) throw corrupt(`${where}.rect must have a size`)
+  if (!isFiniteNumber(o['x']) || !isFiniteNumber(o['y'])) {
+    throw corrupt(`${where}.x and ${where}.y must be numbers`)
+  }
+  if (
+    !isFiniteNumber(o['width']) ||
+    o['width'] <= 0 ||
+    !isFiniteNumber(o['height']) ||
+    o['height'] <= 0
+  ) {
+    throw corrupt(`${where}.width and ${where}.height must be positive numbers`)
+  }
+  return {
+    id,
+    type: 'crop',
+    page,
+    source: source.id,
+    sourcePage,
+    rect: [rect[0]!, rect[1]!, rect[2]!, rect[3]!],
+    x: o['x'],
+    y: o['y'],
+    width: o['width'],
+    height: o['height'],
+  }
+}
+
 function parseObject(
   raw: unknown,
   where: string,
   ids: Set<string>,
   pages: Set<string>,
+  sources: ReadonlyMap<string, NotebookSource>,
 ): NotebookObject {
   const o = expectObject(raw, where)
   const id = expectId(o['id'], where, ids)
@@ -463,6 +538,7 @@ function parseObject(
   if (o['type'] === 'stroke') return parseStroke(o, id, page, where)
   if (o['type'] === 'shape') return parseShape(o, id, page, where)
   if (o['type'] === 'text') return parseText(o, id, page, where)
+  if (o['type'] === 'crop') return parseCrop(o, id, page, where, sources)
   return { ...o, id, type: o['type'], page }
 }
 
@@ -501,7 +577,7 @@ export function parseBoard(raw: unknown): Board {
 
   const objectIds = new Set<string>()
   const objects = expectArray(migrated['objects'] ?? [], 'objects').map((o, i) =>
-    parseObject(o, `objects[${i}]`, objectIds, pageIds),
+    parseObject(o, `objects[${i}]`, objectIds, pageIds, sourceById),
   )
 
   const tagIds = new Set<string>()

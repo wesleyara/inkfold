@@ -74,6 +74,7 @@ function onKeydown(event: KeyboardEvent): void {
           [SHORTCUTS.eraser, () => (ink.tool = 'eraser')],
           [SHORTCUTS.eraserType, () => ink.toggleEraserMode()],
           [SHORTCUTS.lasso, () => (ink.tool = 'lasso')],
+          [SHORTCUTS.crop, () => (ink.tool = 'crop')],
           [SHORTCUTS.lassoShape, () => ink.toggleLassoMode()],
           [SHORTCUTS.shape, () => (ink.tool = 'shape')],
           [SHORTCUTS.text, () => (ink.tool = 'text')],

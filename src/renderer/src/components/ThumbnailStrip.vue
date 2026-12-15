@@ -51,7 +51,7 @@ const emit = defineEmits<{ moreBlankOptions: [at: number] }>()
 
 const { t } = useI18n()
 const notebook = useNotebookStore()
-const { sizes, strokesByPage, marksByPage } = useViewerContext()
+const { sizes, strokesByPage, marksByPage, cropsByPage } = useViewerContext()
 
 const scroller = ref<HTMLElement | null>(null)
 const view = reactive({ width: 0, height: 0, scrollTop: 0 })
@@ -78,6 +78,7 @@ const items = computed(() => {
       page,
       strokes: strokesByPage.value.get(page.id) ?? [],
       marks: marksByPage.value.get(page.id) ?? [],
+      crops: cropsByPage.value.get(page.id) ?? [],
       selected: targets.value.has(page.id),
     }
   })
@@ -364,6 +365,7 @@ onBeforeUnmount(() => {
                   :height="item.rect.height"
                   :strokes="item.strokes"
                   :marks="item.marks"
+                  :crops="item.crops"
                   :settle-ms="0"
                 />
               </button>

@@ -6,7 +6,13 @@
  */
 
 import { PDFArray, PDFBool, PDFDict, PDFDocument, PDFName } from 'pdf-lib'
-import type { Board, NotebookPage, NotebookSource } from '@shared/notebook'
+import type {
+  Board,
+  CropObject,
+  NotebookObject,
+  NotebookPage,
+  NotebookSource,
+} from '@shared/notebook'
 import { sha256, type NotebookContents } from './notebook-archive'
 
 interface CompactedPdf {
@@ -108,12 +114,18 @@ export async function compactSources(
   const moves = new Map<string, { id: string; numbers: Map<number, number> | null }>()
 
   for (const source of board.sources) {
+    // A crop keeps its source page alive even when no notebook page shows it any more.
     const used = [
-      ...new Set(
-        board.pages.flatMap((page) =>
+      ...new Set([
+        ...board.pages.flatMap((page) =>
           page.type === 'pdf' && page.source === source.id ? [page.sourcePage] : [],
         ),
-      ),
+        ...board.objects.flatMap((object) =>
+          object.type === 'crop' && (object as CropObject).source === source.id
+            ? [(object as CropObject).sourcePage]
+            : [],
+        ),
+      ]),
     ].sort((a, b) => a - b)
     if (used.length === 0) continue
 
@@ -140,5 +152,17 @@ export async function compactSources(
     return { ...page, source: move.id, sourcePage }
   })
 
-  return { board: { ...board, sources: written, pages }, sources: bytesByHash }
+  const objects = board.objects.map((object): NotebookObject => {
+    if (object.type !== 'crop') return object
+    const crop = object as CropObject
+    const move = moves.get(crop.source)
+    if (!move) return object
+    return {
+      ...crop,
+      source: move.id,
+      sourcePage: move.numbers?.get(crop.sourcePage) ?? crop.sourcePage,
+    }
+  })
+
+  return { board: { ...board, sources: written, pages, objects }, sources: bytesByHash }
 }

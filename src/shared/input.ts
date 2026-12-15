@@ -6,7 +6,7 @@
  * each one arrives with, which varies by driver and system) and whether it has an eraser end.
  */
 
-export type Tool = 'pen' | 'highlighter' | 'eraser' | 'lasso' | 'shape' | 'text' | 'hand'
+export type Tool = 'pen' | 'highlighter' | 'eraser' | 'lasso' | 'shape' | 'text' | 'crop' | 'hand'
 
 // ---------------------------------------------------------------------------------------------
 // Mouse and touch

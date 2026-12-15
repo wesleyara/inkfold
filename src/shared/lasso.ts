@@ -7,6 +7,7 @@
  * anything the lasso can select.
  */
 
+import { cropBounds, cropSamples, hitsCrop, mapCropCenter, transformCrop } from './crop'
 import { HIGHLIGHTER_ALPHA, hitsStroke, inkPoint, type Point } from './ink'
 import {
   hitsMark,
@@ -16,7 +17,14 @@ import {
   recolorMark,
   transformMark,
 } from './marks'
-import type { MarkObject, PageRotation, ShapePoint, StrokeObject, StrokePoint } from './notebook'
+import type {
+  CropObject,
+  MarkObject,
+  PageRotation,
+  ShapePoint,
+  StrokeObject,
+  StrokePoint,
+} from './notebook'
 import type { PageSize } from './page-template'
 
 export interface Bounds {
@@ -280,6 +288,9 @@ export function placeObjects<T extends Selectable>(
         }),
       } as T
     }
+    if (object.type === 'crop') {
+      return mapCropCenter(object as CropObject, ([x, y]) => turnXY(x, y)) as T
+    }
     return mapMarkPoints(object as MarkObject, ([x, y]): ShapePoint => turnXY(x, y)) as T
   })
   const bounds = objectsBounds(placed)
@@ -311,11 +322,12 @@ export function placeStrokes(
 // Any selectable object
 
 /** What the lasso can select. */
-export type Selectable = StrokeObject | MarkObject
+export type Selectable = StrokeObject | MarkObject | CropObject
 
 /** The box around one object's ink, or `null` for a stroke without points. */
 export function objectBounds(object: Selectable): Bounds | null {
-  return object.type === 'stroke' ? strokeBounds([object]) : markBounds(object)
+  if (object.type === 'stroke') return strokeBounds([object])
+  return object.type === 'crop' ? cropBounds(object) : markBounds(object)
 }
 
 /** The box around all of `objects`, or `null` for none. */
@@ -348,7 +360,11 @@ export function objectsInPolygon<T extends Selectable>(
   if (polygon.length < 3) return []
   return objects.filter((object) => {
     const points: readonly (readonly number[])[] =
-      object.type === 'stroke' ? (object as StrokeObject).points : markSamples(object as MarkObject)
+      object.type === 'stroke'
+        ? (object as StrokeObject).points
+        : object.type === 'crop'
+          ? cropSamples(object as CropObject)
+          : markSamples(object as MarkObject)
     const inside = points.filter((p) => pointInPolygon([p[0]!, p[1]!], polygon)).length
     return inside > 0 && inside >= points.length * INSIDE_SHARE
   })
@@ -365,7 +381,9 @@ export function objectAt<T extends Selectable>(
     const hit =
       object.type === 'stroke'
         ? hitsStroke(object as StrokeObject, p, p, radius)
-        : hitsMark(object as MarkObject, p, p, radius)
+        : object.type === 'crop'
+          ? hitsCrop(object as CropObject, p, p, radius)
+          : hitsMark(object as MarkObject, p, p, radius)
     if (hit) return object
   }
   return null
@@ -380,12 +398,15 @@ export function transformObjects<T extends Selectable>(
   return objects.map((object) =>
     object.type === 'stroke'
       ? (transformStrokes([object as StrokeObject], from, to)[0] as T)
-      : transformMark(object as MarkObject, from, to),
+      : object.type === 'crop'
+        ? transformCrop(object as CropObject, from, to)
+        : transformMark(object as MarkObject, from, to),
   ) as T[]
 }
 
-/** The object in `color` (`#rrggbb`); a highlighter keeps its transparency. */
+/** The object in `color` (`#rrggbb`); a highlighter keeps its transparency; a crop has none. */
 export function recolorObject<T extends Selectable>(object: T, color: string): T {
+  if (object.type === 'crop') return object
   return (
     object.type === 'stroke'
       ? recolorStroke(object as StrokeObject, color)

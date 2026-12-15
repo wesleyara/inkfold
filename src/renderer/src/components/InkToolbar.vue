@@ -7,6 +7,7 @@ import {
   Copy,
   Eraser,
   Hand,
+  Crop,
   Highlighter,
   Lasso,
   Minus,
@@ -137,6 +138,7 @@ const tools = computed(() => [
     },
   },
   { value: 'text' as Tool, label: t('ink.tool_text'), icon: Type, shortcut: SHORTCUTS.text },
+  { value: 'crop' as Tool, label: t('ink.tool_crop'), icon: Crop, shortcut: SHORTCUTS.crop },
   { value: 'hand' as Tool, label: t('ink.tool_hand'), icon: Hand },
 ])
 
@@ -202,7 +204,11 @@ const selectionPalette = computed(() => {
 /** The color the whole selection has, or none marked when it has several. */
 const selectionColor = computed({
   get: () => {
-    const colors = new Set(selection.objects.map((s) => s.color.slice(0, 7).toLowerCase()))
+    const colors = new Set(
+      selection.objects.flatMap((s) =>
+        s.type === 'crop' ? [] : [s.color.slice(0, 7).toLowerCase()],
+      ),
+    )
     return colors.size === 1 ? [...colors][0]! : ''
   },
   set: (value: string) => selection.recolor(value),
@@ -295,6 +301,21 @@ const eraserSizes = computed(() =>
         size="sm"
       />
     </template>
+    <template v-if="ink.tool === 'crop'">
+      <ToolSeparator />
+      <span class="ink-toolbar__hint" role="status" data-testid="crop-hint">
+        {{ selection.canPaste ? t('ink.cropReady') : t('ink.cropHint') }}
+      </span>
+      <IconButton
+        size="sm"
+        :label="t('ink.paste')"
+        :shortcut="SHORTCUTS.paste"
+        :disabled="!selection.canPaste"
+        @click="selection.paste()"
+      >
+        <ClipboardPaste />
+      </IconButton>
+    </template>
     <template v-if="ink.tool === 'lasso'">
       <template v-if="selection.hasSelection">
         <ToolSeparator />
@@ -340,7 +361,7 @@ const eraserSizes = computed(() =>
         <Button
           size="sm"
           variant="ghost"
-          :disabled="ink.tool === 'hand' || ink.tool === 'lasso'"
+          :disabled="ink.tool === 'hand' || ink.tool === 'lasso' || ink.tool === 'crop'"
           :aria-label="t('ink.options')"
           :title="t('ink.options')"
         >
@@ -402,6 +423,13 @@ const eraserSizes = computed(() =>
 <style scoped>
 .ink-toolbar__quick {
   padding: 0 var(--space-1);
+}
+
+.ink-toolbar__hint {
+  padding: 0 var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
 }
 
 .ink-toolbar__value {

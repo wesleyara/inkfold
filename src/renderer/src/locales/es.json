@@ -211,6 +211,9 @@
     "deleteSelection": "Eliminar selección",
     "tool_shape": "Formas",
     "tool_text": "Texto",
+    "tool_crop": "Recortar región",
+    "cropHint": "Arrastra sobre una parte de una página PDF para copiarla",
+    "cropReady": "Región copiada: pégala en cualquier página",
     "shapeKind": "Tipo de forma",
     "shape_line": "Línea",
     "shape_arrow": "Flecha",
@@ -294,6 +297,7 @@
     "lassoShape": "Cambiar la forma de selección",
     "shape": "Formas",
     "text": "Texto",
+    "crop": "Recortar región",
     "finishSpline": "Terminar polígono o curva",
     "splineBack": "Quitar el último ancla",
     "splineNudge": "Mover el último ancla"

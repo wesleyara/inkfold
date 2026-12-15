@@ -4,6 +4,11 @@ All notable changes to Inkfold. The project follows [semantic versioning](https:
 
 ## [Unreleased]
 
+### Added
+
+- crop a region of a PDF page (C) and paste it on any page as vectors, sharp at any zoom and in the
+  exported PDF; move, resize and delete it with the lasso
+
 ## [1.0.0] - 2026-12-14
 
 ### Added

@@ -37,8 +37,10 @@ import {
   type Handle,
   type Selectable,
 } from '@shared/lasso'
+import { cropOf, regionFromCorners } from '@shared/crop'
 import { dragPoints, hitsMark } from '@shared/marks'
 import type {
+  CropObject,
   MarkObject,
   NotebookPage,
   ShapeKind,
@@ -70,6 +72,8 @@ const props = defineProps<{
   strokes: readonly StrokeObject[]
   /** The page's shapes and text boxes, as saved. */
   marks: readonly MarkObject[]
+  /** The page's cropped regions, as saved. */
+  crops: readonly CropObject[]
   /** Unrotated size in points; `null` while a PDF page is loading (nothing can be drawn yet). */
   size: PageSize | null
   /** CSS size of the page box. */
@@ -83,6 +87,7 @@ const props = defineProps<{
 export interface InkPreview {
   strokes: StrokeObject[]
   marks: MarkObject[]
+  crops: CropObject[]
 }
 
 const emit = defineEmits<{
@@ -166,12 +171,21 @@ interface Boxing {
   end: Point
 }
 
+/** A region of a PDF page being dragged out with the crop tool. */
+interface Cropping {
+  kind: 'crop'
+  pointer: number
+  start: Point
+  end: Point
+}
+
 /** How far (CSS px) a press may wander and still be a tap. */
 const TAP_DISTANCE = 4
 /** How close (CSS px) a press must be to a resize handle, or to a stroke when tapping. */
 const GRAB_DISTANCE = { mouse: 8, other: 16 }
 
-let gesture: Drawing | Erasing | Lassoing | Transforming | Shaping | Anchoring | Boxing | null =
+let gesture:
+  Drawing | Erasing | Lassoing | Transforming | Shaping | Anchoring | Boxing | Cropping | null =
   null
 /** A pen is over the page: stop the browser from scrolling with it. */
 const penNear = ref(false)
@@ -252,7 +266,7 @@ const grabDistance = (event: PointerEvent): number =>
   toPoints(event.pointerType === 'mouse' ? GRAB_DISTANCE.mouse : GRAB_DISTANCE.other)
 
 /** Everything the lasso can pick on this page, the last drawn on top. */
-const selectables = (): Selectable[] => [...props.strokes, ...props.marks]
+const selectables = (): Selectable[] => [...props.strokes, ...props.marks, ...props.crops]
 
 const selectedObjects = (): Selectable[] =>
   selection.pageId === props.page.id ? selectables().filter((s) => selection.ids.has(s.id)) : []
@@ -262,7 +276,7 @@ function previewOf(objects: readonly Selectable[]): InkPreview {
   const changed = new Map(objects.map((o) => [o.id, o]))
   const swap = <T extends Selectable>(list: readonly T[]): T[] =>
     list.map((o) => (changed.get(o.id) as T | undefined) ?? o)
-  return { strokes: swap(props.strokes), marks: swap(props.marks) }
+  return { strokes: swap(props.strokes), marks: swap(props.marks), crops: swap(props.crops) }
 }
 
 /** The selection box of this page and what a pointer at `at` would grab of it. */
@@ -546,6 +560,45 @@ function startText(event: PointerEvent): void {
   gesture = { kind: 'textbox', pointer: event.pointerId, start: at, end: at }
 }
 
+/** A press with the crop tool: the region is dragged out; only PDF pages can be cropped. */
+function startCrop(event: PointerEvent): void {
+  if (props.page.type !== 'pdf') return
+  const at = pagePoint(event)
+  blend.value = 'normal'
+  gesture = { kind: 'crop', pointer: event.pointerId, start: at, end: at }
+}
+
+/** The region being dragged out, with a veil over the rest of the page. */
+function paintCrop({ start, end }: Cropping): void {
+  const surface = prepare()
+  if (!surface || !props.size) return
+  const { ctx, scale } = surface
+  const [x0, y0] = [Math.min(start[0], end[0]) * scale, Math.min(start[1], end[1]) * scale]
+  const [w, h] = [Math.abs(end[0] - start[0]) * scale, Math.abs(end[1] - start[1]) * scale]
+  const ratio = window.devicePixelRatio || 1
+  const color = getComputedStyle(canvas.value!).color
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.25)'
+  ctx.fillRect(0, 0, props.size[0] * scale, props.size[1] * scale)
+  ctx.clearRect(x0, y0, w, h)
+  ctx.strokeStyle = color
+  ctx.lineWidth = 1.5 * ratio
+  ctx.setLineDash([6 * ratio, 4 * ratio])
+  ctx.strokeRect(x0, y0, w, h)
+  ctx.setLineDash([])
+}
+
+/** Takes the region as a crop on the clipboard, ready to paste on any page. */
+function finishCrop({ start, end }: Cropping): void {
+  wipe()
+  if (ink.tool !== 'crop' || props.page.type !== 'pdf' || !props.size) return
+  const rect = regionFromCorners(start, end, props.size)
+  if (!rect) return
+  selection.copyCrop(
+    cropOf(props.page.source, props.page.sourcePage, rect, props.page.id, crypto.randomUUID()),
+    props.page,
+  )
+}
+
 function finishTextBox({ start, end }: Boxing): void {
   wipe()
   if (ink.tool !== 'text' || !props.size) return
@@ -637,6 +690,7 @@ function eraseTo(erasing: Erasing, to: Point): void {
     emit('preview', {
       strokes: [...erasing.groups.values()].flat(),
       marks: props.marks.filter((m) => !erasing.removed.has(m.id)),
+      crops: [...props.crops],
     })
   }
 }
@@ -676,6 +730,7 @@ function onPointerDown(event: PointerEvent): void {
   if (action === 'draw' && ink.tool === 'lasso') return startLasso(event)
   if (action === 'draw' && ink.tool === 'shape') return startShape(event)
   if (action === 'draw' && ink.tool === 'text') return startText(event)
+  if (action === 'draw' && ink.tool === 'crop') return startCrop(event)
   // A held button may draw with its own tool, without changing the active one. `draw` never
   // resolves with the eraser or the hand active: those became `erase` and `pan`.
   // With the lasso out, a held pen or highlighter button still draws with it.
@@ -770,6 +825,11 @@ function onPointerMove(event: PointerEvent): void {
     paintTextBox(gesture)
     return
   }
+  if (gesture.kind === 'crop') {
+    gesture.end = pagePoint(event)
+    paintCrop(gesture)
+    return
+  }
   if (gesture.kind === 'lasso') {
     for (const one of coalesced(event)) extendLasso(gesture, one)
     paintLasso(gesture)
@@ -801,6 +861,7 @@ function finish(): void {
   if (done.kind === 'transform') return finishTransform(done)
   if (done.kind === 'anchor') return
   if (done.kind === 'textbox') return finishTextBox(done)
+  if (done.kind === 'crop') return finishCrop(done)
   if (done.kind === 'shape') {
     const shape = shapeOf(done)
     const [a, b] = shape.points
@@ -874,6 +935,8 @@ watch(
       void nextTick(() => gesture?.kind === 'lasso' && paintLasso(gesture))
     else if (gesture?.kind === 'shape')
       void nextTick(() => gesture?.kind === 'shape' && paintShape(gesture))
+    else if (gesture?.kind === 'crop')
+      void nextTick(() => gesture?.kind === 'crop' && paintCrop(gesture))
     else if (spline.draft?.page === props.page.id) void nextTick(() => paintSpline())
     else {
       cursor = null

@@ -253,3 +253,18 @@ e2e spec. See the `testing` skill.
   `lasso.ts`; `selection.objects`); the eraser removes marks whole. The toolbar's font, size and
   color act on the text being typed or selected (`selection.restyleText`). Format notes in
   [docs/file-format.md](docs/file-format.md).
+- **Crop region (F2):** tool `crop` (C; `InkLayer.vue` drags the region on a PDF page, with a veil
+  over the rest). The region goes to the selection clipboard (`selection.copyCrop`), not to the
+  board; Mod+V (or the toolbar button) pastes it on any page as a `crop` object
+  (`src/shared/notebook.ts`: `source` + `sourcePage` + `rect`, placed at `x`, `y`, `width`,
+  `height`; validated, no schema bump). It is not a `MarkObject`: pure geometry in
+  `src/shared/crop.ts`, and the lasso treats it like a text box (`Selectable`; move, resize,
+  delete; no color). A crop keeps its source page alive when saving (`compact-sources.ts`
+  counts and renumbers it), so deleting the PDF page it came from is safe. On screen
+  `PageRenderer.renderCrop` makes pdf.js draw the region itself at the zoom needed (not cut from
+  the page bitmap), cached by `crop:<hash>:<page>:<rect>`; `PageCanvas.vue` has a crop layer under
+  the ink. Export (`cropDrawer` in `pdf-export.ts`): `embedPage` with an identity matrix and the
+  region as bounding box, `cropMatrix` places it, drawn under the ink and exported even without
+  annotations. The eraser leaves crops alone (the user writes over them); they go with the lasso.
+  Crops are not drawn in the recent-notebook image. Pasting into a notebook without the same
+  source PDF skips the crop. Format notes in [docs/file-format.md](docs/file-format.md#crops).

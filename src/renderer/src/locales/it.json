@@ -211,6 +211,9 @@
     "deleteSelection": "Elimina selezione",
     "tool_shape": "Forme",
     "tool_text": "Testo",
+    "tool_crop": "Ritaglia regione",
+    "cropHint": "Trascina su una parte di una pagina PDF per copiarla",
+    "cropReady": "Regione copiata: incollala in qualsiasi pagina",
     "shapeKind": "Tipo di forma",
     "shape_line": "Linea",
     "shape_arrow": "Freccia",
@@ -294,6 +297,7 @@
     "lassoShape": "Cambia forma della selezione",
     "shape": "Forme",
     "text": "Testo",
+    "crop": "Ritaglia regione",
     "finishSpline": "Concludi poligono o curva",
     "splineBack": "Rimuovi l'ultimo punto",
     "splineNudge": "Sposta l'ultimo punto"

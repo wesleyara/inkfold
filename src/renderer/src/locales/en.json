@@ -211,6 +211,9 @@
     "deleteSelection": "Delete selection",
     "tool_shape": "Shapes",
     "tool_text": "Text",
+    "tool_crop": "Crop region",
+    "cropHint": "Drag over part of a PDF page to copy it",
+    "cropReady": "Region copied: paste it on any page",
     "shapeKind": "Kind of shape",
     "shape_line": "Line",
     "shape_arrow": "Arrow",
@@ -294,6 +297,7 @@
     "lassoShape": "Switch selection shape",
     "shape": "Shapes",
     "text": "Text",
+    "crop": "Crop region",
     "finishSpline": "Finish polygon or curve",
     "splineBack": "Remove the last anchor",
     "splineNudge": "Nudge the last anchor"
