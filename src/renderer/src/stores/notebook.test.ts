@@ -11,7 +11,7 @@ vi.mock('@/lib/thumbnail', () => ({
 }))
 
 function handle(path: string | null, board: Board = createEmptyBoard()): NotebookHandle {
-  return { id: 'n1', path, board, sources: {} }
+  return { id: 'n1', path, board, sources: {}, assets: {} }
 }
 
 function blankPage(id: string): Board['pages'][number] {

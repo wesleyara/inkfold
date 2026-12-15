@@ -28,6 +28,8 @@ interface Session {
   path: string | null
   /** Whole source PDFs: the file only gets the used pages, but undo can bring others back. */
   sources: Map<string, Uint8Array>
+  /** Picture bytes by hash: undo can bring back an image whose asset was unused for a while. */
+  assets: Map<string, Uint8Array>
   compacted: CompactionCache
   /** Saves of one notebook run one after the other, in call order. */
   queue: Promise<unknown>
@@ -51,10 +53,21 @@ export function createNotebookService(deps: NotebookServiceDeps = {}) {
   const sessions = new Map<string, Session>()
   const write = deps.writeFile ?? ((path, data) => writeFileAtomic(path, data))
 
-  function register(path: string | null, board: Board, sources: Map<string, Uint8Array>) {
+  function register(
+    path: string | null,
+    board: Board,
+    sources: Map<string, Uint8Array>,
+    assets: Map<string, Uint8Array> = new Map(),
+  ) {
     const id = randomUUID()
-    sessions.set(id, { path, sources, compacted: new Map(), queue: Promise.resolve() })
-    const handle: NotebookHandle = { id, path, board, sources: Object.fromEntries(sources) }
+    sessions.set(id, { path, sources, assets, compacted: new Map(), queue: Promise.resolve() })
+    const handle: NotebookHandle = {
+      id,
+      path,
+      board,
+      sources: Object.fromEntries(sources),
+      assets: Object.fromEntries(assets),
+    }
     return handle
   }
 
@@ -65,9 +78,9 @@ export function createNotebookService(deps: NotebookServiceDeps = {}) {
 
     async open(path: string): Promise<OpenNotebookResult> {
       try {
-        const { board, sources } = decodeNotebook(new Uint8Array(await readFile(path)))
+        const { board, sources, assets } = decodeNotebook(new Uint8Array(await readFile(path)))
         await deps.onUsed?.(path)
-        return { ok: true, notebook: register(path, board, sources) }
+        return { ok: true, notebook: register(path, board, sources, assets) }
       } catch (error) {
         return { ok: false, error: readErrorCode(error), path }
       }
@@ -85,7 +98,12 @@ export function createNotebookService(deps: NotebookServiceDeps = {}) {
       const run = session.queue.then(async (): Promise<SaveNotebookResult> => {
         try {
           const board = parseBoard(rawBoard)
-          const contents = await compactSources(board, session.sources, session.compacted)
+          const contents = await compactSources(
+            board,
+            session.sources,
+            session.compacted,
+            session.assets,
+          )
           await write(path, encodeNotebook(contents))
           session.path = path
           await deps.onUsed?.(path)
@@ -121,6 +139,15 @@ export function createNotebookService(deps: NotebookServiceDeps = {}) {
 
     close(id: string): void {
       sessions.delete(id)
+    },
+
+    /** Copies picture bytes into a session and returns their SHA-256 hash (one copy per hash). */
+    addAsset(id: string, bytes: Uint8Array): string {
+      const session = sessions.get(id)
+      if (!session) throw new Error(`Unknown notebook ${id}`)
+      const hash = sha256(bytes)
+      if (!session.assets.has(hash)) session.assets.set(hash, new Uint8Array(bytes))
+      return hash
     },
 
     /**

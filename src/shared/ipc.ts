@@ -31,6 +31,8 @@ export interface NotebookHandle {
   board: Board
   /** Source PDF bytes keyed by SHA-256 hash. */
   sources: Record<string, Uint8Array>
+  /** Picture bytes keyed by SHA-256 hash (only the ones the board's images use). */
+  assets: Record<string, Uint8Array>
 }
 
 export type OpenNotebookResult =
@@ -86,6 +88,12 @@ export interface IpcInvokeMap {
   'dialog:save-file': { args: [options?: SaveFileOptions]; result: string | null }
   /** Lets the user pick one or more PDFs; an empty list when cancelled. */
   'dialog:open-pdfs': { args: []; result: string[] }
+  /** Lets the user pick one or more pictures; an empty list when cancelled. */
+  'dialog:open-images': { args: []; result: string[] }
+  /** The picture on the system clipboard as PNG bytes, or `null` when there is none. */
+  'clipboard:read-image': { args: []; result: Uint8Array | null }
+  /** Empties the system clipboard (an in-app copy replaces what was there). */
+  'clipboard:clear': { args: []; result: void }
   'file:read': { args: [path: string]; result: Uint8Array }
   'file:write': { args: [path: string, data: Uint8Array]; result: void }
   'settings:get-locale': { args: []; result: LocaleInfo }
@@ -103,6 +111,8 @@ export interface IpcInvokeMap {
   'notebook:close': { args: [id: string]; result: void }
   /** Copies PDF bytes into an open notebook (dedup by hash) and returns their SHA-256 hash. */
   'notebook:add-source': { args: [id: string, bytes: Uint8Array]; result: string }
+  /** Copies picture bytes into an open notebook (dedup by hash) and returns their SHA-256 hash. */
+  'notebook:add-asset': { args: [id: string, bytes: Uint8Array]; result: string }
   'recents:list': { args: []; result: RecentNotebook[] }
   'recents:remove': { args: [path: string]; result: void }
   'recents:set-thumbnail': { args: [path: string, dataUrl: string]; result: void }
@@ -124,6 +134,9 @@ export const IPC_CHANNELS = [
   'dialog:open-file',
   'dialog:save-file',
   'dialog:open-pdfs',
+  'dialog:open-images',
+  'clipboard:read-image',
+  'clipboard:clear',
   'file:read',
   'file:write',
   'settings:get-locale',
@@ -135,6 +148,7 @@ export const IPC_CHANNELS = [
   'notebook:save',
   'notebook:close',
   'notebook:add-source',
+  'notebook:add-asset',
   'recents:list',
   'recents:remove',
   'recents:set-thumbnail',
@@ -156,6 +170,9 @@ export interface InkfoldApi {
   openFileDialog(options?: OpenFileOptions): Promise<string | null>
   saveFileDialog(options?: SaveFileOptions): Promise<string | null>
   openPdfsDialog(): Promise<string[]>
+  openImagesDialog(): Promise<string[]>
+  readClipboardImage(): Promise<Uint8Array | null>
+  clearClipboard(): Promise<void>
   readFile(path: string): Promise<Uint8Array>
   writeFile(path: string, data: Uint8Array): Promise<void>
   getLocaleInfo(): Promise<LocaleInfo>
@@ -171,6 +188,7 @@ export interface InkfoldApi {
   ): Promise<SaveNotebookResult | null>
   closeNotebook(id: string): Promise<void>
   addNotebookSource(id: string, bytes: Uint8Array): Promise<string>
+  addNotebookAsset(id: string, bytes: Uint8Array): Promise<string>
   listRecents(): Promise<RecentNotebook[]>
   removeRecent(path: string): Promise<void>
   setRecentThumbnail(path: string, dataUrl: string): Promise<void>

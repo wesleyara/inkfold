@@ -13,7 +13,7 @@ import type {
   NotebookPage,
   NotebookSource,
 } from '@shared/notebook'
-import { sha256, type NotebookContents } from './notebook-archive'
+import { sha256, usedAssets, type NotebookContents } from './notebook-archive'
 
 interface CompactedPdf {
   hash: string
@@ -107,6 +107,7 @@ export async function compactSources(
   board: Board,
   sources: ReadonlyMap<string, Uint8Array>,
   cache: CompactionCache = new Map(),
+  assets: ReadonlyMap<string, Uint8Array> = new Map(),
 ): Promise<NotebookContents> {
   const written: NotebookSource[] = []
   const bytesByHash = new Map<string, Uint8Array>()
@@ -164,5 +165,17 @@ export async function compactSources(
     }
   })
 
-  return { board: { ...board, sources: written, pages, objects }, sources: bytesByHash }
+  // Only the pictures some image object uses are written.
+  const usedBytes = new Map<string, Uint8Array>()
+  for (const hash of usedAssets(board)) {
+    const bytes = assets.get(hash)
+    if (!bytes) throw new Error(`Missing bytes for asset ${hash}`)
+    usedBytes.set(hash, bytes)
+  }
+
+  return {
+    board: { ...board, sources: written, pages, objects },
+    sources: bytesByHash,
+    assets: usedBytes,
+  }
 }

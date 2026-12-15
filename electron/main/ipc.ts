@@ -65,6 +65,27 @@ export function registerIpcHandlers({ onCloseReply, takeOpenRequest }: IpcHandle
     return result.canceled ? [] : result.filePaths
   })
 
+  handle('dialog:open-images', async () => {
+    const win = parent()
+    const params = {
+      filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'svg'] }],
+      properties: ['openFile' as const, 'multiSelections' as const],
+    }
+    const result = win
+      ? await dialog.showOpenDialog(win, params)
+      : await dialog.showOpenDialog(params)
+    return result.canceled ? [] : result.filePaths
+  })
+
+  handle('clipboard:read-image', async () => {
+    for (const item of await clipboard.read()) {
+      const type = item.types.find((t) => /^image\/(png|jpeg|webp|svg\+xml)$/.test(t))
+      if (type) return new Uint8Array(await ((await item.getType(type)) as Blob).arrayBuffer())
+    }
+    return null
+  })
+  handle('clipboard:clear', () => clipboard.clear())
+
   handle('file:read', async (path) => new Uint8Array(await readFile(path)))
   handle('file:write', async (path, data) => {
     await writeFileAtomic(path, data)
@@ -119,6 +140,7 @@ export function registerIpcHandlers({ onCloseReply, takeOpenRequest }: IpcHandle
 
   handle('notebook:close', (id) => notebooks.close(id))
   handle('notebook:add-source', (id, bytes) => notebooks.addSource(id, bytes))
+  handle('notebook:add-asset', (id, bytes) => notebooks.addAsset(id, bytes))
 
   handle('recents:list', () => recents.list())
   handle('recents:remove', (path) => recents.remove(path))

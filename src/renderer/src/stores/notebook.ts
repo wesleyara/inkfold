@@ -12,6 +12,7 @@ import {
   notebookName,
   type BlankPage,
   type Board,
+  type ImageObject,
   type NotebookErrorCode,
   type NotebookObject,
   type NotebookPage,
@@ -20,6 +21,7 @@ import {
 } from '@shared/notebook'
 import { replaceStrokes } from '@shared/ink'
 import { reorderObjects, type LayerMove } from '@shared/layers'
+import { MAX_IMAGE_BYTES, placeImage } from '@shared/image'
 import { newMarkdown, pageBlockBox } from '@shared/markdown-block'
 import type { PageSize, PageTemplate } from '@shared/page-template'
 import {
@@ -34,6 +36,7 @@ import {
 import { usePreferencesStore } from './preferences'
 import { createDebounced } from '@/lib/debounce'
 import { History } from '@/lib/history'
+import { assetBytes, inspectPicture, registerAsset } from '@/lib/image-assets'
 import { addPdfPages, type InsertPosition, type PdfPageSelection } from '@/lib/import-pages'
 import * as pageOps from '@/lib/page-operations'
 import { readPdfPageSize } from '@/lib/pdf'
@@ -58,6 +61,7 @@ type NotebookApi = Pick<
   | 'closeNotebook'
   | 'setRecentThumbnail'
   | 'addNotebookSource'
+  | 'addNotebookAsset'
 >
 
 const api = (): NotebookApi => window.api
@@ -90,6 +94,8 @@ export const useNotebookStore = defineStore('notebook', () => {
   const path = ref<string | null>(null)
   const board = ref<Board | null>(null)
   const sources = shallowRef<Record<string, Uint8Array>>({})
+  /** Picture bytes by hash, kept for undo and for copying them to another notebook. */
+  const assets = shallowRef<Record<string, Uint8Array>>({})
   const saveState = ref<SaveState>('saved')
   const saveError = ref<string | null>(null)
   const openError = ref<OpenError | null>(null)
@@ -132,6 +138,8 @@ export const useNotebookStore = defineStore('notebook', () => {
     id.value = handle.id
     path.value = handle.path
     sources.value = handle.sources
+    assets.value = handle.assets ?? {}
+    for (const [hash, bytes] of Object.entries(assets.value)) registerAsset(hash, bytes)
     // Objects are replaced, never mutated: raw ones keep the deep watcher off every stroke point.
     handle.board.objects = handle.board.objects.map((object) => markRaw(object))
     board.value = handle.board
@@ -153,6 +161,7 @@ export const useNotebookStore = defineStore('notebook', () => {
     path.value = null
     board.value = null
     sources.value = {}
+    assets.value = {}
     loading = false
     selection.value = []
     history.clear()
@@ -487,6 +496,64 @@ export const useNotebookStore = defineStore('notebook', () => {
     })
   }
 
+  const currentPage = (): NotebookPage | undefined => board.value?.pages[currentPageIndex.value]
+
+  /** Makes sure the session of this notebook holds the picture with this hash. */
+  async function ensureAsset(hash: string): Promise<boolean> {
+    if (!id.value) return false
+    if (assets.value[hash]) return true
+    const bytes = assetBytes(hash)
+    if (!bytes) return false
+    const stored = await api().addNotebookAsset(id.value, bytes)
+    if (stored !== hash) return false
+    assets.value = { ...assets.value, [hash]: bytes }
+    return true
+  }
+
+  /**
+   * Puts pictures on a page (the current one by default), centered and shrunk to fit, as one undo
+   * step. Bytes that are not a supported picture, or are too big, are skipped. Returns the new
+   * objects (empty if none could be added) and how many inputs were skipped.
+   */
+  async function insertImages(
+    files: readonly Uint8Array[],
+    pageId?: string,
+  ): Promise<{ added: ImageObject[]; skipped: number }> {
+    const notebookId = id.value
+    const page = board.value?.pages.find((p) => p.id === pageId) ?? currentPage()
+    const size = page ? await pageSize(page) : null
+    if (!notebookId || !page || !size) return { added: [], skipped: files.length }
+    const added: ImageObject[] = []
+    let skipped = 0
+    for (const bytes of files) {
+      const info = bytes.byteLength <= MAX_IMAGE_BYTES ? await inspectPicture(bytes) : null
+      if (!info) {
+        skipped += 1
+        continue
+      }
+      const hash = await api().addNotebookAsset(notebookId, bytes)
+      if (id.value !== notebookId) return { added: [], skipped: files.length }
+      registerAsset(hash, bytes)
+      assets.value = { ...assets.value, [hash]: bytes }
+      // Several pictures at once step aside, so none hides another.
+      const box = placeImage([info.width, info.height], size)
+      const step = added.length * 16
+      added.push({
+        id: crypto.randomUUID(),
+        type: 'image',
+        page: page.id,
+        asset: hash,
+        mime: info.mime,
+        x: Math.min(box.x + step, Math.max(size[0] - box.width, 0)),
+        y: Math.min(box.y + step, Math.max(size[1] - box.height, 0)),
+        width: box.width,
+        height: box.height,
+      })
+    }
+    if (added.length > 0) addStrokes('Insert image', added)
+    return { added, skipped }
+  }
+
   /** Unrotated size of a page in points, or `null` if it cannot be known. */
   async function pageSize(page: NotebookPage): Promise<PageSize | null> {
     if (page.type === 'blank') return [...page.size]
@@ -631,6 +698,7 @@ export const useNotebookStore = defineStore('notebook', () => {
     path,
     board,
     sources,
+    assets,
     saveState,
     saveError,
     openError,
@@ -654,6 +722,8 @@ export const useNotebookStore = defineStore('notebook', () => {
     save,
     close,
     importPdfPages,
+    insertImages,
+    ensureAsset,
     addStroke,
     eraseStrokes,
     editStrokes,

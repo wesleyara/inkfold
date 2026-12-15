@@ -39,17 +39,20 @@ import {
   type PDFRef,
 } from 'pdf-lib'
 import { cropEmbedBox, cropMatrix } from './crop'
+import { imageDrawer, type ImageRasterizer } from './image-export'
 import { markdownDrawer, type MarkdownRenderer } from './markdown-export'
 import { highlighterBlend, outlinePath, strokeOutline, type Point } from './ink'
 import { shapePath } from './marks'
 import {
   isCrop,
+  isImage,
   isMark,
   isMarkdown,
   isStroke,
   type BlankPage,
   type Board,
   type CropObject,
+  type ImageObject,
   type MarkdownObject,
   type MarkObject,
   type NotebookPage,
@@ -84,6 +87,10 @@ export interface ExportInput {
   signal?: AbortSignal
   /** Draws Markdown blocks; without it they are left out. */
   markdown?: MarkdownRenderer
+  /** Picture bytes keyed by SHA-256 hash, for the board's image objects. */
+  assets?: Record<string, Uint8Array>
+  /** Turns WebP and SVG pictures into PNG; without it they fail the export. */
+  rasterize?: ImageRasterizer
 }
 
 /**
@@ -515,6 +522,7 @@ export async function exportPdf(input: ExportInput): Promise<Uint8Array> {
   const marks = new Map<string, MarkObject[]>()
   const crops = new Map<string, CropObject[]>()
   const blocks = new Map<string, MarkdownObject[]>()
+  const pictures = new Map<string, ImageObject[]>()
   const add = <T>(map: Map<string, T[]>, page: string, item: T): void => {
     const list = map.get(page)
     if (list) list.push(item)
@@ -522,6 +530,8 @@ export async function exportPdf(input: ExportInput): Promise<Uint8Array> {
   }
   // A crop is part of what the page shows, not an annotation: it is exported either way.
   for (const object of board.objects) if (isCrop(object)) add(crops, object.page, object)
+  // Pictures too: they are content, and they share the layer under the ink with crops.
+  for (const object of board.objects) if (isImage(object)) add(pictures, object.page, object)
   // So is a Markdown block: it is the page's content when the page is a Markdown page.
   if (input.markdown) {
     for (const object of board.objects) if (isMarkdown(object)) add(blocks, object.page, object)
@@ -541,6 +551,7 @@ export async function exportPdf(input: ExportInput): Promise<Uint8Array> {
   const copied = await copySourcePages(target, pages, input)
   const drawTemplate = templateDrawer(target)
   const drawCrops = cropDrawer(target, input)
+  const drawImages = imageDrawer(target, input.assets ?? {}, input.rasterize)
   const drawBlocks = input.markdown ? markdownDrawer(target, input.markdown) : null
 
   for (const [index, page] of pages.entries()) {
@@ -549,12 +560,14 @@ export async function exportPdf(input: ExportInput): Promise<Uint8Array> {
     const extras = marks.get(page.id)
     const pasted = crops.get(page.id)
     const written = blocks.get(page.id)
+    const placed = pictures.get(page.id)
     if (page.type === 'blank') {
       const added = target.addPage([...page.size])
       await drawTemplate(added, page)
       const [width, height] = page.size
       const box = { x0: 0, y0: 0, x1: width, y1: height }
       if (pasted) await drawCrops(added, pasted, inkMatrix(box, 0))
+      if (placed) await drawImages(added, placed, inkMatrix(box, 0))
       if (written && drawBlocks) await drawBlocks(added, written, inkMatrix(box, 0))
       if (ink) drawInkOnPdfPage(added, ink, inkMatrix(box, 0), page.background)
       if (extras) await drawMarksOnPdfPage(added, extras, inkMatrix(box, 0), fonts)
@@ -563,12 +576,13 @@ export async function exportPdf(input: ExportInput): Promise<Uint8Array> {
       if (!output) throw new ExportError('source')
       target.addPage(output)
       const rotate = rightAngle(output.getRotation().angle)
-      if (ink || extras || pasted || written) {
+      if (ink || extras || pasted || written || placed) {
         const box = visibleBox(output.getMediaBox(), output.getCropBox())
         const unit = Number(output.node.lookup(PDFName.of('UserUnit'))?.toString() ?? 1) || 1
         const matrix = inkMatrix(box, rotate, unit)
         detachContents(output)
         if (pasted) await drawCrops(output, pasted, matrix)
+        if (placed) await drawImages(output, placed, matrix)
         if (written && drawBlocks) await drawBlocks(output, written, matrix)
         if (ink) drawInkOnPdfPage(output, ink, matrix)
         if (extras) await drawMarksOnPdfPage(output, extras, matrix, fonts)

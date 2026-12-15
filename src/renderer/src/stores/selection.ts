@@ -12,9 +12,12 @@ import {
   type PageFrame,
   type Selectable,
 } from '@shared/lasso'
+import { rotateImage } from '@shared/image'
 import {
   isCrop,
+  isImage,
   isMarkdown,
+  type ImageObject,
   type CropObject,
   type MarkdownObject,
   isMark,
@@ -57,7 +60,7 @@ export const useSelectionStore = defineStore('selection', () => {
     if (ids.value.size === 0) return []
     return (notebook.board?.objects ?? []).filter(
       (o): o is Selectable =>
-        (isStroke(o) || isMark(o) || isCrop(o) || isMarkdown(o)) &&
+        (isStroke(o) || isMark(o) || isCrop(o) || isMarkdown(o) || isImage(o)) &&
         o.page === pageId.value &&
         ids.value.has(o.id),
     )
@@ -125,6 +128,9 @@ export const useSelectionStore = defineStore('selection', () => {
     const page = notebook.board?.pages.find((p) => p.id === pageId.value)
     if (!page || !hasSelection.value) return
     clipboard.value = { objects: objects.value, page, sources: sourceHashes() }
+    // An in-app copy replaces what the system clipboard held, so a picture copied earlier does not
+    // win over this copy when pasting.
+    void window.api?.clearClipboard?.()
     // The original is already there: the first paste on its page must not cover it.
     pasted.clear()
     pasted.set(page.id, 1)
@@ -141,6 +147,47 @@ export const useSelectionStore = defineStore('selection', () => {
     // step aside keeps it from hiding what it came from.
     pasted.clear()
     pasted.set(page.id, 1)
+  }
+
+  /** The selected pictures. */
+  const images = computed(() => objects.value.filter((o): o is ImageObject => isImage(o)))
+
+  /** Turns the selected pictures a quarter turn around their centers, as one undo step. */
+  function rotateImages(delta: 90 | -90): void {
+    if (images.value.length === 0) return
+    const turned = images.value.map((image) => rotateImage(image, delta))
+    notebook.editStrokes('Rotate image', new Map(turned.map((next) => [next.id, [next]])))
+  }
+
+  /**
+   * Puts pictures (file bytes) on the current page and selects them with the lasso. Returns how
+   * many could not be used (not a supported picture, or too big).
+   */
+  async function insertImages(files: readonly Uint8Array[]): Promise<number> {
+    const { added, skipped } = await notebook.insertImages(files)
+    if (added.length > 0) {
+      ink.tool = 'lasso'
+      select(
+        added[0]!.page,
+        added.map((image) => image.id),
+      )
+    }
+    return skipped
+  }
+
+  /**
+   * Mod+V: a picture on the system clipboard goes on the page; otherwise what was copied inside
+   * the app is pasted. Returns whether anything was pasted.
+   */
+  async function pasteAny(): Promise<boolean> {
+    const bytes = await window.api.readClipboardImage().catch(() => null)
+    if (bytes) {
+      const skipped = await insertImages([bytes])
+      if (skipped === 0) return true
+    }
+    if (!canPaste.value) return false
+    await paste()
+    return true
   }
 
   function cut(): void {
@@ -171,11 +218,17 @@ export const useSelectionStore = defineStore('selection', () => {
       (o) =>
         !isCrop(o) || (here.has(o.source) && here.get(o.source) === content.sources.get(o.source)),
     )
-    if (pastable.length === 0) return
+    // A picture needs its bytes in this notebook's session (they may come from another notebook).
+    const withAssets = await Promise.all(
+      pastable.map(async (o) => (!isImage(o) || (await notebook.ensureAsset(o.asset)) ? o : null)),
+    )
+    if (notebook.id !== notebookId) return
+    const ready = withAssets.filter((o): o is Selectable => o !== null)
+    if (ready.length === 0) return
     const times = pasted.get(target.id) ?? 0
     pasted.set(target.id, times + 1)
     const added = placeObjects(
-      pastable,
+      ready,
       source,
       { size, rotation: target.rotation },
       times * PASTE_OFFSET,
@@ -214,5 +267,9 @@ export const useSelectionStore = defineStore('selection', () => {
     copyCrop,
     cut,
     paste,
+    pasteAny,
+    images,
+    rotateImages,
+    insertImages,
   }
 })
