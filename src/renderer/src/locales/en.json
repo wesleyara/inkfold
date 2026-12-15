@@ -208,7 +208,23 @@
     "selectionColor": "Selection color",
     "copy": "Copy selection",
     "paste": "Paste",
-    "deleteSelection": "Delete selection"
+    "deleteSelection": "Delete selection",
+    "tool_shape": "Shapes",
+    "tool_text": "Text",
+    "shapeKind": "Kind of shape",
+    "shape_line": "Line",
+    "shape_arrow": "Arrow",
+    "shape_rect": "Rectangle",
+    "shape_ellipse": "Ellipse",
+    "shape_axes": "Coordinate axes",
+    "shape_polygon": "Polygon",
+    "shape_curve": "Smooth curve",
+    "textFont": "Font",
+    "font_sans": "Sans serif",
+    "font_serif": "Serif",
+    "font_mono": "Monospace",
+    "textSize": "Text size",
+    "textEditor": "Text box"
   },
   "preferences": {
     "title": "Preferences",
@@ -275,7 +291,12 @@
     "deleteSelection": "Delete selected ink",
     "deselect": "Clear the selection",
     "lasso": "Lasso",
-    "lassoShape": "Switch selection shape"
+    "lassoShape": "Switch selection shape",
+    "shape": "Shapes",
+    "text": "Text",
+    "finishSpline": "Finish polygon or curve",
+    "splineBack": "Remove the last anchor",
+    "splineNudge": "Nudge the last anchor"
   },
   "pen": {
     "myPen": "My pen",

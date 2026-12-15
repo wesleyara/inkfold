@@ -460,20 +460,20 @@ export const useNotebookStore = defineStore('notebook', () => {
    */
   function editStrokes(
     label: string,
-    replaced: ReadonlyMap<string, readonly StrokeObject[]>,
+    replaced: ReadonlyMap<string, readonly NotebookObject[]>,
   ): void {
     if (replaced.size === 0) return
     record(label, (current) => {
-      for (const strokes of replaced.values()) strokes.forEach((stroke) => markRaw(stroke))
+      for (const objects of replaced.values()) objects.forEach((object) => markRaw(object))
       current.objects = replaceStrokes(current.objects, replaced)
     })
   }
 
   /** Adds several strokes on top of the others, as one undo entry. */
-  function addStrokes(label: string, strokes: readonly StrokeObject[]): void {
-    if (strokes.length === 0) return
+  function addStrokes(label: string, objects: readonly NotebookObject[]): void {
+    if (objects.length === 0) return
     record(label, (current) => {
-      current.objects = [...current.objects, ...strokes.map((stroke) => markRaw(stroke))]
+      current.objects = [...current.objects, ...objects.map((object) => markRaw(object))]
     })
   }
 

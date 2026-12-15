@@ -28,7 +28,7 @@ import {
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { buttonBit, isClickAction, isPress, resolvePress, type PressAction } from '@shared/input'
-import type { StrokeObject } from '@shared/notebook'
+import type { MarkObject, StrokeObject } from '@shared/notebook'
 import {
   Button,
   DropdownMenu,
@@ -59,17 +59,20 @@ import { useInkStore } from '@/stores/ink'
 import { useNotebookStore } from '@/stores/notebook'
 import { usePreferencesStore } from '@/stores/preferences'
 import { useViewerStore, type ViewMode, type ZoomMode } from '@/stores/viewer'
-import InkLayer from './InkLayer.vue'
+import { useTextEditStore } from '@/stores/textEdit'
+import InkLayer, { type InkPreview } from './InkLayer.vue'
 import InkToolbar from './InkToolbar.vue'
 import PageCanvas from './PageCanvas.vue'
 import SelectionOverlay from './SelectionOverlay.vue'
+import TextEditor from './TextEditor.vue'
 
 const { t } = useI18n()
 const notebook = useNotebookStore()
 const viewer = useViewerStore()
 const ink = useInkStore()
 const preferences = usePreferencesStore()
-const { renderer, sizes, strokesByPage } = useViewerContext()
+const { renderer, sizes, strokesByPage, marksByPage } = useViewerContext()
+const textEdit = useTextEditStore()
 
 const scroller = ref<HTMLElement | null>(null)
 const viewport = reactive({ width: 0, height: 0, scrollTop: 0, scrollLeft: 0 })
@@ -108,11 +111,12 @@ const layout = computed<ViewerLayout>(() =>
 )
 
 const NO_STROKES: StrokeObject[] = []
+const NO_MARKS: MarkObject[] = []
 /** The page being erased or rearranged, as it would look if the gesture ended now. */
-const erasing = shallowRef<{ page: string; strokes: StrokeObject[] } | null>(null)
+const erasing = shallowRef<({ page: string } & InkPreview) | null>(null)
 
-function preview(page: string, strokes: StrokeObject[] | null): void {
-  erasing.value = strokes ? { page, strokes } : null
+function preview(page: string, ink: InkPreview | null): void {
+  erasing.value = ink ? { page, ...ink } : null
 }
 
 /** Mounted pages: the visible ones plus one screen above and below. */
@@ -127,8 +131,13 @@ const mounted = computed(() => {
     const index = laidOut.value[rect.index]!
     const page = pages.value[index]!
     const strokes = strokesByPage.value.get(page.id) ?? NO_STROKES
-    const shown = erasing.value?.page === page.id ? erasing.value.strokes : strokes
-    return { rect, index, page, strokes, shown, size: renderer.baseSize(page) }
+    const marks = marksByPage.value.get(page.id) ?? NO_MARKS
+    const gesture = erasing.value?.page === page.id ? erasing.value : null
+    const shown = gesture ? gesture.strokes : strokes
+    // The text being typed is drawn by its editor, not twice.
+    const editing = textEdit.draft?.page === page.id ? textEdit.draft.id : null
+    const shownMarks = (gesture ? gesture.marks : marks).filter((m) => m.id !== editing)
+    return { rect, index, page, strokes, marks, shown, shownMarks, size: renderer.baseSize(page) }
   })
 })
 
@@ -596,12 +605,14 @@ defineExpose({ zoomTo, goToPage })
             :width="item.rect.width"
             :height="item.rect.height"
             :strokes="item.shown"
+            :marks="item.shownMarks"
           />
           <!-- Objects layer: shapes, text and other objects (objects cards). -->
           <div class="viewer__layer" aria-hidden="true" />
           <InkLayer
             :page="item.page"
             :strokes="item.strokes"
+            :marks="item.marks"
             :size="item.size"
             :width="item.rect.width"
             :height="item.rect.height"
@@ -611,6 +622,13 @@ defineExpose({ zoomTo, goToPage })
           <SelectionOverlay
             :page="item.page"
             :strokes="item.shown"
+            :marks="item.shownMarks"
+            :size="item.size"
+            :width="item.rect.width"
+            :height="item.rect.height"
+          />
+          <TextEditor
+            :page="item.page"
             :size="item.size"
             :width="item.rect.width"
             :height="item.rect.height"

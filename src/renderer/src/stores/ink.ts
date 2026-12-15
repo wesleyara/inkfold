@@ -7,6 +7,8 @@ import { defineStore } from 'pinia'
 import { reactive, ref, watch } from 'vue'
 import type { EraserMode, InkTool } from '@shared/ink'
 import type { Tool } from '@shared/input'
+import { SHAPE_KINDS, TEXT_FONTS, type ShapeKind, type TextFont } from '@shared/notebook'
+import { TEXT_SIZES } from '@shared/text'
 
 /** `hand` drags the page around instead of drawing. */
 export type { Tool }
@@ -19,6 +21,33 @@ export interface InkSettings {
   /** In page points. */
   width: number
 }
+
+/** How shapes are drawn: color and line width, in page points. */
+export interface ShapeSettings {
+  color: string
+  width: number
+}
+
+/** How new text boxes look. */
+export interface TextSettings {
+  font: TextFont
+  /** In page points. */
+  size: number
+  color: string
+}
+
+export const SHAPE_WIDTHS: WidthRange = {
+  min: 0.4,
+  max: 12,
+  step: 0.1,
+  presets: [
+    { id: 'fine', width: 1.2 },
+    { id: 'medium', width: 2.4 },
+    { id: 'bold', width: 5 },
+  ],
+}
+
+export const TEXT_SIZE_PRESETS = [10, 12, 14, 18, 24, 36] as const
 
 export const INK_COLORS: Record<InkTool, readonly { id: string; color: string }[]> = {
   pen: [
@@ -65,6 +94,9 @@ export interface InkPreferences {
   /** Eraser diameter in page points. */
   eraserSize: number
   lassoMode: LassoMode
+  shape: ShapeKind
+  shapeStyle: ShapeSettings
+  textStyle: TextSettings
   /** Whether the pen's pressure changes the line width. */
   pressure: boolean
 }
@@ -78,6 +110,9 @@ export const DEFAULT_INK_PREFERENCES: InkPreferences = {
   eraserMode: 'area',
   eraserSize: 16,
   lassoMode: 'free',
+  shape: 'line',
+  shapeStyle: { color: '#1d2330', width: 2.4 },
+  textStyle: { font: 'sans', size: 14, color: '#1d2330' },
   pressure: true,
 }
 
@@ -92,6 +127,9 @@ export function parseInkPreferences(raw: unknown): InkPreferences {
     typeof value === 'number' && Number.isFinite(value)
       ? Math.min(Math.max(value, range.min), range.max)
       : fallback
+  const color = (value: unknown, fallback: string): string =>
+    typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : fallback
+  const textStyle = isObject(o['textStyle']) ? o['textStyle'] : {}
   const settings = (value: unknown, tool: InkTool): InkSettings => {
     const s = isObject(value) ? value : {}
     return {
@@ -109,6 +147,8 @@ export function parseInkPreferences(raw: unknown): InkPreferences {
       tool === 'highlighter' ||
       tool === 'eraser' ||
       tool === 'lasso' ||
+      tool === 'shape' ||
+      tool === 'text' ||
       tool === 'hand'
         ? tool
         : d.tool,
@@ -119,6 +159,22 @@ export function parseInkPreferences(raw: unknown): InkPreferences {
     eraserSize: width(o['eraserSize'], WIDTHS.eraser, d.eraserSize),
     lassoMode:
       o['lassoMode'] === 'rect' || o['lassoMode'] === 'free' ? o['lassoMode'] : d.lassoMode,
+    shape: SHAPE_KINDS.includes(o['shape'] as ShapeKind) ? (o['shape'] as ShapeKind) : d.shape,
+    shapeStyle: {
+      color: color(isObject(o['shapeStyle']) ? o['shapeStyle']['color'] : null, d.shapeStyle.color),
+      width: width(
+        isObject(o['shapeStyle']) ? o['shapeStyle']['width'] : null,
+        SHAPE_WIDTHS,
+        d.shapeStyle.width,
+      ),
+    },
+    textStyle: {
+      font: TEXT_FONTS.includes(textStyle['font'] as TextFont)
+        ? (textStyle['font'] as TextFont)
+        : d.textStyle.font,
+      size: width(textStyle['size'], { ...SHAPE_WIDTHS, ...TEXT_SIZES, step: 1 }, d.textStyle.size),
+      color: color(textStyle['color'], d.textStyle.color),
+    },
     pressure: typeof o['pressure'] === 'boolean' ? o['pressure'] : d.pressure,
   }
 }
@@ -140,23 +196,43 @@ export const useInkStore = defineStore('ink', () => {
   const eraserSize = ref(saved.eraserSize)
   const pressure = ref(saved.pressure)
   const lassoMode = ref<LassoMode>(saved.lassoMode)
+  const shape = ref<ShapeKind>(saved.shape)
+  const shapeStyle = reactive(saved.shapeStyle)
+  const textStyle = reactive(saved.textStyle)
 
-  watch([tool, pen, highlighter, eraserMode, eraserSize, pressure, lassoMode], () => {
-    const prefs: InkPreferences = {
-      tool: tool.value,
-      pen: { ...pen },
-      highlighter: { ...highlighter },
-      eraserMode: eraserMode.value,
-      eraserSize: eraserSize.value,
-      pressure: pressure.value,
-      lassoMode: lassoMode.value,
-    }
-    try {
-      localStorage.setItem(INK_STORAGE_KEY, JSON.stringify(prefs))
-    } catch {
-      // Storage full or unavailable: the preference just does not survive a restart.
-    }
-  })
+  watch(
+    [
+      tool,
+      pen,
+      highlighter,
+      eraserMode,
+      eraserSize,
+      pressure,
+      lassoMode,
+      shape,
+      shapeStyle,
+      textStyle,
+    ],
+    () => {
+      const prefs: InkPreferences = {
+        tool: tool.value,
+        pen: { ...pen },
+        highlighter: { ...highlighter },
+        eraserMode: eraserMode.value,
+        eraserSize: eraserSize.value,
+        pressure: pressure.value,
+        lassoMode: lassoMode.value,
+        shape: shape.value,
+        shapeStyle: { ...shapeStyle },
+        textStyle: { ...textStyle },
+      }
+      try {
+        localStorage.setItem(INK_STORAGE_KEY, JSON.stringify(prefs))
+      } catch {
+        // Storage full or unavailable: the preference just does not survive a restart.
+      }
+    },
+  )
 
   /** The last tool that draws, to go back to from the eraser. */
   let lastInkTool: InkTool = 'pen'
@@ -193,6 +269,9 @@ export const useInkStore = defineStore('ink', () => {
     eraserSize,
     pressure,
     lassoMode,
+    shape,
+    shapeStyle,
+    textStyle,
     toggleLassoMode,
     toggleEraser,
     toggleEraserMode,

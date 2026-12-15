@@ -2,6 +2,12 @@ import { describe, expect, it } from 'vitest'
 import type { Point } from './ink'
 import {
   handlePoint,
+  objectAt,
+  objectsBounds,
+  objectsInPolygon,
+  placeObjects,
+  recolorObject,
+  transformObjects,
   moveBounds,
   placeStrokes,
   pointInPolygon,
@@ -14,7 +20,7 @@ import {
   strokesInPolygon,
   transformStrokes,
 } from './lasso'
-import type { StrokeObject } from './notebook'
+import type { ShapeObject, StrokeObject, TextObject } from './notebook'
 
 const stroke = (id: string, points: [number, number][], extra = {}): StrokeObject => ({
   id,
@@ -208,5 +214,84 @@ describe('changing strokes', () => {
     const box = strokeBounds(placeStrokes([s], frame, small))!
     expect(box.x).toBeGreaterThanOrEqual(-0.1)
     expect(box.x + box.width).toBeLessThanOrEqual(15.1)
+  })
+})
+
+describe('any selectable object', () => {
+  const line: ShapeObject = {
+    id: 'line',
+    type: 'shape',
+    page: 'p',
+    shape: 'line',
+    color: '#000000',
+    width: 2,
+    points: [
+      [10, 10],
+      [50, 10],
+    ],
+  }
+  const box: TextObject = {
+    id: 'text',
+    type: 'text',
+    page: 'p',
+    x: 60,
+    y: 60,
+    width: 80,
+    text: 'Hi',
+    font: 'sans',
+    size: 10,
+    color: '#112233',
+  }
+  const ink = stroke('ink', [
+    [20, 20],
+    [30, 30],
+  ])
+
+  it('takes the box around strokes, shapes and text together', () => {
+    const all = objectsBounds([ink, line, box])!
+    expect(all.x).toBeLessThanOrEqual(9)
+    expect(all.y).toBeLessThanOrEqual(9)
+    expect(all.x + all.width).toBeGreaterThanOrEqual(140)
+    expect(objectsBounds([])).toBeNull()
+  })
+
+  it('catches shapes and text with the lasso when most of them is inside', () => {
+    const around = rectPolygon([0, 0], [100, 100])
+    expect(objectsInPolygon([ink, line, box], around).map((o) => o.id)).toEqual(['ink', 'line'])
+    expect(objectsInPolygon([line, box], rectPolygon([0, 0], [200, 200])).map((o) => o.id)).toEqual(
+      ['line', 'text'],
+    )
+  })
+
+  it('taps the topmost object under the pointer', () => {
+    expect(objectAt([ink, line, box], [30, 10], 2)?.id).toBe('line')
+    expect(objectAt([ink, line, box], [100, 65], 2)?.id).toBe('text')
+    expect(objectAt([ink, line, box], [200, 200], 2)).toBeNull()
+  })
+
+  it('moves and resizes every kind with the same box mapping', () => {
+    const from = { x: 0, y: 0, width: 100, height: 100 }
+    const to = { x: 10, y: 10, width: 200, height: 200 }
+    const [a, b, c] = transformObjects([ink, line, box], from, to)
+    expect((a as StrokeObject).points[0]!.slice(0, 2)).toEqual([50, 50])
+    expect((b as ShapeObject).points[0]).toEqual([30, 30])
+    expect(c as TextObject).toMatchObject({ x: 130, y: 130, width: 160, size: 20 })
+  })
+
+  it('recolors a text or shape without touching transparency rules of strokes', () => {
+    expect(recolorObject(line, '#ff0000').color).toBe('#ff0000')
+    expect(recolorObject(box, '#00ff00').color).toBe('#00ff00')
+    const marker = stroke('m', [[1, 1]], { tool: 'highlighter', color: '#ffe0668c' })
+    expect(recolorObject(marker, '#00ff00').color).toBe('#00ff008c')
+  })
+
+  it('places shapes and text on another page, keeping them on it', () => {
+    const source = { size: [200, 100] as [number, number], rotation: 0 as const }
+    const [placed] = placeObjects([line], source, source, 12)
+    expect((placed as ShapeObject).points[0]).toEqual([22, 22])
+    const tall = { size: [100, 300] as [number, number], rotation: 0 as const }
+    const [fitted] = placeObjects([box], source, tall)
+    expect((fitted as TextObject).x).toBeGreaterThanOrEqual(0)
+    expect((fitted as TextObject).x + (fitted as TextObject).width).toBeLessThanOrEqual(100)
   })
 })

@@ -4,8 +4,8 @@
  * drawing surface under it (`InkLayer`) takes the pointer.
  */
 import { computed } from 'vue'
-import { FRAME_MARGIN, HANDLES, handleDirection, inflate, strokeBounds } from '@shared/lasso'
-import type { NotebookPage, StrokeObject } from '@shared/notebook'
+import { FRAME_MARGIN, HANDLES, handleDirection, inflate, objectsBounds } from '@shared/lasso'
+import type { MarkObject, NotebookPage, StrokeObject } from '@shared/notebook'
 import type { PageSize } from '@shared/page-template'
 import { fromPagePoint } from '@/lib/page-canvas'
 import { useSelectionStore } from '@/stores/selection'
@@ -14,6 +14,8 @@ const props = defineProps<{
   page: NotebookPage
   /** The page's strokes as shown, so the box follows them while they are dragged. */
   strokes: readonly StrokeObject[]
+  /** The page's shapes and text boxes as shown. */
+  marks: readonly MarkObject[]
   /** Unrotated size in points. */
   size: PageSize | null
   /** CSS size of the page box. */
@@ -25,7 +27,9 @@ const selection = useSelectionStore()
 
 const box = computed(() => {
   if (!props.size || selection.pageId !== props.page.id) return null
-  const bounds = strokeBounds(props.strokes.filter((s) => selection.ids.has(s.id)))
+  const bounds = objectsBounds(
+    [...props.strokes, ...props.marks].filter((s) => selection.ids.has(s.id)),
+  )
   if (!bounds) return null
   const corner = (x: number, y: number): [number, number] =>
     fromPagePoint([x, y], props.size!, props.page.rotation, props.width, props.height)

@@ -8,7 +8,7 @@
  * What each input does comes from the preferences (`@shared/input`). Presses that pan are left to
  * the viewer, and so are the middle button and Space+drag.
  */
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   DEFAULT_PRESSURE,
   erase,
@@ -26,19 +26,31 @@ import {
   handlePoint,
   inflate,
   moveBounds,
+  objectAt,
+  objectsBounds,
+  objectsInPolygon,
   rectPolygon,
   resizeBounds,
   selectionHit,
-  strokeAt,
-  strokeBounds,
-  strokesInPolygon,
-  transformStrokes,
+  transformObjects,
   type Bounds,
   type Handle,
+  type Selectable,
 } from '@shared/lasso'
-import type { NotebookPage, StrokeObject, StrokePoint } from '@shared/notebook'
+import { dragPoints, hitsMark } from '@shared/marks'
+import type {
+  MarkObject,
+  NotebookPage,
+  ShapeKind,
+  ShapeObject,
+  StrokeObject,
+  StrokePoint,
+  TextObject,
+} from '@shared/notebook'
 import type { PageSize } from '@shared/page-template'
+import { LINE_HEIGHT, MIN_TEXT_WIDTH } from '@shared/text'
 import {
+  drawMarks,
   fillOutline,
   fromPagePoint,
   pageTransform,
@@ -49,11 +61,15 @@ import { useInkStore, type LassoMode } from '@/stores/ink'
 import { useNotebookStore } from '@/stores/notebook'
 import { usePreferencesStore } from '@/stores/preferences'
 import { useSelectionStore } from '@/stores/selection'
+import { useSplineDraftStore } from '@/stores/splineDraft'
+import { useTextEditStore } from '@/stores/textEdit'
 
 const props = defineProps<{
   page: NotebookPage
   /** The page's strokes, as saved. */
   strokes: readonly StrokeObject[]
+  /** The page's shapes and text boxes, as saved. */
+  marks: readonly MarkObject[]
   /** Unrotated size in points; `null` while a PDF page is loading (nothing can be drawn yet). */
   size: PageSize | null
   /** CSS size of the page box. */
@@ -63,15 +79,23 @@ const props = defineProps<{
   panning: boolean
 }>()
 
+/** What the page's ink looks like while a gesture is under way. */
+export interface InkPreview {
+  strokes: StrokeObject[]
+  marks: MarkObject[]
+}
+
 const emit = defineEmits<{
-  /** What the page's strokes look like during an eraser or move gesture; `null` when it ends. */
-  preview: [strokes: StrokeObject[] | null]
+  /** What the page looks like during an eraser or move gesture; `null` when it ends. */
+  preview: [preview: InkPreview | null]
 }>()
 
 const ink = useInkStore()
 const preferences = usePreferencesStore()
 const notebook = useNotebookStore()
 const selection = useSelectionStore()
+const spline = useSplineDraftStore()
+const textEdit = useTextEditStore()
 const canvas = ref<HTMLCanvasElement | null>(null)
 
 interface Drawing {
@@ -91,6 +115,8 @@ interface Erasing {
   /** What is left of each stroke the page had when the gesture started. */
   groups: Map<string, readonly StrokeObject[]>
   changed: Set<string>
+  /** Shapes and text boxes the eraser touched; they go whole. */
+  removed: Set<string>
 }
 
 interface Lassoing {
@@ -109,9 +135,35 @@ interface Transforming {
   grab: Handle | 'move'
   start: Point
   bounds: Bounds
-  strokes: readonly StrokeObject[]
-  /** The strokes where the pointer has them now; `null` until it moves. */
-  current: StrokeObject[] | null
+  objects: readonly Selectable[]
+  /** The objects where the pointer has them now; `null` until it moves. */
+  current: Selectable[] | null
+}
+
+/** A shape being dragged out: line, arrow, rectangle, ellipse or axes. */
+interface Shaping {
+  kind: 'shape'
+  pointer: number
+  shape: ShapeKind
+  start: Point
+  end: Point
+  constrain: boolean
+  color: string
+  width: number
+}
+
+/** A press that places (and may drag) an anchor of the polygon or curve being made. */
+interface Anchoring {
+  kind: 'anchor'
+  pointer: number
+}
+
+/** The width of a new text box, dragged out. */
+interface Boxing {
+  kind: 'textbox'
+  pointer: number
+  start: Point
+  end: Point
 }
 
 /** How far (CSS px) a press may wander and still be a tap. */
@@ -119,7 +171,8 @@ const TAP_DISTANCE = 4
 /** How close (CSS px) a press must be to a resize handle, or to a stroke when tapping. */
 const GRAB_DISTANCE = { mouse: 8, other: 16 }
 
-let gesture: Drawing | Erasing | Lassoing | Transforming | null = null
+let gesture: Drawing | Erasing | Lassoing | Transforming | Shaping | Anchoring | Boxing | null =
+  null
 /** A pen is over the page: stop the browser from scrolling with it. */
 const penNear = ref(false)
 /** Where the eraser circle is drawn, in page points. */
@@ -198,17 +251,28 @@ const toPoints = (pixels: number): number => pixels / pixelsPerPoint()
 const grabDistance = (event: PointerEvent): number =>
   toPoints(event.pointerType === 'mouse' ? GRAB_DISTANCE.mouse : GRAB_DISTANCE.other)
 
-const selectedStrokes = (): StrokeObject[] =>
-  selection.pageId === props.page.id ? props.strokes.filter((s) => selection.ids.has(s.id)) : []
+/** Everything the lasso can pick on this page, the last drawn on top. */
+const selectables = (): Selectable[] => [...props.strokes, ...props.marks]
+
+const selectedObjects = (): Selectable[] =>
+  selection.pageId === props.page.id ? selectables().filter((s) => selection.ids.has(s.id)) : []
+
+/** The page as it looks with `objects` in place of their saved versions. */
+function previewOf(objects: readonly Selectable[]): InkPreview {
+  const changed = new Map(objects.map((o) => [o.id, o]))
+  const swap = <T extends Selectable>(list: readonly T[]): T[] =>
+    list.map((o) => (changed.get(o.id) as T | undefined) ?? o)
+  return { strokes: swap(props.strokes), marks: swap(props.marks) }
+}
 
 /** The selection box of this page and what a pointer at `at` would grab of it. */
 function grabbed(at: Point, event: PointerEvent) {
-  const strokes = selectedStrokes()
-  const bounds = strokeBounds(strokes)
+  const objects = selectedObjects()
+  const bounds = objectsBounds(objects)
   // What is grabbed is the frame as drawn; what moves is the ink's own box.
   const grab =
     bounds && selectionHit(inflate(bounds, toPoints(FRAME_MARGIN)), at, grabDistance(event))
-  return bounds && grab ? { strokes, bounds, grab } : null
+  return bounds && grab ? { objects, bounds, grab } : null
 }
 
 /** The lasso's dashed path, in the color of the canvas element. */
@@ -257,7 +321,7 @@ function extendLasso(lasso: Lassoing, event: PointerEvent): void {
 }
 
 function transformTo(transform: Transforming, event: PointerEvent): void {
-  const { grab, start, bounds, strokes } = transform
+  const { grab, start, bounds, objects } = transform
   const at = pagePoint(event)
   const dx = at[0] - start[0]
   const dy = at[1] - start[1]
@@ -273,24 +337,20 @@ function transformTo(transform: Transforming, event: PointerEvent): void {
           [handlePoint(bounds, grab)[0] + dx, handlePoint(bounds, grab)[1] + dy],
           props.size!,
         )
-  transform.current = transformStrokes(strokes, bounds, next)
-  const changed = new Map(transform.current.map((s) => [s.id, s]))
-  emit(
-    'preview',
-    props.strokes.map((s) => changed.get(s.id) ?? s),
-  )
+  transform.current = transformObjects(objects, bounds, next)
+  emit('preview', previewOf(transform.current))
 }
 
 function finishLasso(lasso: Lassoing): void {
   wipe()
   if (ink.tool !== 'lasso') return
-  let found: StrokeObject[]
+  let found: Selectable[]
   if (lasso.moved) {
     const { points, mode } = lasso
     const polygon = mode === 'rect' ? rectPolygon(points[0]!, points[1]!) : points
-    found = strokesInPolygon(props.strokes, polygon)
+    found = objectsInPolygon(selectables(), polygon)
   } else {
-    const tapped = strokeAt(props.strokes, lasso.points[0]!, toPoints(GRAB_DISTANCE.mouse))
+    const tapped = objectAt(selectables(), lasso.points[0]!, toPoints(GRAB_DISTANCE.mouse))
     found = tapped ? [tapped] : []
   }
   if (found.length === 0) return selection.clear()
@@ -307,6 +367,201 @@ function finishTransform({ grab, current }: Transforming): void {
     new Map(current.map((s) => [s.id, [s]])),
   )
   emit('preview', null)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Shapes
+
+/** The shape as it is now, for drawing it on the live canvas. */
+function shapeOf(shaping: Shaping): ShapeObject {
+  const { shape, start, end, constrain, color, width } = shaping
+  return {
+    id: 'live',
+    type: 'shape',
+    page: props.page.id,
+    shape,
+    color,
+    width,
+    points: dragPoints(shape, start, end, constrain),
+  }
+}
+
+function paintShape(shaping: Shaping): void {
+  const surface = prepare()
+  if (surface) drawMarks(surface.ctx, [shapeOf(shaping)], surface.scale)
+}
+
+/** The polygon or curve being placed, with a line to where the pointer is and a dot per anchor. */
+function paintSpline(hover?: Point | null): void {
+  const draft = spline.draft
+  const surface = draft && draft.page === props.page.id ? prepare() : null
+  if (!draft || !surface) return wipe()
+  const { ctx, scale } = surface
+  const points = hover ? [...draft.points, [hover[0], hover[1]] as [number, number]] : draft.points
+  if (points.length >= 2) {
+    drawMarks(
+      ctx,
+      [
+        {
+          id: 'live',
+          type: 'shape',
+          page: draft.page,
+          shape: draft.smooth ? 'curve' : 'polygon',
+          color: draft.color,
+          width: draft.width,
+          points,
+        },
+      ],
+      scale,
+    )
+  }
+  const ratio = window.devicePixelRatio || 1
+  ctx.lineWidth = 1.5 * ratio
+  ctx.strokeStyle = getComputedStyle(canvas.value!).color
+  ctx.fillStyle = '#ffffff'
+  draft.points.forEach(([x, y], i) => {
+    ctx.beginPath()
+    ctx.arc(
+      x * scale,
+      y * scale,
+      (i === draft.points.length - 1 ? 4.5 : 3.5) * ratio,
+      0,
+      Math.PI * 2,
+    )
+    ctx.fill()
+    ctx.stroke()
+  })
+}
+
+function startShape(event: PointerEvent): void {
+  const at = pagePoint(event)
+  blend.value = 'normal'
+  if (ink.shape === 'polygon' || ink.shape === 'curve') return startAnchor(event, at)
+  gesture = {
+    kind: 'shape',
+    pointer: event.pointerId,
+    shape: ink.shape,
+    start: at,
+    end: at,
+    constrain: event.shiftKey,
+    color: ink.shapeStyle.color,
+    width: ink.shapeStyle.width,
+  }
+}
+
+/**
+ * A press of the polygon or curve tool: it adds an anchor (which the pointer can still drag until
+ * it is lifted). Pressing the first anchor closes the shape, pressing the last one finishes it.
+ */
+function startAnchor(event: PointerEvent, at: Point): void {
+  if (spline.draft && spline.draft.page !== props.page.id) spline.commit()
+  const draft = spline.draft
+  if (!draft) {
+    spline.start(props.page.id, at)
+  } else {
+    const near = (p: readonly number[]): boolean =>
+      Math.hypot(at[0] - p[0]!, at[1] - p[1]!) <= toPoints(GRAB_DISTANCE.mouse)
+    const last = draft.points[draft.points.length - 1]!
+    if (draft.points.length >= 3 && near(draft.points[0]!)) {
+      spline.commit(true)
+      return paintSpline()
+    }
+    if (near(last)) {
+      if (draft.points.length >= 2) {
+        spline.commit()
+        return paintSpline()
+      }
+    } else {
+      spline.add(at)
+    }
+  }
+  gesture = { kind: 'anchor', pointer: event.pointerId }
+  paintSpline()
+}
+
+/** Keys that edit the last anchor while a polygon or curve is being placed. */
+function onSplineKey(event: KeyboardEvent): void {
+  const draft = spline.draft
+  if (!draft || draft.page !== props.page.id || event.ctrlKey || event.metaKey) return
+  const step = event.shiftKey ? 10 : 1
+  const last = draft.points[draft.points.length - 1]!
+  const moves: Record<string, [number, number]> = {
+    ArrowLeft: [-step, 0],
+    ArrowRight: [step, 0],
+    ArrowUp: [0, -step],
+    ArrowDown: [0, step],
+  }
+  const move = moves[event.key]
+  if (move) spline.moveLast([last[0] + move[0], last[1] + move[1]])
+  else if (event.key === 'Backspace') spline.removeLast()
+  else if (event.key === 'Enter') spline.commit()
+  else if (event.key === 'Escape') spline.cancel()
+  else return
+  // Taken: the page must not scroll and no other shortcut may act on the key.
+  event.preventDefault()
+  event.stopPropagation()
+}
+
+// ---------------------------------------------------------------------------------------------
+// Text boxes
+
+/** The width a text box gets when it is clicked rather than dragged out, in points. */
+const DEFAULT_TEXT_WIDTH = 220
+
+function paintTextBox(boxing: Boxing): void {
+  const surface = prepare()
+  if (!surface) return
+  const { ctx, scale } = surface
+  const ratio = window.devicePixelRatio || 1
+  ctx.strokeStyle = getComputedStyle(canvas.value!).color
+  ctx.lineWidth = 1.5 * ratio
+  ctx.setLineDash([6 * ratio, 4 * ratio])
+  const x = Math.min(boxing.start[0], boxing.end[0])
+  const width = Math.abs(boxing.end[0] - boxing.start[0])
+  ctx.strokeRect(
+    x * scale,
+    boxing.start[1] * scale,
+    width * scale,
+    ink.textStyle.size * LINE_HEIGHT * scale,
+  )
+  ctx.setLineDash([])
+}
+
+/** Opens the editor on an existing text box, or on a new one at `x`, `y` with `width`. */
+function editText(existing: TextObject | null, x: number, y: number, width: number): void {
+  const { font, size, color } = ink.textStyle
+  textEdit.begin(
+    existing
+      ? { ...existing, id: existing.id }
+      : { id: null, page: props.page.id, x, y, width, text: '', font, size, color },
+  )
+}
+
+function startText(event: PointerEvent): void {
+  const at = pagePoint(event)
+  blend.value = 'normal'
+  const texts = props.marks.filter((m): m is TextObject => m.type === 'text')
+  const hit = objectAt(texts, at, toPoints(GRAB_DISTANCE.mouse))
+  if (hit) return editText(hit, hit.x, hit.y, hit.width)
+  gesture = { kind: 'textbox', pointer: event.pointerId, start: at, end: at }
+}
+
+function finishTextBox({ start, end }: Boxing): void {
+  wipe()
+  if (ink.tool !== 'text' || !props.size) return
+  const [pageWidth, pageHeight] = props.size
+  const dragged = Math.abs(end[0] - start[0]) >= toPoints(TAP_DISTANCE * 3)
+  const width = Math.min(
+    Math.max(dragged ? Math.abs(end[0] - start[0]) : DEFAULT_TEXT_WIDTH, MIN_TEXT_WIDTH),
+    pageWidth,
+  )
+  const x = Math.min(
+    Math.max(dragged ? Math.min(start[0], end[0]) : start[0], 0),
+    pageWidth - width,
+  )
+  const lineHeight = ink.textStyle.size * LINE_HEIGHT
+  const y = Math.min(Math.max(start[1] - lineHeight / 2, 0), Math.max(pageHeight - lineHeight, 0))
+  editText(null, Number(x.toFixed(2)), Number(y.toFixed(2)), Number(width.toFixed(2)))
 }
 
 /** What a hovering pointer would grab, which decides the cursor. */
@@ -373,7 +628,17 @@ function eraseTo(erasing: Erasing, to: Point): void {
     erasing.changed.add(id)
     changed = true
   }
-  if (changed) emit('preview', [...erasing.groups.values()].flat())
+  for (const mark of props.marks) {
+    if (erasing.removed.has(mark.id) || !hitsMark(mark, from, to, erasing.radius)) continue
+    erasing.removed.add(mark.id)
+    changed = true
+  }
+  if (changed) {
+    emit('preview', {
+      strokes: [...erasing.groups.values()].flat(),
+      marks: props.marks.filter((m) => !erasing.removed.has(m.id)),
+    })
+  }
 }
 
 /** A finger's gesture, which a second finger turns into a pinch: nothing is drawn or erased. */
@@ -409,6 +674,8 @@ function onPointerDown(event: PointerEvent): void {
   el.closest<HTMLElement>('[tabindex]')?.focus({ preventScroll: true })
   if (event.pointerType === 'touch') window.addEventListener('pointerdown', onSecondFinger, true)
   if (action === 'draw' && ink.tool === 'lasso') return startLasso(event)
+  if (action === 'draw' && ink.tool === 'shape') return startShape(event)
+  if (action === 'draw' && ink.tool === 'text') return startText(event)
   // A held button may draw with its own tool, without changing the active one. `draw` never
   // resolves with the eraser or the hand active: those became `erase` and `pan`.
   // With the lasso out, a held pen or highlighter button still draws with it.
@@ -422,6 +689,7 @@ function onPointerDown(event: PointerEvent): void {
       last: at,
       groups: new Map(props.strokes.map((s) => [s.id, [s]])),
       changed: new Set(),
+      removed: new Set(),
     }
     blend.value = 'normal'
     cursor = at
@@ -462,6 +730,10 @@ function onPointerMove(event: PointerEvent): void {
     if (event.pointerType === 'touch') return
     const erases = !idle.value && actionOf(event) === 'erase'
     cursor = erases ? pagePoint(event) : null
+    if (spline.draft?.page === props.page.id && !idle.value && ink.tool === 'shape') {
+      paintSpline(pagePoint(event))
+      return
+    }
     paintCursor()
     const lassos = !idle.value && ink.tool === 'lasso' && actionOf(event) === 'draw'
     const hit = lassos ? grabbed(pagePoint(event), event) : null
@@ -483,6 +755,21 @@ function onPointerMove(event: PointerEvent): void {
     return
   }
   if (gesture.kind === 'transform') return transformTo(gesture, event)
+  if (gesture.kind === 'shape') {
+    gesture.end = pagePoint(event)
+    gesture.constrain = event.shiftKey
+    paintShape(gesture)
+    return
+  }
+  if (gesture.kind === 'anchor') {
+    spline.moveLast(pagePoint(event))
+    return
+  }
+  if (gesture.kind === 'textbox') {
+    gesture.end = pagePoint(event)
+    paintTextBox(gesture)
+    return
+  }
   if (gesture.kind === 'lasso') {
     for (const one of coalesced(event)) extendLasso(gesture, one)
     paintLasso(gesture)
@@ -501,12 +788,31 @@ function finish(): void {
   stopWatchingFingers()
   gesture = null
   if (done.kind === 'erase') {
-    notebook.eraseStrokes(new Map([...done.changed].map((id) => [id, done.groups.get(id)!])))
+    notebook.eraseStrokes(
+      new Map<string, readonly StrokeObject[]>([
+        ...[...done.changed].map((id) => [id, done.groups.get(id)!] as const),
+        ...[...done.removed].map((id) => [id, []] as const),
+      ]),
+    )
     emit('preview', null)
     return
   }
   if (done.kind === 'lasso') return finishLasso(done)
   if (done.kind === 'transform') return finishTransform(done)
+  if (done.kind === 'anchor') return
+  if (done.kind === 'textbox') return finishTextBox(done)
+  if (done.kind === 'shape') {
+    const shape = shapeOf(done)
+    const [a, b] = shape.points
+    if (Math.hypot(b![0] - a![0], b![1] - a![1]) >= 1) {
+      notebook.addStrokes('Draw shape', [{ ...shape, id: crypto.randomUUID() }])
+      paintShape(done)
+      void nextTick(() => (clearFrame = requestAnimationFrame(() => gesture || wipe())))
+    } else {
+      wipe()
+    }
+    return
+  }
   const { tool, color, width, points } = done
   notebook.addStroke({
     id: crypto.randomUUID(),
@@ -566,6 +872,9 @@ watch(
       void nextTick(() => gesture?.kind === 'draw' && paintStroke(gesture))
     else if (gesture?.kind === 'lasso')
       void nextTick(() => gesture?.kind === 'lasso' && paintLasso(gesture))
+    else if (gesture?.kind === 'shape')
+      void nextTick(() => gesture?.kind === 'shape' && paintShape(gesture))
+    else if (spline.draft?.page === props.page.id) void nextTick(() => paintSpline())
     else {
       cursor = null
       wipe()
@@ -573,7 +882,19 @@ watch(
   },
 )
 
+/** The polygon or curve in progress is drawn here; when it ends the canvas is cleared. */
+watch(
+  () => spline.draft,
+  (draft) => {
+    if (draft?.page === props.page.id) paintSpline()
+    else if (!gesture) wipe()
+  },
+)
+
+onMounted(() => window.addEventListener('keydown', onSplineKey, true))
+
 onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onSplineKey, true)
   finish()
   cancelAnimationFrame(clearFrame)
 })
@@ -587,6 +908,7 @@ onBeforeUnmount(() => {
       'ink-layer--idle': idle,
       'ink-layer--eraser': mouseAction === 'erase',
       'ink-layer--pan': mouseAction === 'pan',
+      'ink-layer--text': ink.tool === 'text' && mouseAction === 'draw',
       'ink-layer--touch-taken': preferences.input.touch !== 'pan',
       'ink-layer--pen-near': penNear,
     }"
@@ -621,6 +943,10 @@ onBeforeUnmount(() => {
 
 .ink-layer--pan {
   cursor: grab;
+}
+
+.ink-layer--text {
+  cursor: text;
 }
 
 /* A finger draws, erases or is ignored: the browser must not scroll with it. */

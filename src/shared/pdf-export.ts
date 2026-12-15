@@ -5,10 +5,15 @@
 
 import {
   appendBezierCurve,
+  beginText,
   closePath,
   concatTransformationMatrix,
   degrees,
+  endText,
   fill,
+  LineCapStyle,
+  LineJoinStyle,
+  lineTo,
   moveTo,
   PDFArray,
   PDFDocument,
@@ -17,20 +22,37 @@ import {
   popGraphicsState,
   pushGraphicsState,
   setFillingRgbColor,
+  setFontAndSize,
   setGraphicsState,
+  setLineCap,
+  setLineJoin,
+  setLineWidth,
+  setStrokingRgbColor,
+  setTextMatrix,
+  showText,
+  stroke,
   type PDFEmbeddedPage,
+  type PDFFont,
   type PDFOperator,
   type PDFPage,
   type PDFRef,
 } from 'pdf-lib'
 import { highlighterBlend, outlinePath, strokeOutline, type Point } from './ink'
+import { shapePath } from './marks'
 import {
+  isMark,
   isStroke,
   type BlankPage,
   type Board,
+  type MarkObject,
   type NotebookPage,
+  type ShapeObject,
   type StrokeObject,
+  type TextFont,
+  type TextObject,
 } from './notebook'
+import { lineBaseline, textLayout } from './text'
+import { loadTextMetrics, pdfText, STANDARD_FONT_NAMES } from './text-metrics'
 import { parseHex } from './page-template'
 import { attachLinks, detachLinks } from './pdf-links'
 import { dropUnusedXObjects } from './pdf-resources'
@@ -161,6 +183,109 @@ function strokeOperators(outline: readonly Point[]): PDFOperator[] {
   }
   operators.push(closePath(), fill())
   return operators
+}
+
+/** Stroke operators of one shape, in ink coordinates. */
+function shapeOperators(shape: ShapeObject): PDFOperator[] {
+  const [r, g, b] = parseHex(shape.color) ?? [0, 0, 0]
+  const operators: PDFOperator[] = [
+    pushGraphicsState(),
+    setStrokingRgbColor(r / 255, g / 255, b / 255),
+    setLineWidth(coordinate(shape.width)),
+    setLineCap(LineCapStyle.Round),
+    setLineJoin(LineJoinStyle.Round),
+  ]
+  for (const command of shapePath(shape)) {
+    if (command[0] === 'M') {
+      operators.push(moveTo(coordinate(command[1]), coordinate(command[2])))
+    } else if (command[0] === 'L') {
+      operators.push(lineTo(coordinate(command[1]), coordinate(command[2])))
+    } else if (command[0] === 'C') {
+      const [, x1, y1, x2, y2, x3, y3] = command
+      operators.push(
+        appendBezierCurve(
+          coordinate(x1),
+          coordinate(y1),
+          coordinate(x2),
+          coordinate(y2),
+          coordinate(x3),
+          coordinate(y3),
+        ),
+      )
+    } else {
+      operators.push(closePath())
+    }
+  }
+  operators.push(stroke(), popGraphicsState())
+  return operators
+}
+
+/** Fonts of the output document, embedded the first time a page uses them. */
+interface FontPool {
+  get(name: TextFont): Promise<{ font: PDFFont; chars: Set<number> }>
+}
+
+function fontPool(target: PDFDocument): FontPool {
+  const fonts = new Map<TextFont, { font: PDFFont; chars: Set<number> }>()
+  return {
+    async get(name) {
+      let entry = fonts.get(name)
+      if (!entry) {
+        const font = await target.embedFont(STANDARD_FONT_NAMES[name])
+        entry = { font, chars: new Set(font.getCharacterSet()) }
+        fonts.set(name, entry)
+      }
+      return entry
+    },
+  }
+}
+
+/** Text operators of one text box, in ink coordinates (y grows down, so the text matrix flips). */
+function textOperators(
+  page: PDFPage,
+  text: TextObject,
+  font: PDFFont,
+  chars: ReadonlySet<number>,
+): PDFOperator[] {
+  const { lines } = textLayout(text)
+  const [r, g, b] = parseHex(text.color) ?? [0, 0, 0]
+  const key = page.node.newFontDictionary(font.name, font.ref)
+  const operators: PDFOperator[] = [
+    pushGraphicsState(),
+    setFillingRgbColor(r / 255, g / 255, b / 255),
+    beginText(),
+    setFontAndSize(key, text.size),
+  ]
+  lines.forEach((line, index) => {
+    const shown = pdfText(line, chars)
+    if (shown.trim() === '') return
+    operators.push(
+      setTextMatrix(1, 0, 0, -1, coordinate(text.x), coordinate(lineBaseline(text, index))),
+      showText(font.encodeText(shown)),
+    )
+  })
+  operators.push(endText(), popGraphicsState())
+  return operators
+}
+
+/** Draws the shapes and text boxes of one page on top of its strokes. */
+async function drawMarksOnPdfPage(
+  page: PDFPage,
+  marks: readonly MarkObject[],
+  matrix: Matrix,
+  fonts: FontPool,
+): Promise<void> {
+  const operators: PDFOperator[] = [pushGraphicsState(), concatTransformationMatrix(...matrix)]
+  for (const mark of marks) {
+    if (mark.type === 'shape') {
+      operators.push(...shapeOperators(mark))
+    } else if (mark.text.trim() !== '') {
+      const { font, chars } = await fonts.get(mark.font)
+      operators.push(...textOperators(page, mark, font, chars))
+    }
+  }
+  operators.push(popGraphicsState())
+  page.pushOperators(...operators)
 }
 
 /** Draws the ink of one page: highlighters first, blended with the paper, then the pen. */
@@ -317,16 +442,23 @@ export async function exportPdf(input: ExportInput): Promise<Uint8Array> {
   if (pages.length === 0) throw new ExportError('empty')
 
   const strokes = new Map<string, StrokeObject[]>()
+  const marks = new Map<string, MarkObject[]>()
   if (options.annotations) {
-    for (const object of board.objects) {
-      if (!isStroke(object)) continue
-      const list = strokes.get(object.page)
-      if (list) list.push(object)
-      else strokes.set(object.page, [object])
+    const add = <T>(map: Map<string, T[]>, page: string, item: T): void => {
+      const list = map.get(page)
+      if (list) list.push(item)
+      else map.set(page, [item])
     }
+    for (const object of board.objects) {
+      if (isStroke(object)) add(strokes, object.page, object)
+      else if (isMark(object)) add(marks, object.page, object)
+    }
+    // The wrapping of text boxes needs the same font metrics the screen uses.
+    await loadTextMetrics()
   }
 
   const target = await PDFDocument.create()
+  const fonts = fontPool(target)
   onProgress?.({ stage: 'pages', done: 0, total: pages.length })
   const copied = await copySourcePages(target, pages, input)
   const drawTemplate = templateDrawer(target)
@@ -334,22 +466,26 @@ export async function exportPdf(input: ExportInput): Promise<Uint8Array> {
   for (const [index, page] of pages.entries()) {
     const output = copied.get(index)
     const ink = strokes.get(page.id)
+    const extras = marks.get(page.id)
     if (page.type === 'blank') {
       const added = target.addPage([...page.size])
       await drawTemplate(added, page)
       const [width, height] = page.size
       const box = { x0: 0, y0: 0, x1: width, y1: height }
       if (ink) drawInkOnPdfPage(added, ink, inkMatrix(box, 0), page.background)
+      if (extras) await drawMarksOnPdfPage(added, extras, inkMatrix(box, 0), fonts)
       added.setRotation(degrees(page.rotation))
     } else {
       if (!output) throw new ExportError('source')
       target.addPage(output)
       const rotate = rightAngle(output.getRotation().angle)
-      if (ink) {
+      if (ink || extras) {
         const box = visibleBox(output.getMediaBox(), output.getCropBox())
         const unit = Number(output.node.lookup(PDFName.of('UserUnit'))?.toString() ?? 1) || 1
+        const matrix = inkMatrix(box, rotate, unit)
         detachContents(output)
-        drawInkOnPdfPage(output, ink, inkMatrix(box, rotate, unit))
+        if (ink) drawInkOnPdfPage(output, ink, matrix)
+        if (extras) await drawMarksOnPdfPage(output, extras, matrix, fonts)
       }
       output.setRotation(degrees((rotate + page.rotation) % 360))
     }

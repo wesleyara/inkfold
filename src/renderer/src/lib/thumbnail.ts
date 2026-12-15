@@ -3,8 +3,14 @@
  * template of a blank page) with the page's ink on top.
  */
 
-import { isStroke, type Board, type NotebookPage, type StrokeObject } from '@shared/notebook'
-import { drawInk, pageTransform, rotatedSize } from './page-canvas'
+import {
+  isMark,
+  isStroke,
+  type Board,
+  type NotebookPage,
+  type StrokeObject,
+} from '@shared/notebook'
+import { drawInk, drawMarks, pageTransform, rotatedSize } from './page-canvas'
 import { drawPageTemplate } from './page-template-canvas'
 
 /** Thumbnail width in CSS pixels (the image is rendered at 2x). */
@@ -84,6 +90,7 @@ export async function renderThumbnail(
     scale,
     page.type === 'blank' ? page.background : undefined,
   )
+  drawMarks(ctx, board.objects.filter((o) => o.page === page.id && isMark(o)).filter(isMark), scale)
   ctx.restore()
   return canvas.toDataURL('image/png')
 }

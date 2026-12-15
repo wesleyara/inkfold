@@ -235,3 +235,21 @@ e2e spec. See the `testing` skill.
   `addStrokes`. Keys: Mod+C / X / V, Delete, Escape, bound only while there is something to act on.
   Only strokes have geometry so far: new object kinds (cards F2) need bounds and transforms to be
   selectable. No file format change.
+- **Shapes and text (F2):** objects `shape` (line, arrow, rect, ellipse, axes, polygon, curve; stroked,
+  `points` per kind) and `text` (box with `x`, `y`, `width`, `font`, `size`, `color`) in
+  `src/shared/notebook.ts` (validated; no schema bump). Pure `src/shared/marks.ts`: `shapePath`
+  (lines + cubic Béziers that the canvas and the export both draw), `dragPoints` (Shift = square,
+  circle, 15° steps), bounds, hit tests, `transformMark`. `src/shared/text.ts` wraps text with the
+  metrics of the standard PDF fonts (`text-metrics.ts`, loaded in `main.ts` and before an export),
+  so screen and PDF break lines alike; letters outside WinAnsi show on screen but export as `?`.
+  Tools `shape` (S; kinds picked on the button, like the eraser) and `text` (T) in `InkLayer.vue`:
+  shapes are dragged out; polygon and curve are placed anchor by anchor (`stores/splineDraft.ts`:
+  Backspace removes the last anchor, arrows nudge it, Enter / double click / pressing the last
+  anchor finishes, pressing the first closes, Escape cancels). Text is typed in place
+  (`TextEditor.vue`, draft in `stores/textEdit.ts`, committed on blur / Escape / tool change as one
+  undo step); clicking a text with the text tool edits it. Marks are drawn on the pen canvas by
+  `drawMarks` (`lib/page-canvas.ts`) above the strokes. The lasso is generic over strokes, shapes and
+  text (`objectsInPolygon`, `objectAt`, `transformObjects`, `recolorObject`, `placeObjects` in
+  `lasso.ts`; `selection.objects`); the eraser removes marks whole. The toolbar's font, size and
+  color act on the text being typed or selected (`selection.restyleText`). Format notes in
+  [docs/file-format.md](docs/file-format.md).

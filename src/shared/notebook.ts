@@ -66,6 +66,64 @@ export interface StrokeObject {
   points: StrokePoint[]
 }
 
+/** What a shape is; `points` mean different things for each (see `docs/file-format.md`). */
+export type ShapeKind = 'line' | 'arrow' | 'rect' | 'ellipse' | 'axes' | 'polygon' | 'curve'
+
+export const SHAPE_KINDS: readonly ShapeKind[] = [
+  'line',
+  'arrow',
+  'rect',
+  'ellipse',
+  'axes',
+  'polygon',
+  'curve',
+]
+
+export type ShapePoint = [x: number, y: number]
+
+/** A vector shape: stroked with a round pen of constant width, never filled. */
+export interface ShapeObject {
+  id: string
+  type: 'shape'
+  page: string
+  shape: ShapeKind
+  /** `#rrggbb`. */
+  color: string
+  /** Line width in page points. */
+  width: number
+  /**
+   * line, arrow: start and end. rect, ellipse: two opposite corners. axes: the origin and the far
+   * end of both axes. polygon, curve: the anchors, 2 or more.
+   */
+  points: ShapePoint[]
+  /** polygon and curve only: the last anchor joins the first. */
+  closed?: boolean
+}
+
+/** The standard PDF fonts, so the exported text is the text on screen. */
+export type TextFont = 'sans' | 'serif' | 'mono'
+export const TEXT_FONTS: readonly TextFont[] = ['sans', 'serif', 'mono']
+
+/** A text box: the text wraps at `width`; its top left corner is at `x`, `y`. */
+export interface TextObject {
+  id: string
+  type: 'text'
+  page: string
+  x: number
+  y: number
+  /** Width of the box in page points. */
+  width: number
+  text: string
+  font: TextFont
+  /** Font size in page points. */
+  size: number
+  /** `#rrggbb`. */
+  color: string
+}
+
+/** Objects the lasso can select besides strokes. */
+export type MarkObject = ShapeObject | TextObject
+
 /**
  * Objects of kinds this build does not know yet are kept as they are, so a file edited by a
  * newer release (same schema version) does not lose them when saved again.
@@ -77,7 +135,7 @@ export interface UnknownObject {
   [key: string]: unknown
 }
 
-export type NotebookObject = StrokeObject | UnknownObject
+export type NotebookObject = StrokeObject | ShapeObject | TextObject | UnknownObject
 
 export interface NotebookTag {
   id: string
@@ -108,6 +166,18 @@ export function createEmptyBoard(): Board {
 
 export function isStroke(object: NotebookObject): object is StrokeObject {
   return object.type === 'stroke'
+}
+
+export function isShape(object: NotebookObject): object is ShapeObject {
+  return object.type === 'shape'
+}
+
+export function isText(object: NotebookObject): object is TextObject {
+  return object.type === 'text'
+}
+
+export function isMark(object: NotebookObject): object is MarkObject {
+  return object.type === 'shape' || object.type === 'text'
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -298,6 +368,85 @@ function parseStroke(o: Json, id: string, page: string, where: string): StrokeOb
   return { id, type: 'stroke', page, tool: o['tool'], color: o['color'], width: o['width'], points }
 }
 
+const MIN_ANCHORS: Record<ShapeKind, number> = {
+  line: 2,
+  arrow: 2,
+  rect: 2,
+  ellipse: 2,
+  axes: 2,
+  polygon: 2,
+  curve: 2,
+}
+
+function parseShape(o: Json, id: string, page: string, where: string): ShapeObject {
+  const kind = o['shape']
+  if (typeof kind !== 'string' || !SHAPE_KINDS.includes(kind as ShapeKind)) {
+    throw corrupt(`${where}.shape is not a known shape`)
+  }
+  const shape = kind as ShapeKind
+  if (typeof o['color'] !== 'string' || !/^#[0-9a-f]{6}$/i.test(o['color'])) {
+    throw corrupt(`${where}.color must be a #rrggbb color`)
+  }
+  if (!isFiniteNumber(o['width']) || o['width'] <= 0) {
+    throw corrupt(`${where}.width must be a positive number`)
+  }
+  const points = expectArray(o['points'], `${where}.points`).map((pt, i) => {
+    if (!Array.isArray(pt) || pt.length !== 2 || !pt.every(isFiniteNumber)) {
+      throw corrupt(`${where}.points[${i}] must be [x, y]`)
+    }
+    return [pt[0], pt[1]] as ShapePoint
+  })
+  const exact = shape === 'polygon' || shape === 'curve' ? null : 2
+  if (points.length < MIN_ANCHORS[shape] || (exact !== null && points.length !== exact)) {
+    throw corrupt(`${where}.points has the wrong number of points for "${shape}"`)
+  }
+  const result: ShapeObject = {
+    id,
+    type: 'shape',
+    page,
+    shape,
+    color: o['color'],
+    width: o['width'],
+    points,
+  }
+  if (o['closed'] !== undefined) {
+    if (typeof o['closed'] !== 'boolean') throw corrupt(`${where}.closed must be a boolean`)
+    if (o['closed']) result.closed = true
+  }
+  return result
+}
+
+function parseText(o: Json, id: string, page: string, where: string): TextObject {
+  if (!isFiniteNumber(o['x']) || !isFiniteNumber(o['y'])) {
+    throw corrupt(`${where}.x and ${where}.y must be numbers`)
+  }
+  if (!isFiniteNumber(o['width']) || o['width'] <= 0) {
+    throw corrupt(`${where}.width must be a positive number`)
+  }
+  if (typeof o['text'] !== 'string') throw corrupt(`${where}.text must be a string`)
+  if (!TEXT_FONTS.includes(o['font'] as TextFont)) {
+    throw corrupt(`${where}.font must be "sans", "serif" or "mono"`)
+  }
+  if (!isFiniteNumber(o['size']) || o['size'] <= 0) {
+    throw corrupt(`${where}.size must be a positive number`)
+  }
+  if (typeof o['color'] !== 'string' || !/^#[0-9a-f]{6}$/i.test(o['color'])) {
+    throw corrupt(`${where}.color must be a #rrggbb color`)
+  }
+  return {
+    id,
+    type: 'text',
+    page,
+    x: o['x'],
+    y: o['y'],
+    width: o['width'],
+    text: o['text'],
+    font: o['font'] as TextFont,
+    size: o['size'],
+    color: o['color'],
+  }
+}
+
 function parseObject(
   raw: unknown,
   where: string,
@@ -312,6 +461,8 @@ function parseObject(
     throw corrupt(`${where}.page does not match any page`)
   }
   if (o['type'] === 'stroke') return parseStroke(o, id, page, where)
+  if (o['type'] === 'shape') return parseShape(o, id, page, where)
+  if (o['type'] === 'text') return parseText(o, id, page, where)
   return { ...o, id, type: o['type'], page }
 }
 

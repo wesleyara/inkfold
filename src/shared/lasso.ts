@@ -1,14 +1,22 @@
 /**
  * Selecting and transforming ink: the lasso hit test, the selection box with its resize handles,
- * and what moving, resizing, recoloring and pasting do to strokes.
+ * and what moving, resizing, recoloring and pasting do to strokes, shapes and text boxes.
  *
- * Everything is in unrotated page points, like `StrokeObject.points`. Strokes are never mutated:
- * each function returns new ones. Only strokes have geometry today; other object kinds join the
- * selection when they exist.
+ * Everything is in unrotated page points, like `StrokeObject.points`. Objects are never mutated:
+ * each function returns new ones. The stroke functions come first; the `object` ones below work on
+ * anything the lasso can select.
  */
 
 import { HIGHLIGHTER_ALPHA, hitsStroke, inkPoint, type Point } from './ink'
-import type { PageRotation, StrokeObject, StrokePoint } from './notebook'
+import {
+  hitsMark,
+  mapMarkPoints,
+  markBounds,
+  markSamples,
+  recolorMark,
+  transformMark,
+} from './marks'
+import type { MarkObject, PageRotation, ShapePoint, StrokeObject, StrokePoint } from './notebook'
 import type { PageSize } from './page-template'
 
 export interface Bounds {
@@ -242,26 +250,39 @@ export interface PageFrame {
 }
 
 /**
- * Carries strokes from one page to another so they look the same: same orientation on screen and
+ * Carries objects from one page to another so they look the same: same orientation on screen and
  * same place relative to the middle of the page, `offset` points further down and right. Ink that
- * would fall outside is moved (and, if it cannot fit, scaled down) onto the page.
+ * would fall outside is moved (and, if it cannot fit, scaled down) onto the page. Text boxes keep
+ * their own orientation: only the middle of the box follows the turn.
  */
-export function placeStrokes(
-  strokes: readonly StrokeObject[],
+export function placeObjects<T extends Selectable>(
+  objects: readonly T[],
   source: PageFrame,
   target: PageFrame,
   offset = 0,
-): StrokeObject[] {
+): T[] {
   const turn = (((source.rotation - target.rotation) % 360) + 360) % 360
-  const turned = ([x, y, pressure]: StrokePoint): StrokePoint => {
+  const turnXY = (x: number, y: number): [number, number] => {
     const dx = x - source.size[0] / 2
     const dy = y - source.size[1] / 2
     const [rx, ry] =
       turn === 90 ? [-dy, dx] : turn === 180 ? [-dx, -dy] : turn === 270 ? [dy, -dx] : [dx, dy]
-    return inkPoint(rx + target.size[0] / 2 + offset, ry + target.size[1] / 2 + offset, pressure)
+    return [rx + target.size[0] / 2 + offset, ry + target.size[1] / 2 + offset]
   }
-  const placed = strokes.map((stroke) => ({ ...stroke, points: stroke.points.map(turned) }))
-  const bounds = strokeBounds(placed)
+  const placed = objects.map((object): T => {
+    if (object.type === 'stroke') {
+      const stroke = object as StrokeObject
+      return {
+        ...stroke,
+        points: stroke.points.map(([x, y, pressure]: StrokePoint) => {
+          const [nx, ny] = turnXY(x, y)
+          return inkPoint(nx, ny, pressure)
+        }),
+      } as T
+    }
+    return mapMarkPoints(object as MarkObject, ([x, y]): ShapePoint => turnXY(x, y)) as T
+  })
+  const bounds = objectsBounds(placed)
   if (!bounds) return placed
   const scale = Math.min(1, target.size[0] / bounds.width, target.size[1] / bounds.height)
   const width = bounds.width * scale
@@ -273,5 +294,101 @@ export function placeStrokes(
     height,
   }
   const moved = fitted.x !== bounds.x || fitted.y !== bounds.y || scale < 1
-  return moved ? transformStrokes(placed, bounds, fitted) : placed
+  return moved ? transformObjects(placed, bounds, fitted) : placed
+}
+
+/** `placeObjects` for strokes alone. */
+export function placeStrokes(
+  strokes: readonly StrokeObject[],
+  source: PageFrame,
+  target: PageFrame,
+  offset = 0,
+): StrokeObject[] {
+  return placeObjects(strokes, source, target, offset)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Any selectable object
+
+/** What the lasso can select. */
+export type Selectable = StrokeObject | MarkObject
+
+/** The box around one object's ink, or `null` for a stroke without points. */
+export function objectBounds(object: Selectable): Bounds | null {
+  return object.type === 'stroke' ? strokeBounds([object]) : markBounds(object)
+}
+
+/** The box around all of `objects`, or `null` for none. */
+export function objectsBounds(objects: readonly Selectable[]): Bounds | null {
+  let box: Bounds | null = null
+  for (const object of objects) {
+    const next = objectBounds(object)
+    if (!next) continue
+    if (!box) {
+      box = next
+      continue
+    }
+    const x = Math.min(box.x, next.x)
+    const y = Math.min(box.y, next.y)
+    box = {
+      x,
+      y,
+      width: Math.max(box.x + box.width, next.x + next.width) - x,
+      height: Math.max(box.y + box.height, next.y + next.height) - y,
+    }
+  }
+  return box
+}
+
+/** The objects the lasso caught: at least `INSIDE_SHARE` of their points are inside it. */
+export function objectsInPolygon<T extends Selectable>(
+  objects: readonly T[],
+  polygon: readonly Point[],
+): T[] {
+  if (polygon.length < 3) return []
+  return objects.filter((object) => {
+    const points: readonly (readonly number[])[] =
+      object.type === 'stroke' ? (object as StrokeObject).points : markSamples(object as MarkObject)
+    const inside = points.filter((p) => pointInPolygon([p[0]!, p[1]!], polygon)).length
+    return inside > 0 && inside >= points.length * INSIDE_SHARE
+  })
+}
+
+/** The object drawn last under `p`, for selecting with a tap; `radius` is the tolerance. */
+export function objectAt<T extends Selectable>(
+  objects: readonly T[],
+  p: Point,
+  radius: number,
+): T | null {
+  for (let i = objects.length - 1; i >= 0; i -= 1) {
+    const object = objects[i]!
+    const hit =
+      object.type === 'stroke'
+        ? hitsStroke(object as StrokeObject, p, p, radius)
+        : hitsMark(object as MarkObject, p, p, radius)
+    if (hit) return object
+  }
+  return null
+}
+
+/** The objects mapped from the box `from` to the box `to`, keeping their ids. */
+export function transformObjects<T extends Selectable>(
+  objects: readonly T[],
+  from: Bounds,
+  to: Bounds,
+): T[] {
+  return objects.map((object) =>
+    object.type === 'stroke'
+      ? (transformStrokes([object as StrokeObject], from, to)[0] as T)
+      : transformMark(object as MarkObject, from, to),
+  ) as T[]
+}
+
+/** The object in `color` (`#rrggbb`); a highlighter keeps its transparency. */
+export function recolorObject<T extends Selectable>(object: T, color: string): T {
+  return (
+    object.type === 'stroke'
+      ? recolorStroke(object as StrokeObject, color)
+      : recolorMark(object as MarkObject, color)
+  ) as T
 }

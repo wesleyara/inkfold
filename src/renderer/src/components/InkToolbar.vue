@@ -1,16 +1,24 @@
 <script setup lang="ts">
 /** The floating drawing tools: which tool is active, its color and width, and the eraser. */
 import {
+  Axis3d,
+  Circle,
   ClipboardPaste,
   Copy,
   Eraser,
   Hand,
   Highlighter,
   Lasso,
+  Minus,
+  MoveUpRight,
   PenLine,
+  Pentagon,
   SlidersHorizontal,
+  Spline,
+  Square,
   SquareDashed,
   Trash2,
+  Type,
 } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -20,6 +28,7 @@ import {
   ColorSwatchGroup,
   IconButton,
   Popover,
+  Select,
   SizePresetGroup,
   Slider,
   Toggle,
@@ -28,14 +37,25 @@ import {
   ToolSeparator,
 } from '@/components/ui'
 import type { EraserMode } from '@shared/ink'
+import { SHAPE_KINDS, TEXT_FONTS, type ShapeKind, type TextFont } from '@shared/notebook'
 import { SHORTCUTS } from '@/lib/shortcuts'
-import { INK_COLORS, useInkStore, WIDTHS, type LassoMode, type Tool } from '@/stores/ink'
+import {
+  INK_COLORS,
+  SHAPE_WIDTHS,
+  TEXT_SIZE_PRESETS,
+  useInkStore,
+  WIDTHS,
+  type LassoMode,
+  type Tool,
+} from '@/stores/ink'
 import { useSelectionStore } from '@/stores/selection'
+import { useTextEditStore } from '@/stores/textEdit'
 import StrokeEraserIcon from './StrokeEraserIcon.vue'
 
 const { t } = useI18n()
 const ink = useInkStore()
 const selection = useSelectionStore()
+const textEdit = useTextEditStore()
 const open = ref(false)
 
 const eraserModes = computed(() =>
@@ -55,6 +75,25 @@ const lassoModes = computed(() =>
   })),
 )
 const lasso = computed(() => lassoModes.value.find((mode) => mode.value === ink.lassoMode)!)
+
+const SHAPE_ICONS: Record<ShapeKind, typeof Minus> = {
+  line: Minus,
+  arrow: MoveUpRight,
+  rect: Square,
+  ellipse: Circle,
+  axes: Axis3d,
+  polygon: Pentagon,
+  curve: Spline,
+}
+
+const shapeKinds = computed(() =>
+  SHAPE_KINDS.map((kind) => ({
+    value: kind,
+    label: t(`ink.shape_${kind}`),
+    icon: SHAPE_ICONS[kind],
+  })),
+)
+const shape = computed(() => shapeKinds.value.find((kind) => kind.value === ink.shape)!)
 
 const tools = computed(() => [
   { value: 'pen' as Tool, label: t('ink.tool_pen'), icon: PenLine, shortcut: 'P' },
@@ -86,18 +125,37 @@ const tools = computed(() => [
       options: lassoModes.value,
     },
   },
+  {
+    value: 'shape' as Tool,
+    label: shape.value.label,
+    icon: shape.value.icon,
+    shortcut: SHORTCUTS.shape,
+    variants: {
+      label: t('ink.shapeKind'),
+      selected: ink.shape,
+      options: shapeKinds.value,
+    },
+  },
+  { value: 'text' as Tool, label: t('ink.tool_text'), icon: Type, shortcut: SHORTCUTS.text },
   { value: 'hand' as Tool, label: t('ink.tool_hand'), icon: Hand },
 ])
 
-/** The tool that has a color, or `null` for the eraser and the hand. */
-const inkTool = computed(() => (ink.tool === 'pen' || ink.tool === 'highlighter' ? ink.tool : null))
-const settings = computed(() => (inkTool.value ? ink[inkTool.value] : null))
+/** The tool that has a color and a width, or `null` for the eraser, the text and the hand. */
+const inkTool = computed(() =>
+  ink.tool === 'pen' || ink.tool === 'highlighter' || ink.tool === 'shape' ? ink.tool : null,
+)
+const settings = computed(() => {
+  if (inkTool.value === 'shape') return ink.shapeStyle
+  return inkTool.value ? ink[inkTool.value] : null
+})
 
 const palette = computed(() =>
-  (inkTool.value ? INK_COLORS[inkTool.value] : []).map(({ id, color }) => ({
-    color,
-    label: t(`ink.color_${id}`),
-  })),
+  (inkTool.value ? INK_COLORS[inkTool.value === 'shape' ? 'pen' : inkTool.value] : []).map(
+    ({ id, color }) => ({
+      color,
+      label: t(`ink.color_${id}`),
+    }),
+  ),
 )
 
 const color = computed({
@@ -107,7 +165,9 @@ const color = computed({
   },
 })
 
-const range = computed(() => WIDTHS[inkTool.value ?? 'eraser'])
+const range = computed(() =>
+  inkTool.value === 'shape' ? SHAPE_WIDTHS : WIDTHS[inkTool.value ?? 'eraser'],
+)
 const width = computed({
   get: () => settings.value?.width ?? ink.eraserSize,
   set: (value: number) => {
@@ -117,18 +177,22 @@ const width = computed({
 })
 
 /** The options title names the eraser in use, not just "Eraser". */
-const title = computed(() =>
-  ink.tool === 'eraser' ? eraser.value.label : t(`ink.tool_${ink.tool}`),
-)
+const title = computed(() => {
+  if (ink.tool === 'eraser') return eraser.value.label
+  return ink.tool === 'shape' ? shape.value.label : t(`ink.tool_${ink.tool}`)
+})
 
 function setVariant(tool: Tool, mode: string): void {
-  if (tool === 'lasso') ink.lassoMode = mode as LassoMode
+  if (tool === 'shape') ink.shape = mode as ShapeKind
+  else if (tool === 'lasso') ink.lassoMode = mode as LassoMode
   else ink.eraserMode = mode as EraserMode
 }
 
 /** A selection of highlighter ink only is recolored from the highlighter colors. */
 const selectionPalette = computed(() => {
-  const marker = selection.strokes.every((s) => s.tool === 'highlighter')
+  const marker =
+    selection.objects.length > 0 &&
+    selection.objects.every((s) => s.type === 'stroke' && s.tool === 'highlighter')
   return INK_COLORS[marker ? 'highlighter' : 'pen'].map(({ id, color }) => ({
     color,
     label: t(`ink.color_${id}`),
@@ -138,11 +202,57 @@ const selectionPalette = computed(() => {
 /** The color the whole selection has, or none marked when it has several. */
 const selectionColor = computed({
   get: () => {
-    const colors = new Set(selection.strokes.map((s) => s.color.slice(0, 7).toLowerCase()))
+    const colors = new Set(selection.objects.map((s) => s.color.slice(0, 7).toLowerCase()))
     return colors.size === 1 ? [...colors][0]! : ''
   },
   set: (value: string) => selection.recolor(value),
 })
+
+// ---------------------------------------------------------------------------------------------
+// Text
+
+/** Text controls act on the text tool's defaults, the text being typed and the selected text. */
+const showText = computed(
+  () => ink.tool === 'text' || (ink.tool === 'lasso' && selection.texts.length > 0),
+)
+
+/** What the controls show: the selected text when there is one, else the defaults. */
+const textView = computed(() => {
+  const first = ink.tool === 'lasso' || textEdit.draft === null ? selection.texts[0] : undefined
+  return first ?? ink.textStyle
+})
+
+const fontOptions = computed(() =>
+  TEXT_FONTS.map((font) => ({ value: font, label: t(`ink.font_${font}`) })),
+)
+const sizeOptions = computed(() => {
+  const sizes = new Set<number>([...TEXT_SIZE_PRESETS, textView.value.size])
+  return [...sizes]
+    .sort((a, b) => a - b)
+    .map((size) => ({ value: String(size), label: `${size} pt` }))
+})
+
+function setText(patch: { font?: TextFont; size?: number; color?: string }): void {
+  if (ink.tool === 'text') Object.assign(ink.textStyle, patch)
+  if (textEdit.draft) textEdit.update(patch)
+  else if (selection.texts.length > 0) selection.restyleText(patch)
+}
+
+const textFont = computed({
+  get: () => textView.value.font,
+  set: (font: TextFont) => setText({ font }),
+})
+const textSize = computed({
+  get: () => String(textView.value.size),
+  set: (size: string) => setText({ size: Number(size) }),
+})
+const textColor = computed({
+  get: () => textView.value.color,
+  set: (color: string) => setText({ color: color.toLowerCase() }),
+})
+const textPalette = computed(() =>
+  INK_COLORS.pen.map(({ id, color }) => ({ color, label: t(`ink.color_${id}`) })),
+)
 
 const eraserSizes = computed(() =>
   WIDTHS.eraser.presets.map(({ id, width }) => ({ value: width, label: t(`ink.width_${id}`) })),
@@ -150,7 +260,7 @@ const eraserSizes = computed(() =>
 </script>
 
 <template>
-  <Toolbar :label="t('ink.toolbar')" data-testid="ink-toolbar">
+  <Toolbar :label="t('ink.toolbar')" class="ink-toolbar" data-testid="ink-toolbar">
     <ToolGroup v-model="ink.tool" :items="tools" @variant="setVariant" />
     <template v-if="ink.tool === 'eraser'">
       <ToolSeparator />
@@ -168,6 +278,19 @@ const eraserSizes = computed(() =>
         v-model="color"
         class="ink-toolbar__quick"
         :options="palette.slice(0, 3)"
+        :label="t('ink.color')"
+        size="sm"
+      />
+    </template>
+    <template v-if="showText">
+      <ToolSeparator />
+      <Select v-model="textFont" :options="fontOptions" :label="t('ink.textFont')" />
+      <Select v-model="textSize" :options="sizeOptions" :label="t('ink.textSize')" />
+      <ColorSwatchGroup
+        v-if="ink.tool === 'text'"
+        v-model="textColor"
+        class="ink-toolbar__quick"
+        :options="textPalette.slice(0, 3)"
         :label="t('ink.color')"
         size="sm"
       />
@@ -236,7 +359,16 @@ const eraserSizes = computed(() =>
         </div>
       </fieldset>
 
-      <fieldset class="ink-options__group">
+      <fieldset v-if="ink.tool === 'text'" class="ink-options__group">
+        <legend>{{ t('ink.color') }}</legend>
+        <ColorSwatchGroup v-model="textColor" :options="textPalette" :label="t('ink.color')" />
+        <div class="ink-options__row">
+          <span aria-hidden="true">{{ t('ink.customColor') }}</span>
+          <ColorInput v-model="textColor" :label="t('ink.customColor')" />
+        </div>
+      </fieldset>
+
+      <fieldset v-else class="ink-options__group">
         <legend>{{ inkTool ? t('ink.width') : t('ink.size') }}</legend>
         <Slider
           v-model="width"
@@ -283,6 +415,12 @@ const eraserSizes = computed(() =>
 </style>
 
 <style>
+/* Unscoped: the selects set their own width and sit in the toolbar's roving focus. */
+.ink-toolbar .select {
+  min-width: 0;
+  font-size: var(--text-sm);
+}
+
 /* Unscoped: the options are rendered through a portal. */
 .ink-options__title {
   font-size: var(--text-base);

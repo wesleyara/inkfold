@@ -3,6 +3,7 @@ import { createApp } from 'vue'
 import App from './App.vue'
 import { createAppI18n, createLocaleController, type LocaleBackend } from './i18n'
 import { LOCALE_CONTROLLER } from './i18n/useLocale'
+import { loadTextMetrics } from '@shared/text-metrics'
 import { usePreferencesStore } from './stores/preferences'
 import './styles/base.css'
 
@@ -16,6 +17,8 @@ async function bootstrap(): Promise<void> {
   const i18n = createAppI18n()
   const locale = createLocaleController(i18n, window.api ?? browserBackend)
   await locale.init()
+  // Text boxes wrap with the metrics of the PDF fonts, so the export matches the screen.
+  await loadTextMetrics()
 
   const pinia = createPinia()
   await usePreferencesStore(pinia).load()
