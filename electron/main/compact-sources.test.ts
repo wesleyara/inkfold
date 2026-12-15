@@ -205,4 +205,49 @@ describe('compactSources', () => {
       expect(document.getPageCount()).toBe(source.pageCount)
     }
   })
+  it('keeps the source page of a crop that no notebook page shows, and renumbers it', async () => {
+    const { board, sources } = boardOf({ bytes: long, pageCount: 200, sourcePages: [5, 100] })
+    // The crop is cut from page 50, which no page of the notebook uses; it sits on the first page.
+    board.objects.push({
+      id: 'c1',
+      type: 'crop',
+      page: 'p0-0',
+      source: 's0',
+      sourcePage: 50,
+      rect: [10, 20, 100, 50],
+      x: 10,
+      y: 20,
+      width: 100,
+      height: 50,
+    })
+    const result = await compactSources(board, sources)
+    expect(numbers(result.board)).toEqual([1, 3])
+    expect(result.board.objects[0]).toMatchObject({ source: 's0', sourcePage: 2 })
+    // The archive opens again and the crop still points into the written PDF.
+    const decoded = decodeNotebook(encodeNotebook(result))
+    expect(decoded.board).toEqual(result.board)
+    expect(decoded.board.sources[0]!.pageCount).toBe(3)
+  })
+
+  it('keeps a source that only a crop uses', async () => {
+    const { board, sources } = boardOf(
+      { bytes: long, pageCount: 200, sourcePages: [1] },
+      { bytes: fixture('sample-b.pdf'), pageCount: 2, sourcePages: [] },
+    )
+    board.objects.push({
+      id: 'c1',
+      type: 'crop',
+      page: 'p0-0',
+      source: 's1',
+      sourcePage: 2,
+      rect: [0, 0, 50, 50],
+      x: 0,
+      y: 0,
+      width: 50,
+      height: 50,
+    })
+    const result = await compactSources(board, sources)
+    expect(result.board.sources).toHaveLength(2)
+    expect(decodeNotebook(encodeNotebook(result)).board).toEqual(result.board)
+  })
 })

@@ -211,6 +211,9 @@
     "deleteSelection": "删除所选内容",
     "tool_shape": "形状",
     "tool_text": "文本",
+    "tool_crop": "裁剪区域",
+    "cropHint": "在 PDF 页面上拖动以复制一部分",
+    "cropReady": "区域已复制：可粘贴到任意页面",
     "shapeKind": "形状类型",
     "shape_line": "直线",
     "shape_arrow": "箭头",
@@ -294,6 +297,7 @@
     "lassoShape": "切换选择形状",
     "shape": "形状",
     "text": "文本",
+    "crop": "裁剪区域",
     "finishSpline": "完成多边形或曲线",
     "splineBack": "删除最后一个锚点",
     "splineNudge": "移动最后一个锚点"

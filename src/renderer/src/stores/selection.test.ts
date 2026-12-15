@@ -2,7 +2,8 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PASTE_OFFSET } from '@shared/lasso'
 import type { InkfoldApi } from '@shared/ipc'
-import { createEmptyBoard, type Board, type StrokeObject } from '@shared/notebook'
+import { cropOf } from '@shared/crop'
+import { createEmptyBoard, type Board, type CropObject, type StrokeObject } from '@shared/notebook'
 import { useInkStore } from './ink'
 import { useNotebookStore } from './notebook'
 import { useSelectionStore } from './selection'
@@ -100,5 +101,56 @@ describe('selection store', () => {
     useInkStore().tool = 'pen'
     expect(selection.hasSelection).toBe(false)
     expect(selection.canPaste).toBe(true)
+  })
+  describe('crops', () => {
+    const withSource = (): void => {
+      const board = useNotebookStore().board!
+      board.sources.push({ id: 's', hash: 'a'.repeat(64), name: 'a.pdf', pageCount: 4 })
+      board.pages[0] = { id: 'p1', type: 'pdf', source: 's', sourcePage: 2, rotation: 0 }
+    }
+
+    it('pastes a cropped region on another page as a new object, and selects it', async () => {
+      withSource()
+      const notebook = useNotebookStore()
+      const selection = useSelectionStore()
+      selection.copyCrop(cropOf('s', 2, [10, 10, 40, 30], 'p1', 'x'), notebook.board!.pages[0]!)
+      expect(selection.canPaste).toBe(true)
+      notebook.currentPageIndex = 1
+      await selection.paste()
+      const added = objects().filter((o) => (o as unknown as CropObject).type === 'crop')
+      expect(added).toHaveLength(1)
+      expect(added[0]).toMatchObject({
+        page: 'p2',
+        source: 's',
+        sourcePage: 2,
+        rect: [10, 10, 40, 30],
+      })
+      expect(added[0]!.id).not.toBe('x')
+      expect(selection.pageId).toBe('p2')
+      notebook.undo()
+      expect(objects().some((o) => (o as unknown as CropObject).type === 'crop')).toBe(false)
+    })
+
+    it('does not paste into a notebook that lacks the source PDF', async () => {
+      withSource()
+      const notebook = useNotebookStore()
+      const selection = useSelectionStore()
+      selection.copyCrop(cropOf('s', 2, [10, 10, 40, 30], 'p1', 'x'), notebook.board!.pages[0]!)
+      // Same id, other bytes: another notebook's source.
+      notebook.board!.sources[0]!.hash = 'b'.repeat(64)
+      notebook.currentPageIndex = 1
+      await selection.paste()
+      expect(objects()).toHaveLength(3)
+    })
+
+    it('is left as it is by recolor', () => {
+      withSource()
+      const notebook = useNotebookStore()
+      notebook.addStrokes('Paste ink', [cropOf('s', 2, [0, 0, 20, 20], 'p2', 'k')])
+      const selection = useSelectionStore()
+      selection.select('p2', ['k'])
+      selection.recolor('#ff0000')
+      expect(objects().at(-1)).toMatchObject({ id: 'k', type: 'crop' })
+    })
   })
 })

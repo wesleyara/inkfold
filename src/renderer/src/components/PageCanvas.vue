@@ -7,10 +7,10 @@
  * the page never flashes empty. Re-renders wait for the size to settle.
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import type { MarkObject, NotebookPage, StrokeObject } from '@shared/notebook'
+import type { CropObject, MarkObject, NotebookPage, StrokeObject } from '@shared/notebook'
 import { useViewerContext } from '@/composables/useViewerContext'
 import { highlighterBlend } from '@shared/ink'
-import { drawMarks, drawStrokes, pageTransform } from '@/lib/page-canvas'
+import { drawMarks, drawStrokes, pageTransform, rotatedSize } from '@/lib/page-canvas'
 import { bitmapWidth } from '@/lib/viewer-layout'
 
 const props = withDefaults(
@@ -22,14 +22,17 @@ const props = withDefaults(
     strokes?: readonly StrokeObject[]
     /** Shapes and text boxes, drawn over the pen ink. */
     marks?: readonly MarkObject[]
+    /** Regions of PDF pages pasted here, drawn under the ink. */
+    crops?: readonly CropObject[]
     /** Wait this long after a size change before rendering a sharper bitmap. */
     settleMs?: number
   }>(),
-  { strokes: () => [], marks: () => [], settleMs: 120 },
+  { strokes: () => [], marks: () => [], crops: () => [], settleMs: 120 },
 )
 
 const { renderer } = useViewerContext()
 const bitmapCanvas = ref<HTMLCanvasElement | null>(null)
+const cropCanvas = ref<HTMLCanvasElement | null>(null)
 const inkCanvas = ref<HTMLCanvasElement | null>(null)
 /** Highlighter ink has its own layer under the pen, so CSS can blend it with the page. */
 const highlightCanvas = ref<HTMLCanvasElement | null>(null)
@@ -94,6 +97,79 @@ function refreshBitmap(): void {
   else run()
 }
 
+/** Pixel width a crop needs on this canvas, in steps so a small zoom change reuses the bitmap. */
+function cropWidth(crop: CropObject, base: readonly [number, number]): number {
+  const cssPerPoint = props.width / rotatedSize([base[0], base[1]], props.page.rotation)[0]
+  return Math.max(64, Math.ceil((crop.width * cssPerPoint * pixelRatio()) / 64) * 64)
+}
+
+let cropController: AbortController | null = null
+let cropTimer: ReturnType<typeof setTimeout> | null = null
+
+function cancelCrops(): void {
+  cropController?.abort()
+  cropController = null
+  if (cropTimer) clearTimeout(cropTimer)
+  cropTimer = null
+}
+
+/** Draws the crops that have a bitmap (a stand-in while a sharper one renders). */
+function paintCrops(): void {
+  const canvas = cropCanvas.value
+  const base = renderer.baseSize(props.page)
+  if (!canvas) return
+  if (props.crops.length === 0 || !base) {
+    if (canvas.width !== 0) canvas.width = 0
+    return
+  }
+  const ratio = Math.min(pixelRatio(), Math.sqrt(8_000_000 / (props.width * props.height)))
+  canvas.width = Math.max(1, Math.round(props.width * ratio))
+  canvas.height = Math.max(1, Math.round(props.height * ratio))
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  ctx.save()
+  const scale = pageTransform(ctx, base, props.page.rotation, canvas.width, canvas.height)
+  ctx.imageSmoothingQuality = 'high'
+  for (const crop of props.crops) {
+    const key = renderer.cropKey(crop)
+    if (!key) continue
+    const bitmap = renderer.cache.get(key, cropWidth(crop, base)) ?? renderer.cache.best(key)
+    if (bitmap) {
+      ctx.drawImage(bitmap, crop.x * scale, crop.y * scale, crop.width * scale, crop.height * scale)
+    }
+  }
+  ctx.restore()
+}
+
+/** Paints what is cached now, then renders the sharpness the crops still lack. */
+function refreshCrops(): void {
+  cancelCrops()
+  paintCrops()
+  const base = renderer.baseSize(props.page)
+  if (!base || props.crops.length === 0) return
+  const missing = props.crops.filter((crop) => {
+    const key = renderer.cropKey(crop)
+    return key && !renderer.cache.get(key, cropWidth(crop, base))
+  })
+  if (missing.length === 0) return
+  const run = (): void => {
+    const own = new AbortController()
+    cropController = own
+    for (const crop of missing) {
+      void renderer.renderCrop(crop, cropWidth(crop, base), own.signal).then((bitmap) => {
+        if (!own.signal.aborted && bitmap) paintCrops()
+      })
+    }
+  }
+  // A crop with nothing to show yet renders at once; otherwise let a zoom gesture finish.
+  const blankNow = missing.some((crop) => {
+    const key = renderer.cropKey(crop)
+    return key && !renderer.cache.best(key)
+  })
+  if (blankNow) run()
+  else cropTimer = setTimeout(run, props.settleMs)
+}
+
 function drawLayer(canvas: HTMLCanvasElement, tool: StrokeObject['tool']): void {
   const base = renderer.baseSize(props.page)
   const strokes = props.strokes.filter((s) => s.tool === tool)
@@ -131,13 +207,26 @@ watch(
   () => [props.strokes, props.marks, props.width, props.height, props.page.rotation] as const,
   () => refreshInk(),
 )
+watch(
+  () =>
+    [
+      props.crops,
+      props.width,
+      props.height,
+      props.page.rotation,
+      renderer.baseSize(props.page),
+    ] as const,
+  () => refreshCrops(),
+)
 
 onMounted(() => {
   refreshBitmap()
   refreshInk()
+  refreshCrops()
 })
 onBeforeUnmount(() => {
   cancel()
+  cancelCrops()
   cancelAnimationFrame(inkFrame)
 })
 </script>
@@ -145,6 +234,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="page-canvas" :data-rendered="sharp">
     <canvas ref="bitmapCanvas" class="page-canvas__layer page-canvas__bitmap" aria-hidden="true" />
+    <canvas ref="cropCanvas" class="page-canvas__layer" data-layer="crops" aria-hidden="true" />
     <canvas
       ref="highlightCanvas"
       class="page-canvas__layer"

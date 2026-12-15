@@ -28,7 +28,7 @@ import {
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { buttonBit, isClickAction, isPress, resolvePress, type PressAction } from '@shared/input'
-import type { MarkObject, StrokeObject } from '@shared/notebook'
+import type { CropObject, MarkObject, StrokeObject } from '@shared/notebook'
 import {
   Button,
   DropdownMenu,
@@ -71,7 +71,7 @@ const notebook = useNotebookStore()
 const viewer = useViewerStore()
 const ink = useInkStore()
 const preferences = usePreferencesStore()
-const { renderer, sizes, strokesByPage, marksByPage } = useViewerContext()
+const { renderer, sizes, strokesByPage, marksByPage, cropsByPage } = useViewerContext()
 const textEdit = useTextEditStore()
 
 const scroller = ref<HTMLElement | null>(null)
@@ -112,6 +112,7 @@ const layout = computed<ViewerLayout>(() =>
 
 const NO_STROKES: StrokeObject[] = []
 const NO_MARKS: MarkObject[] = []
+const NO_CROPS: CropObject[] = []
 /** The page being erased or rearranged, as it would look if the gesture ended now. */
 const erasing = shallowRef<({ page: string } & InkPreview) | null>(null)
 
@@ -132,12 +133,25 @@ const mounted = computed(() => {
     const page = pages.value[index]!
     const strokes = strokesByPage.value.get(page.id) ?? NO_STROKES
     const marks = marksByPage.value.get(page.id) ?? NO_MARKS
+    const crops = cropsByPage.value.get(page.id) ?? NO_CROPS
     const gesture = erasing.value?.page === page.id ? erasing.value : null
     const shown = gesture ? gesture.strokes : strokes
     // The text being typed is drawn by its editor, not twice.
     const editing = textEdit.draft?.page === page.id ? textEdit.draft.id : null
     const shownMarks = (gesture ? gesture.marks : marks).filter((m) => m.id !== editing)
-    return { rect, index, page, strokes, marks, shown, shownMarks, size: renderer.baseSize(page) }
+    const shownCrops = gesture ? gesture.crops : crops
+    return {
+      rect,
+      index,
+      page,
+      strokes,
+      marks,
+      crops,
+      shown,
+      shownMarks,
+      shownCrops,
+      size: renderer.baseSize(page),
+    }
   })
 })
 
@@ -606,6 +620,7 @@ defineExpose({ zoomTo, goToPage })
             :height="item.rect.height"
             :strokes="item.shown"
             :marks="item.shownMarks"
+            :crops="item.shownCrops"
           />
           <!-- Objects layer: shapes, text and other objects (objects cards). -->
           <div class="viewer__layer" aria-hidden="true" />
@@ -613,6 +628,7 @@ defineExpose({ zoomTo, goToPage })
             :page="item.page"
             :strokes="item.strokes"
             :marks="item.marks"
+            :crops="item.crops"
             :size="item.size"
             :width="item.rect.width"
             :height="item.rect.height"
@@ -623,6 +639,7 @@ defineExpose({ zoomTo, goToPage })
             :page="item.page"
             :strokes="item.shown"
             :marks="item.shownMarks"
+            :crops="item.shownCrops"
             :size="item.size"
             :width="item.rect.width"
             :height="item.rect.height"

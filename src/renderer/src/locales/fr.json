@@ -211,6 +211,9 @@
     "deleteSelection": "Supprimer la sélection",
     "tool_shape": "Formes",
     "tool_text": "Texte",
+    "tool_crop": "Découper une région",
+    "cropHint": "Faites glisser sur une partie d'une page PDF pour la copier",
+    "cropReady": "Région copiée : collez-la sur n'importe quelle page",
     "shapeKind": "Type de forme",
     "shape_line": "Ligne",
     "shape_arrow": "Flèche",
@@ -294,6 +297,7 @@
     "lassoShape": "Changer la forme de sélection",
     "shape": "Formes",
     "text": "Texte",
+    "crop": "Découper une région",
     "finishSpline": "Terminer le polygone ou la courbe",
     "splineBack": "Supprimer le dernier point",
     "splineNudge": "Déplacer le dernier point"

@@ -8,7 +8,7 @@
  */
 
 import type { PDFDocumentProxy } from 'pdfjs-dist'
-import type { NotebookPage, PdfPage } from '@shared/notebook'
+import type { CropObject, NotebookPage } from '@shared/notebook'
 import type { PageSize } from '@shared/page-template'
 import { BitmapCache } from './bitmap-cache'
 import { pageTransform, rotatedSize } from './page-canvas'
@@ -16,7 +16,9 @@ import { drawPageTemplate } from './page-template-canvas'
 import { destroyPdf, loadPdf } from './pdf'
 
 /** Finds the bytes of the PDF a page comes from. */
-export type SourceResolver = (page: PdfPage) => { hash: string; bytes: Uint8Array } | null
+export type SourceResolver = (page: {
+  source: string
+}) => { hash: string; bytes: Uint8Array } | null
 
 /** Default bitmap budget: about 380 MB of RGBA pixels. */
 export const DEFAULT_CACHE_PIXELS = 96_000_000
@@ -32,6 +34,14 @@ export function pageBitmapKey(page: NotebookPage, hash?: string | null): string 
   if (page.type === 'pdf') return hash ? `pdf:${hash}:${page.sourcePage}:${page.rotation}` : null
   const { template, size, rotation, background, spacing } = page
   return `blank:${JSON.stringify([template, size, rotation, background ?? null, spacing ?? null])}`
+}
+
+/** Pixels a rendered crop may have; a crop zoomed in far is drawn softer rather than huge. */
+const MAX_CROP_PIXELS = 12_000_000
+
+/** Identifies the region a crop shows, so the same region pasted twice shares its bitmaps. */
+export function cropBitmapKey(crop: CropObject, hash: string): string {
+  return `crop:${hash}:${crop.sourcePage}:${crop.rect.join(',')}`
 }
 
 export class PageRenderer {
@@ -132,6 +142,56 @@ export class PageRenderer {
       return canvas
     } catch (error) {
       console.warn('Could not draw a page', error)
+      return null
+    } finally {
+      this.release()
+    }
+  }
+
+  /** Cache key of a crop's bitmap, or `null` if its source is missing. */
+  cropKey(crop: CropObject): string | null {
+    const source = this.resolve(crop)
+    return source ? cropBitmapKey(crop, source.hash) : null
+  }
+
+  /**
+   * A bitmap of the region a crop shows, `width` pixels wide. The page is drawn by pdf.js straight
+   * at this size (not cut out of a page bitmap), so the region stays sharp however far it is zoomed.
+   */
+  async renderCrop(
+    crop: CropObject,
+    width: number,
+    signal?: AbortSignal,
+  ): Promise<HTMLCanvasElement | null> {
+    const key = this.cropKey(crop)
+    if (!key) return null
+    const cached = this.cache.get(key, width)
+    if (cached) return cached
+    await this.slot()
+    try {
+      if (signal?.aborted || this.destroyed) return null
+      const ready = this.cache.get(key, width)
+      if (ready) return ready
+      const source = this.resolve(crop)
+      if (!source) return null
+      const doc = await this.document(source.hash, source.bytes)
+      const pdfPage = await doc.getPage(crop.sourcePage)
+      const [x, y, w, h] = crop.rect
+      const scale = Math.min(width, Math.sqrt((MAX_CROP_PIXELS * w) / h)) / w
+      const viewport = pdfPage.getViewport({ scale })
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.max(1, Math.round(w * scale))
+      canvas.height = Math.max(1, Math.round(h * scale))
+      await pdfPage.render({
+        canvas,
+        viewport,
+        // Device pixels: moves the region to the corner of the canvas.
+        transform: [1, 0, 0, 1, -x * scale, -y * scale],
+      }).promise
+      if (!this.destroyed) this.cache.set(key, canvas)
+      return canvas
+    } catch (error) {
+      console.warn('Could not draw a crop', error)
       return null
     } finally {
       this.release()

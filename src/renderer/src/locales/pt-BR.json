@@ -211,6 +211,9 @@
     "deleteSelection": "Excluir seleção",
     "tool_shape": "Formas",
     "tool_text": "Texto",
+    "tool_crop": "Recortar região",
+    "cropHint": "Arraste sobre parte de uma página PDF para copiá-la",
+    "cropReady": "Região copiada: cole em qualquer página",
     "shapeKind": "Tipo de forma",
     "shape_line": "Linha",
     "shape_arrow": "Seta",
@@ -294,6 +297,7 @@
     "lassoShape": "Alternar formato da seleção",
     "shape": "Formas",
     "text": "Texto",
+    "crop": "Recortar região",
     "finishSpline": "Concluir polígono ou curva",
     "splineBack": "Remover a última âncora",
     "splineNudge": "Mover a última âncora"

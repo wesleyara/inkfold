@@ -35,6 +35,8 @@ hex), so a notebook keeps working when the original files move or disappear. Onl
 On every save the main process writes each source with just the pages some notebook page uses:
 
 - a source no page uses is left out of `board.json` and of the archive;
+- a page a `crop` object cuts from counts as used, even when no notebook page shows it any more
+  (the crop's `source` and `sourcePage` are renumbered like a page's);
 - a source with every page used is written byte for byte;
 - otherwise a new PDF holds the used pages, in the original order. `hash` and `pageCount` describe
   this new PDF, and `sourcePage` refers to it (renumbered from 1). `name` stays the original file's
@@ -110,6 +112,19 @@ Limits:
       "size": 14,
       "color": "#1d2330",
     },
+    // a region of a source page, placed on this page (a question pasted on a blank page, say)
+    {
+      "id": "…",
+      "type": "crop",
+      "page": "<page id>",
+      "source": "<source id>",
+      "sourcePage": 2,
+      "rect": [36, 120, 300, 160],
+      "x": 40,
+      "y": 300,
+      "width": 300,
+      "height": 160,
+    },
   ],
   "tags": [{ "id": "…", "name": "Review", "color": "#ff0000" }],
   "preferences": {},
@@ -118,19 +133,20 @@ Limits:
 
 Field rules (checked when a notebook is opened):
 
-| Field         | Rule                                                                                                                                   |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`          | Non-empty string, unique within its collection.                                                                                        |
-| `rotation`    | `0`, `90`, `180` or `270` (defaults to `0`).                                                                                           |
-| `pdf` page    | `source` must name a source; `sourcePage` between 1 and that source's `pageCount`.                                                     |
-| `blank` page  | `template` is a non-empty string; both sizes are positive numbers; optional `background` is `#rrggbb` and `spacing` a positive number. |
-| object `page` | Must name a page. Order in the array is drawing order.                                                                                 |
-| `stroke`      | `tool` is `pen` or `highlighter`; `color` is `#rrggbb` or `#rrggbbaa`; `width` > 0.                                                    |
-| `shape`       | `shape` is a known kind (below); `color` is `#rrggbb`; `width` > 0; `points` are `[x, y]` pairs, as many as the kind needs.            |
-| `text`        | `x`, `y` numbers; `width` and `size` > 0; `text` a string; `font` is `sans`, `serif` or `mono`; `color` is `#rrggbb`.                  |
-| other objects | Object kinds this build does not know are kept untouched, so saving does not lose them.                                                |
-| `preferences` | Object; keys are defined by the features that use them (`blankPage`: options last used in the blank page dialog).                      |
-| collections   | `sources`, `pages`, `objects` and `tags` may be omitted (read as empty); unknown top-level keys are dropped.                           |
+| Field         | Rule                                                                                                                                                                           |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`          | Non-empty string, unique within its collection.                                                                                                                                |
+| `rotation`    | `0`, `90`, `180` or `270` (defaults to `0`).                                                                                                                                   |
+| `pdf` page    | `source` must name a source; `sourcePage` between 1 and that source's `pageCount`.                                                                                             |
+| `blank` page  | `template` is a non-empty string; both sizes are positive numbers; optional `background` is `#rrggbb` and `spacing` a positive number.                                         |
+| object `page` | Must name a page. Order in the array is drawing order.                                                                                                                         |
+| `stroke`      | `tool` is `pen` or `highlighter`; `color` is `#rrggbb` or `#rrggbbaa`; `width` > 0.                                                                                            |
+| `shape`       | `shape` is a known kind (below); `color` is `#rrggbb`; `width` > 0; `points` are `[x, y]` pairs, as many as the kind needs.                                                    |
+| `text`        | `x`, `y` numbers; `width` and `size` > 0; `text` a string; `font` is `sans`, `serif` or `mono`; `color` is `#rrggbb`.                                                          |
+| `crop`        | `source` must name a source; `sourcePage` an integer between 1 and its `pageCount`; `rect` is `[x, y, width, height]` with a size; `x`, `y` numbers; `width` and `height` > 0. |
+| other objects | Object kinds this build does not know are kept untouched, so saving does not lose them.                                                                                        |
+| `preferences` | Object; keys are defined by the features that use them (`blankPage`: options last used in the blank page dialog).                                                              |
+| collections   | `sources`, `pages`, `objects` and `tags` may be omitted (read as empty); unknown top-level keys are dropped.                                                                   |
 
 ### Strokes
 
@@ -166,6 +182,27 @@ written as `?` in the exported PDF.
 
 Shapes and text boxes need no schema change (`schemaVersion` stays 1): an older build keeps them as
 unknown objects. They are drawn above the strokes of their page, in the order of the array.
+
+### Crops
+
+A `crop` is a region of a PDF page placed on a page of the notebook, drawn as the PDF itself, not as
+a picture: sharp at any zoom and in the exported PDF. It refers to its origin by `source` and
+`sourcePage` (1-based, like a `pdf` page) and not to a notebook page, so it survives that page being
+deleted.
+
+- `rect` is the region in points of the source page as a viewer shows it: crop box and `/Rotate`
+  applied, origin at the top left, y down. These are the coordinates the ink of that page uses.
+- `x`, `y`, `width` and `height` are where it lands on `page` (unrotated page points, like every
+  object). They may differ from `rect`'s size: resizing stretches the region.
+- It has no color. It is drawn above the paper and under the ink of its page.
+- Export: the region is embedded as a Form XObject clipped to `rect` (`embedPage` with a bounding
+  box) and drawn under the page's ink. It is exported also when annotations are left out, since
+  it is content of the page. Identical regions share one form.
+- Pasting a crop into another notebook only works when that notebook holds the same source PDF
+  (same id and hash); otherwise it is skipped.
+
+A crop needs no schema change (`schemaVersion` stays 1). An older build keeps it as an unknown
+object, but does not know that it needs its source page, so it may drop that page on the next save.
 
 ### Blank page templates
 

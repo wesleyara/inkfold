@@ -12,7 +12,15 @@ import {
   type PageFrame,
   type Selectable,
 } from '@shared/lasso'
-import { isMark, isStroke, type NotebookPage, type TextObject } from '@shared/notebook'
+import {
+  isCrop,
+  type CropObject,
+  isMark,
+  isStroke,
+  type NotebookPage,
+  type StrokeObject,
+  type TextObject,
+} from '@shared/notebook'
 import { useInkStore } from './ink'
 import { useNotebookStore } from './notebook'
 
@@ -20,6 +28,11 @@ interface Clipboard {
   objects: readonly Selectable[]
   /** Page they were copied from. */
   page: NotebookPage
+  /**
+   * Hash of each source the crops among them refer to, by source id. Another notebook may use the
+   * same id for a different PDF, so a crop is only pasted where id and hash both match.
+   */
+  sources: ReadonlyMap<string, string>
 }
 
 export const useSelectionStore = defineStore('selection', () => {
@@ -41,7 +54,7 @@ export const useSelectionStore = defineStore('selection', () => {
     if (ids.value.size === 0) return []
     return (notebook.board?.objects ?? []).filter(
       (o): o is Selectable =>
-        (isStroke(o) || isMark(o)) && o.page === pageId.value && ids.value.has(o.id),
+        (isStroke(o) || isMark(o) || isCrop(o)) && o.page === pageId.value && ids.value.has(o.id),
     )
   })
   const hasSelection = computed(() => objects.value.length > 0)
@@ -65,7 +78,8 @@ export const useSelectionStore = defineStore('selection', () => {
   function recolor(color: string): void {
     const changed = objects.value
       .map((object) => ({ object, next: recolorObject(object, color) }))
-      .filter(({ object, next }) => object.color !== next.color)
+      .filter(({ object, next }) => object !== next)
+      .filter(({ object, next }) => (object as StrokeObject).color !== (next as StrokeObject).color)
     notebook.editStrokes('Recolor ink', new Map(changed.map(({ next }) => [next.id, [next]])))
   }
 
@@ -83,8 +97,21 @@ export const useSelectionStore = defineStore('selection', () => {
   function copy(): void {
     const page = notebook.board?.pages.find((p) => p.id === pageId.value)
     if (!page || !hasSelection.value) return
-    clipboard.value = { objects: objects.value, page }
+    clipboard.value = { objects: objects.value, page, sources: sourceHashes() }
     // The original is already there: the first paste on its page must not cover it.
+    pasted.clear()
+    pasted.set(page.id, 1)
+  }
+
+  /** Hash of every source of the open notebook, by source id. */
+  const sourceHashes = (): Map<string, string> =>
+    new Map((notebook.board?.sources ?? []).map((s) => [s.id, s.hash]))
+
+  /** Puts a region cut with the crop tool on the clipboard. */
+  function copyCrop(crop: CropObject, page: NotebookPage): void {
+    clipboard.value = { objects: [crop], page, sources: sourceHashes() }
+    // The region is not on the board: the first paste may land exactly where it was cut, but one
+    // step aside keeps it from hiding what it came from.
     pasted.clear()
     pasted.set(page.id, 1)
   }
@@ -111,10 +138,17 @@ export const useSelectionStore = defineStore('selection', () => {
     const size = to ?? from
     if (!size || notebook.id !== notebookId) return
     const source: PageFrame = { size: from ?? size, rotation: content.page.rotation }
+    // A crop needs its source PDF in this notebook: the same id and the same bytes.
+    const here = sourceHashes()
+    const pastable = content.objects.filter(
+      (o) =>
+        !isCrop(o) || (here.has(o.source) && here.get(o.source) === content.sources.get(o.source)),
+    )
+    if (pastable.length === 0) return
     const times = pasted.get(target.id) ?? 0
     pasted.set(target.id, times + 1)
     const added = placeObjects(
-      content.objects,
+      pastable,
       source,
       { size, rotation: target.rotation },
       times * PASTE_OFFSET,
@@ -147,6 +181,7 @@ export const useSelectionStore = defineStore('selection', () => {
     recolor,
     restyleText,
     copy,
+    copyCrop,
     cut,
     paste,
   }

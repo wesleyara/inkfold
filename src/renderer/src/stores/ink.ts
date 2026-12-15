@@ -149,6 +149,7 @@ export function parseInkPreferences(raw: unknown): InkPreferences {
       tool === 'lasso' ||
       tool === 'shape' ||
       tool === 'text' ||
+      tool === 'crop' ||
       tool === 'hand'
         ? tool
         : d.tool,

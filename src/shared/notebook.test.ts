@@ -219,3 +219,60 @@ describe('shapes and text boxes', () => {
     expect(errorOf(() => parseBoard(withObjects(object))).code).toBe('corrupt')
   })
 })
+
+describe('crop objects', () => {
+  const boardWith = (crop: Record<string, unknown>): unknown => ({
+    schemaVersion: 1,
+    sources: [{ id: 's', hash: 'a'.repeat(64), name: 'a.pdf', pageCount: 3 }],
+    pages: [
+      { id: 'p', type: 'blank', template: 'plain', size: [300, 200], rotation: 0 },
+      { id: 'q', type: 'pdf', source: 's', sourcePage: 1, rotation: 0 },
+    ],
+    objects: [
+      {
+        id: 'c',
+        type: 'crop',
+        page: 'p',
+        source: 's',
+        sourcePage: 2,
+        rect: [10, 20, 100, 50],
+        x: 5,
+        y: 6,
+        width: 100,
+        height: 50,
+        ...crop,
+      },
+    ],
+    tags: [],
+    preferences: {},
+  })
+
+  it('reads a crop of a page of a source', () => {
+    const { objects } = parseBoard(boardWith({}))
+    expect(objects[0]).toEqual({
+      id: 'c',
+      type: 'crop',
+      page: 'p',
+      source: 's',
+      sourcePage: 2,
+      rect: [10, 20, 100, 50],
+      x: 5,
+      y: 6,
+      width: 100,
+      height: 50,
+    })
+  })
+
+  it.each([
+    ['an unknown source', { source: 'nope' }],
+    ['a page past the end of the source', { sourcePage: 4 }],
+    ['page zero', { sourcePage: 0 }],
+    ['a fractional page', { sourcePage: 1.5 }],
+    ['an empty region', { rect: [0, 0, 0, 10] }],
+    ['a region of the wrong shape', { rect: [0, 0, 10] }],
+    ['no placement', { x: undefined }],
+    ['a placement without size', { width: 0 }],
+  ])('refuses %s', (_name, patch) => {
+    expect(() => parseBoard(boardWith(patch))).toThrow(NotebookFormatError)
+  })
+})

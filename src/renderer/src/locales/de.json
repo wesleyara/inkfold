@@ -211,6 +211,9 @@
     "deleteSelection": "Auswahl löschen",
     "tool_shape": "Formen",
     "tool_text": "Text",
+    "tool_crop": "Bereich ausschneiden",
+    "cropHint": "Über einen Teil einer PDF-Seite ziehen, um ihn zu kopieren",
+    "cropReady": "Bereich kopiert: auf einer beliebigen Seite einfügen",
     "shapeKind": "Art der Form",
     "shape_line": "Linie",
     "shape_arrow": "Pfeil",
@@ -294,6 +297,7 @@
     "lassoShape": "Auswahlform wechseln",
     "shape": "Formen",
     "text": "Text",
+    "crop": "Bereich ausschneiden",
     "finishSpline": "Polygon oder Kurve beenden",
     "splineBack": "Letzten Ankerpunkt entfernen",
     "splineNudge": "Letzten Ankerpunkt verschieben"
