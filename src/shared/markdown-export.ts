@@ -88,6 +88,19 @@ export function pathOperators(d: string): PDFOperator[] {
   return operators
 }
 
+/** Size in points of `formulas` stacked at `fontSize`: what a formula block is sized to. */
+export function formulaStackSize(
+  formulas: readonly MathVector[],
+  fontSize: number,
+): { width: number; height: number } {
+  const scale = fontSize / UNITS_PER_EM
+  const gaps = Math.max(formulas.length - 1, 0) * FORMULA_GAP_EM * fontSize
+  return {
+    width: Math.max(0, ...formulas.map((f) => f.width)) * scale,
+    height: formulas.reduce((sum, f) => sum + f.height * scale, 0) + gaps,
+  }
+}
+
 /** The operators that fill `formulas` stacked from the block's top left corner. */
 export function formulaOperators(
   block: MarkdownObject,

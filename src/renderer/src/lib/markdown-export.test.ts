@@ -8,7 +8,7 @@ import {
   PDFRef,
 } from 'pdf-lib'
 import { describe, expect, it } from 'vitest'
-import { extractFormulas, texToVector } from '@/lib/math-svg'
+import { extractFormulas, texToVector } from './math-svg'
 import { newMarkdown } from '@shared/markdown-block'
 import { pathOperators } from '@shared/markdown-export'
 import { createEmptyBoard, type Board, type MarkdownObject } from '@shared/notebook'

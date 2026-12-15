@@ -10,6 +10,7 @@ import { computed, markRaw, ref, shallowRef, toRaw, watch } from 'vue'
 import type { InkfoldApi, NotebookHandle, SaveNotebookOptions } from '@shared/ipc'
 import {
   notebookName,
+  type BlankPage,
   type Board,
   type NotebookErrorCode,
   type NotebookObject,
@@ -18,6 +19,7 @@ import {
   type StrokeObject,
 } from '@shared/notebook'
 import { replaceStrokes } from '@shared/ink'
+import { newMarkdown, pageBlockBox } from '@shared/markdown-block'
 import type { PageSize, PageTemplate } from '@shared/page-template'
 import {
   addBlankPage,
@@ -553,7 +555,7 @@ export const useNotebookStore = defineStore('notebook', () => {
   async function insertBlankPage(
     options: BlankPageOptions,
     position: InsertPosition,
-    { at = currentPageIndex.value, remember = false } = {},
+    { at = currentPageIndex.value, remember = false, markdown = false } = {},
   ): Promise<number | null> {
     if (!board.value) return null
     // `at` is read before awaiting: the neighbor is the page the user is on right now.
@@ -562,6 +564,14 @@ export const useNotebookStore = defineStore('notebook', () => {
     if (!current) return null
     const index = record('Add blank page', (b) => {
       const added = addBlankPage(b, options, position, at, size)
+      if (markdown) {
+        // A Markdown page is a blank page whose content is one block that fills it.
+        const page = b.pages[added] as BlankPage
+        b.objects = [
+          ...b.objects,
+          markRaw(newMarkdown(crypto.randomUUID(), page.id, 'page', pageBlockBox(page.size))),
+        ]
+      }
       currentPageIndex.value = added
       return added
     })
@@ -574,13 +584,14 @@ export const useNotebookStore = defineStore('notebook', () => {
    * paper, default spacing, the neighbor's size and `template`, else the default one.
    */
   async function addBlankPageQuick(
-    template: PageTemplate = usePreferencesStore().blankTemplate,
+    template: PageTemplate | 'markdown' = usePreferencesStore().blankTemplate,
     at?: number,
   ): Promise<number | null> {
     if (!board.value) return null
-    const options = { ...DEFAULT_BLANK_OPTIONS, template }
+    const markdown = template === 'markdown'
+    const options = { ...DEFAULT_BLANK_OPTIONS, template: markdown ? 'plain' : template }
     const position = board.value.pages.length > 0 ? 'after' : 'end'
-    return insertBlankPage(options, position, { at })
+    return insertBlankPage(options, position, { at, markdown })
   }
 
   /**

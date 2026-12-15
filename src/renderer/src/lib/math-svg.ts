@@ -4,6 +4,7 @@
  */
 
 import { type MathVector, parseMathSvg } from '@shared/math-vector'
+import { formulaStackSize } from '@shared/markdown-export'
 
 interface Engine {
   convert: (tex: string, display: boolean) => string
@@ -53,4 +54,22 @@ export function extractFormulas(markdown: string): { tex: string; display: boole
     if (tex) found.push({ tex, display: m[1] !== undefined })
   }
   return found
+}
+
+/**
+ * The size in points a formula block takes at `fontSize`: the formulas of `markdown` laid out the
+ * way the export draws them. `null` when there is nothing to measure or LaTeX is invalid.
+ */
+export async function formulaBlockSize(
+  markdown: string,
+  fontSize: number,
+): Promise<{ width: number; height: number } | null> {
+  const found = extractFormulas(markdown)
+  if (found.length === 0) return null
+  try {
+    const formulas = await Promise.all(found.map((f) => texToVector(f.tex, f.display)))
+    return formulaStackSize(formulas, fontSize)
+  } catch {
+    return null
+  }
 }

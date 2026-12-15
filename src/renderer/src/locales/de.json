@@ -131,7 +131,8 @@
     "spacing": "Abstand",
     "setDefault": "Diese Vorlage als Standard verwenden",
     "confirm": "Seite hinzufügen",
-    "failed": "Die Seite konnte nicht hinzugefügt werden. Versuche es erneut."
+    "failed": "Die Seite konnte nicht hinzugefügt werden. Versuche es erneut.",
+    "markdownPage": "Markdown-Seite"
   },
   "viewer": {
     "region": "Seiten des Notizbuchs",
@@ -227,7 +228,12 @@
     "font_serif": "Mit Serifen",
     "font_mono": "Festbreite",
     "textSize": "Textgröße",
-    "textEditor": "Textfeld"
+    "textEditor": "Textfeld",
+    "tool_block": "Markdown-Block",
+    "blockHint": "Ziehen, um einen Block zu zeichnen, oder einen anklicken, um ihn zu bearbeiten",
+    "formula": "Formel",
+    "markdownEditor": "Markdown-Block",
+    "markdownPlaceholder": "Markdown, Code, $$LaTeX$$ oder Mermaid schreiben"
   },
   "preferences": {
     "title": "Einstellungen",
@@ -300,7 +306,9 @@
     "crop": "Bereich ausschneiden",
     "finishSpline": "Polygon oder Kurve beenden",
     "splineBack": "Letzten Ankerpunkt entfernen",
-    "splineNudge": "Letzten Ankerpunkt verschieben"
+    "splineNudge": "Letzten Ankerpunkt verschieben",
+    "block": "Markdown-Block",
+    "formula": "Formel einfügen"
   },
   "pen": {
     "myPen": "Mein Stift",

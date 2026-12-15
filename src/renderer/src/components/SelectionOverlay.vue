@@ -5,7 +5,13 @@
  */
 import { computed } from 'vue'
 import { FRAME_MARGIN, HANDLES, handleDirection, inflate, objectsBounds } from '@shared/lasso'
-import type { CropObject, MarkObject, NotebookPage, StrokeObject } from '@shared/notebook'
+import type {
+  CropObject,
+  MarkdownObject,
+  MarkObject,
+  NotebookPage,
+  StrokeObject,
+} from '@shared/notebook'
 import type { PageSize } from '@shared/page-template'
 import { fromPagePoint } from '@/lib/page-canvas'
 import { useSelectionStore } from '@/stores/selection'
@@ -18,6 +24,8 @@ const props = defineProps<{
   marks: readonly MarkObject[]
   /** The page's cropped regions as shown. */
   crops: readonly CropObject[]
+  /** The page's Markdown blocks as shown. */
+  blocks: readonly MarkdownObject[]
   /** Unrotated size in points. */
   size: PageSize | null
   /** CSS size of the page box. */
@@ -30,7 +38,9 @@ const selection = useSelectionStore()
 const box = computed(() => {
   if (!props.size || selection.pageId !== props.page.id) return null
   const bounds = objectsBounds(
-    [...props.strokes, ...props.marks, ...props.crops].filter((s) => selection.ids.has(s.id)),
+    [...props.strokes, ...props.marks, ...props.crops, ...props.blocks].filter((s) =>
+      selection.ids.has(s.id),
+    ),
   )
   if (!bounds) return null
   const corner = (x: number, y: number): [number, number] =>

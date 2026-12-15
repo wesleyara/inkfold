@@ -1,0 +1,68 @@
+/*
+ * md-editor-v3 dressed for the page: the app's fonts (JetBrains Mono for code) and the radius token.
+ * A block sits on paper, which is white whatever the app theme is (the "invert pages" option turns
+ * the whole page, blocks included, with a CSS filter), so its colors are the paper's own: ink on
+ * white, not the interface's text color.
+ */
+
+.md-block {
+  --paper-ink: #1b1f27;
+  --paper-ink-muted: #5b6472;
+  --paper-rule: #d6dae1;
+  --paper-wash: #f1f3f6;
+  --paper-accent: #1f4fd8;
+}
+
+.md-block .md-editor,
+.md-block .md-editor-preview-wrapper {
+  --md-color: var(--paper-ink);
+  --md-hover-color: var(--paper-ink);
+  --md-bk-color: transparent;
+  --md-bk-color-outstand: var(--paper-wash);
+  --md-bk-hover-color: var(--paper-wash);
+  --md-border-color: var(--paper-rule);
+  --md-border-hover-color: var(--paper-rule);
+  --md-border-active-color: var(--paper-accent);
+  --md-modal-mask: transparent;
+  --md-scrollbar-bg-color: transparent;
+  --md-scrollbar-thumb-color: var(--paper-rule);
+  --md-scrollbar-thumb-hover-color: var(--paper-rule);
+  --md-scrollbar-thumb-active-color: var(--paper-rule);
+  font-family: var(--font-ui);
+}
+
+.md-block .md-editor {
+  background: transparent;
+}
+
+.md-block .md-editor .cm-editor,
+.md-block .md-editor .cm-scroller,
+.md-block .md-editor-preview code,
+.md-block .md-editor-preview pre,
+.md-block .md-editor-preview .md-editor-code pre code {
+  font-family: var(--font-mono);
+}
+
+.md-block .md-editor-preview {
+  font-family: var(--font-ui);
+  color: var(--paper-ink);
+}
+
+.md-block .md-editor-preview h1,
+.md-block .md-editor-preview h2,
+.md-block .md-editor-preview h3,
+.md-block .md-editor-preview h4 {
+  font-family: var(--font-display);
+}
+
+.md-block .md-editor-preview-wrapper {
+  padding: 0;
+}
+
+.md-block .md-editor-preview > :first-child {
+  margin-top: 0;
+}
+
+.md-block .md-editor-preview > :last-child {
+  margin-bottom: 0;
+}

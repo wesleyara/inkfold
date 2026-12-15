@@ -131,7 +131,8 @@
     "spacing": "间距",
     "setDefault": "将此模板设为默认",
     "confirm": "添加页面",
-    "failed": "无法添加页面，请重试。"
+    "failed": "无法添加页面，请重试。",
+    "markdownPage": "Markdown 页面"
   },
   "viewer": {
     "region": "笔记本页面",
@@ -227,7 +228,12 @@
     "font_serif": "衬线",
     "font_mono": "等宽",
     "textSize": "文字大小",
-    "textEditor": "文本框"
+    "textEditor": "文本框",
+    "tool_block": "Markdown 块",
+    "blockHint": "拖动以绘制块，或点击块进行编辑",
+    "formula": "公式",
+    "markdownEditor": "Markdown 块",
+    "markdownPlaceholder": "输入 Markdown、代码、$$LaTeX$$ 或 mermaid"
   },
   "preferences": {
     "title": "偏好设置",
@@ -300,7 +306,9 @@
     "crop": "裁剪区域",
     "finishSpline": "完成多边形或曲线",
     "splineBack": "删除最后一个锚点",
-    "splineNudge": "移动最后一个锚点"
+    "splineNudge": "移动最后一个锚点",
+    "block": "Markdown 块",
+    "formula": "插入公式"
   },
   "pen": {
     "myPen": "我的数位笔",

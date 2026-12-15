@@ -8,6 +8,8 @@ import {
   Eraser,
   Hand,
   Crop,
+  NotebookText,
+  Sigma,
   Highlighter,
   Lasso,
   Minus,
@@ -49,6 +51,7 @@ import {
   type LassoMode,
   type Tool,
 } from '@/stores/ink'
+import { useMarkdownEditStore } from '@/stores/markdownEdit'
 import { useSelectionStore } from '@/stores/selection'
 import { useTextEditStore } from '@/stores/textEdit'
 import StrokeEraserIcon from './StrokeEraserIcon.vue'
@@ -56,6 +59,7 @@ import StrokeEraserIcon from './StrokeEraserIcon.vue'
 const { t } = useI18n()
 const ink = useInkStore()
 const selection = useSelectionStore()
+const markdownEdit = useMarkdownEditStore()
 const textEdit = useTextEditStore()
 const open = ref(false)
 
@@ -139,6 +143,12 @@ const tools = computed(() => [
   },
   { value: 'text' as Tool, label: t('ink.tool_text'), icon: Type, shortcut: SHORTCUTS.text },
   { value: 'crop' as Tool, label: t('ink.tool_crop'), icon: Crop, shortcut: SHORTCUTS.crop },
+  {
+    value: 'block' as Tool,
+    label: t('ink.tool_block'),
+    icon: NotebookText,
+    shortcut: SHORTCUTS.block,
+  },
   { value: 'hand' as Tool, label: t('ink.tool_hand'), icon: Hand },
 ])
 
@@ -301,6 +311,21 @@ const eraserSizes = computed(() =>
         size="sm"
       />
     </template>
+    <template v-if="ink.tool === 'block'">
+      <ToolSeparator />
+      <span class="ink-toolbar__hint" role="status" data-testid="block-hint">
+        {{ t('ink.blockHint') }}
+      </span>
+      <IconButton
+        size="sm"
+        :label="t('ink.formula')"
+        :shortcut="SHORTCUTS.formula"
+        data-testid="insert-formula"
+        @click="markdownEdit.insertFormula()"
+      >
+        <Sigma />
+      </IconButton>
+    </template>
     <template v-if="ink.tool === 'crop'">
       <ToolSeparator />
       <span class="ink-toolbar__hint" role="status" data-testid="crop-hint">
@@ -361,7 +386,12 @@ const eraserSizes = computed(() =>
         <Button
           size="sm"
           variant="ghost"
-          :disabled="ink.tool === 'hand' || ink.tool === 'lasso' || ink.tool === 'crop'"
+          :disabled="
+            ink.tool === 'hand' ||
+            ink.tool === 'lasso' ||
+            ink.tool === 'crop' ||
+            ink.tool === 'block'
+          "
           :aria-label="t('ink.options')"
           :title="t('ink.options')"
         >
