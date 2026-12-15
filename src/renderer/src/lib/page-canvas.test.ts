@@ -1,6 +1,16 @@
-import { describe, expect, it } from 'vitest'
-import type { StrokeObject } from '@shared/notebook'
-import { drawInk, fromPagePoint, pageTransform, rotatedSize, toPagePoint } from './page-canvas'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { shapePath } from '@shared/marks'
+import type { ShapeObject, StrokeObject, TextObject } from '@shared/notebook'
+import { lineBaseline, textLayout } from '@shared/text'
+import { loadTextMetrics } from '@shared/text-metrics'
+import {
+  drawInk,
+  drawMarks,
+  fromPagePoint,
+  pageTransform,
+  rotatedSize,
+  toPagePoint,
+} from './page-canvas'
 
 /** Applies the recorded translate/rotate calls to a point, like a canvas would. */
 function recorder() {
@@ -117,5 +127,83 @@ describe('drawInk', () => {
     fills.length = 0
     drawInk(ctx, strokes, 1, '#23272f')
     expect(fills[0]).toEqual(['#ffe0668c', 'screen'])
+  })
+})
+
+describe('drawMarks', () => {
+  beforeAll(() => loadTextMetrics())
+
+  /** A context that records every call. */
+  function recording() {
+    const calls: [string, ...unknown[]][] = []
+    const ctx = new Proxy(
+      {},
+      {
+        get:
+          (_target, name: string) =>
+          (...args: unknown[]) =>
+            void calls.push([name, ...args]),
+        set: (_target, name: string, value: unknown) => {
+          calls.push(['set:' + name, value])
+          return true
+        },
+      },
+    ) as unknown as Parameters<typeof drawMarks>[0]
+    return { ctx, calls }
+  }
+
+  const shape: ShapeObject = {
+    id: 's',
+    type: 'shape',
+    page: 'p',
+    shape: 'ellipse',
+    color: '#c0392b',
+    width: 3,
+    points: [
+      [10, 10],
+      [110, 60],
+    ],
+  }
+  const text: TextObject = {
+    id: 't',
+    type: 'text',
+    page: 'p',
+    x: 12,
+    y: 40,
+    width: 60,
+    text: 'one two three four',
+    font: 'serif',
+    size: 12,
+    color: '#1d2330',
+  }
+
+  it('strokes the same path the export writes, scaled', () => {
+    const { ctx, calls } = recording()
+    drawMarks(ctx, [shape], 2)
+    expect(calls).toContainEqual(['set:strokeStyle', '#c0392b'])
+    expect(calls).toContainEqual(['set:lineWidth', 6])
+    const path = shapePath(shape)
+    const drawn = calls.filter(([name]) =>
+      ['moveTo', 'lineTo', 'bezierCurveTo', 'closePath'].includes(name!),
+    )
+    expect(drawn).toHaveLength(path.length)
+    expect(drawn[1]).toEqual(['bezierCurveTo', ...path[1]!.slice(1).map((n) => (n as number) * 2)])
+    expect(calls.at(-1)).toEqual(['stroke'])
+  })
+
+  it('writes each wrapped line where the export puts it', () => {
+    const { ctx, calls } = recording()
+    drawMarks(ctx, [text], 1)
+    const lines = textLayout(text).lines
+    expect(lines.length).toBeGreaterThan(1)
+    const written = calls.filter(([name]) => name === 'fillText')
+    expect(written).toEqual(lines.map((line, i) => ['fillText', line, 12, lineBaseline(text, i)]))
+    expect(calls).toContainEqual(['set:fillStyle', '#1d2330'])
+  })
+
+  it('skips empty text', () => {
+    const { ctx, calls } = recording()
+    drawMarks(ctx, [{ ...text, text: '  ' }], 1)
+    expect(calls.filter(([name]) => name === 'fillText')).toEqual([])
   })
 })

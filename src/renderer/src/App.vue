@@ -75,6 +75,8 @@ function onKeydown(event: KeyboardEvent): void {
           [SHORTCUTS.eraserType, () => ink.toggleEraserMode()],
           [SHORTCUTS.lasso, () => (ink.tool = 'lasso')],
           [SHORTCUTS.lassoShape, () => ink.toggleLassoMode()],
+          [SHORTCUTS.shape, () => (ink.tool = 'shape')],
+          [SHORTCUTS.text, () => (ink.tool = 'text')],
         ] satisfies [string, () => unknown][])
       : []),
     // Without a selection these keys keep whatever else they do.

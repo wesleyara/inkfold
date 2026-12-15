@@ -62,7 +62,7 @@ describe('selection store', () => {
     selection.select('p1', ['a', 'b'])
     selection.recolor('#ff0000')
     expect(objects().map((s) => s.color)).toEqual(['#ff0000', '#ff00008c', '#000000'])
-    expect(selection.strokes).toHaveLength(2)
+    expect(selection.objects).toHaveLength(2)
     useNotebookStore().undo()
     expect(objects().map((s) => s.color)).toEqual(['#000000', '#ffe0668c', '#000000'])
   })
@@ -76,7 +76,7 @@ describe('selection store', () => {
     const added = objects().slice(3)
     expect(added.map((s) => s.points[0]![0])).toEqual([10 + PASTE_OFFSET, 10 + 2 * PASTE_OFFSET])
     expect(new Set(objects().map((s) => s.id)).size).toBe(5)
-    expect(selection.strokes).toEqual([added[1]])
+    expect(selection.objects).toEqual([added[1]])
     useNotebookStore().undo()
     expect(objects()).toHaveLength(4)
   })
@@ -90,7 +90,7 @@ describe('selection store', () => {
     notebook.currentPageIndex = 1
     await selection.paste()
     expect(selection.pageId).toBe('p2')
-    expect(selection.strokes[0]).toMatchObject({ page: 'p2', points: stroke('a').points })
+    expect(selection.objects[0]).toMatchObject({ page: 'p2', points: stroke('a').points })
   })
 
   it('drops the selection with another tool, keeping what was copied', () => {

@@ -264,7 +264,7 @@ export function erase(
  */
 export function replaceStrokes(
   objects: readonly NotebookObject[],
-  replaced: ReadonlyMap<string, readonly StrokeObject[]>,
+  replaced: ReadonlyMap<string, readonly NotebookObject[]>,
 ): NotebookObject[] {
   return objects.flatMap<NotebookObject>((object) => [...(replaced.get(object.id) ?? [object])])
 }

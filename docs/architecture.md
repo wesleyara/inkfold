@@ -120,7 +120,8 @@ already stacks them; the objects layer is filled by its own features:
    the outlines of perfect-freehand (`src/shared/ink.ts`). Highlighters have their own canvas under
    the pen, blended with the page by CSS (`multiply`, or `screen` on dark paper) so text stays
    readable.
-3. **Objects layer:** shapes, text and other objects added to the page.
+3. **Objects layer:** shapes and text boxes (`src/shared/marks.ts`, `text.ts`), drawn by
+   `drawMarks` on the pen canvas above the strokes; other objects added to the page.
 4. **Drawing layer** (`InkLayer.vue`): a separate canvas for the stroke being drawn, painted inside
    the pointer event so it reaches the screen in the same frame, without redrawing the page. It
    also is the eraser: a gesture previews what is left and becomes one undo step when it ends.

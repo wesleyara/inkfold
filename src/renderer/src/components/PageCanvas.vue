@@ -7,10 +7,10 @@
  * the page never flashes empty. Re-renders wait for the size to settle.
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import type { NotebookPage, StrokeObject } from '@shared/notebook'
+import type { MarkObject, NotebookPage, StrokeObject } from '@shared/notebook'
 import { useViewerContext } from '@/composables/useViewerContext'
 import { highlighterBlend } from '@shared/ink'
-import { drawStrokes, pageTransform } from '@/lib/page-canvas'
+import { drawMarks, drawStrokes, pageTransform } from '@/lib/page-canvas'
 import { bitmapWidth } from '@/lib/viewer-layout'
 
 const props = withDefaults(
@@ -20,10 +20,12 @@ const props = withDefaults(
     width: number
     height: number
     strokes?: readonly StrokeObject[]
+    /** Shapes and text boxes, drawn over the pen ink. */
+    marks?: readonly MarkObject[]
     /** Wait this long after a size change before rendering a sharper bitmap. */
     settleMs?: number
   }>(),
-  { strokes: () => [], settleMs: 120 },
+  { strokes: () => [], marks: () => [], settleMs: 120 },
 )
 
 const { renderer } = useViewerContext()
@@ -95,7 +97,8 @@ function refreshBitmap(): void {
 function drawLayer(canvas: HTMLCanvasElement, tool: StrokeObject['tool']): void {
   const base = renderer.baseSize(props.page)
   const strokes = props.strokes.filter((s) => s.tool === tool)
-  if (strokes.length === 0 || !base) {
+  const marks = tool === 'pen' ? props.marks : []
+  if ((strokes.length === 0 && marks.length === 0) || !base) {
     if (canvas.width !== 0) canvas.width = 0
     return
   }
@@ -107,6 +110,7 @@ function drawLayer(canvas: HTMLCanvasElement, tool: StrokeObject['tool']): void 
   ctx.save()
   const scale = pageTransform(ctx, base, props.page.rotation, canvas.width, canvas.height)
   drawStrokes(ctx, strokes, scale)
+  drawMarks(ctx, marks, scale)
   ctx.restore()
 }
 
@@ -124,7 +128,7 @@ watch(
   () => refreshBitmap(),
 )
 watch(
-  () => [props.strokes, props.width, props.height, props.page.rotation] as const,
+  () => [props.strokes, props.marks, props.width, props.height, props.page.rotation] as const,
   () => refreshInk(),
 )
 

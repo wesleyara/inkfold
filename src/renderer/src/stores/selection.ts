@@ -1,17 +1,23 @@
 /**
- * The ink selected with the lasso (strokes of one page) and the strokes copied from it. Kept
- * outside the page components, which unmount when they scroll out of view.
+ * The ink selected with the lasso (strokes, shapes and text boxes of one page) and what was copied
+ * from it. Kept outside the page components, which unmount when they scroll out of view.
  */
 
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
-import { PASTE_OFFSET, placeStrokes, recolorStroke, type PageFrame } from '@shared/lasso'
-import { isStroke, type NotebookPage, type StrokeObject } from '@shared/notebook'
+import {
+  PASTE_OFFSET,
+  placeObjects,
+  recolorObject,
+  type PageFrame,
+  type Selectable,
+} from '@shared/lasso'
+import { isMark, isStroke, type NotebookPage, type TextObject } from '@shared/notebook'
 import { useInkStore } from './ink'
 import { useNotebookStore } from './notebook'
 
 interface Clipboard {
-  strokes: readonly StrokeObject[]
+  objects: readonly Selectable[]
   /** Page they were copied from. */
   page: NotebookPage
 }
@@ -31,13 +37,14 @@ export const useSelectionStore = defineStore('selection', () => {
    * The selected strokes as they are on the board now. Ids that undo took away are kept, so redo
    * brings the selection back with them.
    */
-  const strokes = computed<StrokeObject[]>(() => {
+  const objects = computed<Selectable[]>(() => {
     if (ids.value.size === 0) return []
     return (notebook.board?.objects ?? []).filter(
-      (o): o is StrokeObject => isStroke(o) && o.page === pageId.value && ids.value.has(o.id),
+      (o): o is Selectable =>
+        (isStroke(o) || isMark(o)) && o.page === pageId.value && ids.value.has(o.id),
     )
   })
-  const hasSelection = computed(() => strokes.value.length > 0)
+  const hasSelection = computed(() => objects.value.length > 0)
   const canPaste = computed(() => clipboard.value !== null)
 
   function select(page: string, strokeIds: readonly string[]): void {
@@ -51,21 +58,32 @@ export const useSelectionStore = defineStore('selection', () => {
   }
 
   function remove(): void {
-    notebook.editStrokes('Delete ink', new Map(strokes.value.map((s) => [s.id, []])))
+    notebook.editStrokes('Delete ink', new Map(objects.value.map((s) => [s.id, []])))
     clear()
   }
 
   function recolor(color: string): void {
-    const changed = strokes.value
-      .map((stroke) => ({ stroke, next: recolorStroke(stroke, color) }))
-      .filter(({ stroke, next }) => stroke.color !== next.color)
+    const changed = objects.value
+      .map((object) => ({ object, next: recolorObject(object, color) }))
+      .filter(({ object, next }) => object.color !== next.color)
     notebook.editStrokes('Recolor ink', new Map(changed.map(({ next }) => [next.id, [next]])))
+  }
+
+  /** The selected text boxes. */
+  const texts = computed(() => objects.value.filter((o): o is TextObject => o.type === 'text'))
+
+  /** Changes the font, size or color of the selected text boxes, as one undo step. */
+  function restyleText(patch: Partial<Pick<TextObject, 'font' | 'size' | 'color'>>): void {
+    const changed = texts.value
+      .map((text) => ({ ...text, ...patch }))
+      .filter((next, i) => JSON.stringify(next) !== JSON.stringify(texts.value[i]))
+    notebook.editStrokes('Change text', new Map(changed.map((next) => [next.id, [next]])))
   }
 
   function copy(): void {
     const page = notebook.board?.pages.find((p) => p.id === pageId.value)
     if (!page || !hasSelection.value) return
-    clipboard.value = { strokes: strokes.value, page }
+    clipboard.value = { objects: objects.value, page }
     // The original is already there: the first paste on its page must not cover it.
     pasted.clear()
     pasted.set(page.id, 1)
@@ -95,12 +113,12 @@ export const useSelectionStore = defineStore('selection', () => {
     const source: PageFrame = { size: from ?? size, rotation: content.page.rotation }
     const times = pasted.get(target.id) ?? 0
     pasted.set(target.id, times + 1)
-    const added = placeStrokes(
-      content.strokes,
+    const added = placeObjects(
+      content.objects,
       source,
       { size, rotation: target.rotation },
       times * PASTE_OFFSET,
-    ).map((stroke) => ({ ...stroke, id: crypto.randomUUID(), page: target.id }))
+    ).map((object) => ({ ...object, id: crypto.randomUUID(), page: target.id }))
     notebook.addStrokes('Paste ink', added)
     ink.tool = 'lasso'
     select(
@@ -119,13 +137,15 @@ export const useSelectionStore = defineStore('selection', () => {
   return {
     pageId,
     ids,
-    strokes,
+    objects,
+    texts,
     hasSelection,
     canPaste,
     select,
     clear,
     remove,
     recolor,
+    restyleText,
     copy,
     cut,
     paste,

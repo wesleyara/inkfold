@@ -84,6 +84,32 @@ Limits:
       "width": 2.5,
       "points": [[10.5, 20.25, 0.5]],
     },
+    // a vector shape; see "Shapes" below for what `points` mean
+    {
+      "id": "…",
+      "type": "shape",
+      "page": "<page id>",
+      "shape": "arrow",
+      "color": "#c0392b",
+      "width": 2.4,
+      "points": [
+        [40, 60],
+        [200, 60],
+      ],
+    },
+    // a text box; the text wraps at `width`
+    {
+      "id": "…",
+      "type": "text",
+      "page": "<page id>",
+      "x": 40,
+      "y": 100,
+      "width": 220,
+      "text": "Answer: 42",
+      "font": "sans",
+      "size": 14,
+      "color": "#1d2330",
+    },
   ],
   "tags": [{ "id": "…", "name": "Review", "color": "#ff0000" }],
   "preferences": {},
@@ -100,6 +126,8 @@ Field rules (checked when a notebook is opened):
 | `blank` page  | `template` is a non-empty string; both sizes are positive numbers; optional `background` is `#rrggbb` and `spacing` a positive number. |
 | object `page` | Must name a page. Order in the array is drawing order.                                                                                 |
 | `stroke`      | `tool` is `pen` or `highlighter`; `color` is `#rrggbb` or `#rrggbbaa`; `width` > 0.                                                    |
+| `shape`       | `shape` is a known kind (below); `color` is `#rrggbb`; `width` > 0; `points` are `[x, y]` pairs, as many as the kind needs.            |
+| `text`        | `x`, `y` numbers; `width` and `size` > 0; `text` a string; `font` is `sans`, `serif` or `mono`; `color` is `#rrggbb`.                  |
 | other objects | Object kinds this build does not know are kept untouched, so saving does not lose them.                                                |
 | `preferences` | Object; keys are defined by the features that use them (`blankPage`: options last used in the blank page dialog).                      |
 | collections   | `sources`, `pages`, `objects` and `tags` may be omitted (read as empty); unknown top-level keys are dropped.                           |
@@ -113,6 +141,31 @@ sensitivity turned off store `0.5`, which draws at exactly `width`. `highlighter
 under the pen ones, blended with the page (`multiply`, or `screen` on dark paper); this build writes
 them with an alpha (`#rrggbb8c`). Erasing part of a stroke replaces it with the remaining pieces,
 each an ordinary stroke.
+
+### Shapes
+
+Shapes are stroked, never filled, with a round pen of constant `width`. The geometry is generated
+from `points` by `shapePath` in [`src/shared/marks.ts`](../src/shared/marks.ts), as lines and cubic
+Béziers; the canvas and the PDF export draw that same path, so the two look alike.
+
+| `shape`            | `points`                                                                                                                       |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| `line`, `arrow`    | Start and end (exactly 2). The arrowhead is two barbs at the end.                                                              |
+| `rect`, `ellipse`  | Two opposite corners (exactly 2); an ellipse fills that box.                                                                   |
+| `axes`             | The origin and the far end of both axes (exactly 2). Arrowheads and ticks every 24 pt.                                         |
+| `polygon`, `curve` | The anchors, 2 or more. `curve` is a smooth Catmull-Rom curve through them; `closed: true` joins the last anchor to the first. |
+
+### Text boxes
+
+The top left corner of the box is at `x`, `y`. Lines wrap at `width` and break at newlines; line
+spacing is 1.25 times `size`. The fonts are the standard PDF fonts (`sans` is Helvetica, `serif`
+Times, `mono` Courier), and the line breaks are computed with their metrics
+(`layoutText` in [`src/shared/text.ts`](../src/shared/text.ts)), so the screen and the export wrap
+alike. These fonts hold Western European letters only: other characters show on screen but are
+written as `?` in the exported PDF.
+
+Shapes and text boxes need no schema change (`schemaVersion` stays 1): an older build keeps them as
+unknown objects. They are drawn above the strokes of their page, in the order of the array.
 
 ### Blank page templates
 

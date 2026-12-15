@@ -208,7 +208,23 @@
     "selectionColor": "Farbe der Auswahl",
     "copy": "Auswahl kopieren",
     "paste": "Einfügen",
-    "deleteSelection": "Auswahl löschen"
+    "deleteSelection": "Auswahl löschen",
+    "tool_shape": "Formen",
+    "tool_text": "Text",
+    "shapeKind": "Art der Form",
+    "shape_line": "Linie",
+    "shape_arrow": "Pfeil",
+    "shape_rect": "Rechteck",
+    "shape_ellipse": "Ellipse",
+    "shape_axes": "Koordinatenachsen",
+    "shape_polygon": "Polygon",
+    "shape_curve": "Glatte Kurve",
+    "textFont": "Schrift",
+    "font_sans": "Serifenlos",
+    "font_serif": "Mit Serifen",
+    "font_mono": "Festbreite",
+    "textSize": "Textgröße",
+    "textEditor": "Textfeld"
   },
   "preferences": {
     "title": "Einstellungen",
@@ -275,7 +291,12 @@
     "deleteSelection": "Ausgewählte Striche löschen",
     "deselect": "Auswahl aufheben",
     "lasso": "Lasso",
-    "lassoShape": "Auswahlform wechseln"
+    "lassoShape": "Auswahlform wechseln",
+    "shape": "Formen",
+    "text": "Text",
+    "finishSpline": "Polygon oder Kurve beenden",
+    "splineBack": "Letzten Ankerpunkt entfernen",
+    "splineNudge": "Letzten Ankerpunkt verschieben"
   },
   "pen": {
     "myPen": "Mein Stift",

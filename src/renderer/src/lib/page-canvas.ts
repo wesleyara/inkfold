@@ -6,8 +6,10 @@
 
 import { toRaw } from 'vue'
 import { highlighterBlend, outlinePath, strokeOutline, type Point } from '@shared/ink'
-import type { PageRotation, StrokeObject } from '@shared/notebook'
+import { shapePath } from '@shared/marks'
+import type { MarkObject, PageRotation, StrokeObject } from '@shared/notebook'
 import type { PageSize } from '@shared/page-template'
+import { BASELINE, FONT_STACKS, textLayout } from '@shared/text'
 
 /** `size` turned by `rotation`: what the page looks like on screen. */
 export function rotatedSize(size: PageSize, rotation: number): PageSize {
@@ -145,4 +147,68 @@ export function drawInk(
     strokes.filter((s) => s.tool === 'pen'),
     scale,
   )
+}
+
+/** The context calls shapes and text need. */
+type MarkContext = Pick<
+  CanvasRenderingContext2D,
+  | 'beginPath'
+  | 'moveTo'
+  | 'lineTo'
+  | 'bezierCurveTo'
+  | 'closePath'
+  | 'stroke'
+  | 'fillText'
+  | 'save'
+  | 'restore'
+  | 'scale'
+  | 'strokeStyle'
+  | 'fillStyle'
+  | 'lineWidth'
+  | 'lineCap'
+  | 'lineJoin'
+  | 'font'
+  | 'textBaseline'
+>
+
+/** Draws shapes and text boxes in the order given. The caller sets up the transform. */
+export function drawMarks(ctx: MarkContext, marks: readonly MarkObject[], scale: number): void {
+  for (const mark of marks) {
+    if (mark.type === 'shape') {
+      ctx.strokeStyle = mark.color
+      ctx.lineWidth = mark.width * scale
+      ctx.lineCap = 'round'
+      ctx.lineJoin = 'round'
+      ctx.beginPath()
+      for (const command of shapePath(mark)) {
+        if (command[0] === 'M') ctx.moveTo(command[1] * scale, command[2] * scale)
+        else if (command[0] === 'L') ctx.lineTo(command[1] * scale, command[2] * scale)
+        else if (command[0] === 'C') {
+          ctx.bezierCurveTo(
+            command[1] * scale,
+            command[2] * scale,
+            command[3] * scale,
+            command[4] * scale,
+            command[5] * scale,
+            command[6] * scale,
+          )
+        } else ctx.closePath()
+      }
+      ctx.stroke()
+      continue
+    }
+    if (mark.text.trim() === '') continue
+    const { lines, lineHeight } = textLayout(mark)
+    ctx.fillStyle = mark.color
+    ctx.font = `${mark.size * scale}px ${FONT_STACKS[mark.font]}`
+    ctx.textBaseline = 'alphabetic'
+    lines.forEach((line, index) => {
+      if (line === '') return
+      ctx.fillText(
+        line,
+        mark.x * scale,
+        (mark.y + index * lineHeight + BASELINE * mark.size) * scale,
+      )
+    })
+  }
 }

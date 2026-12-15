@@ -208,7 +208,23 @@
     "selectionColor": "Color de la selección",
     "copy": "Copiar selección",
     "paste": "Pegar",
-    "deleteSelection": "Eliminar selección"
+    "deleteSelection": "Eliminar selección",
+    "tool_shape": "Formas",
+    "tool_text": "Texto",
+    "shapeKind": "Tipo de forma",
+    "shape_line": "Línea",
+    "shape_arrow": "Flecha",
+    "shape_rect": "Rectángulo",
+    "shape_ellipse": "Elipse",
+    "shape_axes": "Ejes de coordenadas",
+    "shape_polygon": "Polígono",
+    "shape_curve": "Curva suave",
+    "textFont": "Fuente",
+    "font_sans": "Sin serifa",
+    "font_serif": "Con serifa",
+    "font_mono": "Monoespaciada",
+    "textSize": "Tamaño del texto",
+    "textEditor": "Cuadro de texto"
   },
   "preferences": {
     "title": "Preferencias",
@@ -275,7 +291,12 @@
     "deleteSelection": "Eliminar los trazos seleccionados",
     "deselect": "Quitar la selección",
     "lasso": "Lazo",
-    "lassoShape": "Cambiar la forma de selección"
+    "lassoShape": "Cambiar la forma de selección",
+    "shape": "Formas",
+    "text": "Texto",
+    "finishSpline": "Terminar polígono o curva",
+    "splineBack": "Quitar el último ancla",
+    "splineNudge": "Mover el último ancla"
   },
   "pen": {
     "myPen": "Mi lápiz",

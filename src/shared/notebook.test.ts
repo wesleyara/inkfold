@@ -166,3 +166,56 @@ describe('notebookName', () => {
     expect(notebookName('plain')).toBe('plain')
   })
 })
+
+describe('shapes and text boxes', () => {
+  const withObjects = (...objects: unknown[]): Record<string, unknown> => ({
+    ...sampleBoard(),
+    objects,
+  })
+  const shape = {
+    id: 'sh',
+    type: 'shape',
+    page: 'p1',
+    shape: 'curve',
+    color: '#c0392b',
+    width: 2.4,
+    points: [
+      [1, 2],
+      [30, 40],
+      [60, 5],
+    ],
+    closed: true,
+  }
+  const text = {
+    id: 'tx',
+    type: 'text',
+    page: 'p2',
+    x: 10,
+    y: 20,
+    width: 120,
+    text: 'Answer: 42\nsecond line',
+    font: 'serif',
+    size: 14,
+    color: '#1d2330',
+  }
+
+  it('reads them back as they were written', () => {
+    const board = parseBoard(JSON.parse(JSON.stringify(withObjects(shape, text))))
+    expect(board.objects).toEqual([shape, text])
+  })
+
+  it.each<[string, Record<string, unknown>]>([
+    ['a shape of an unknown kind', { ...shape, shape: 'star' }],
+    ['a rectangle with three points', { ...shape, shape: 'rect' }],
+    ['a shape with a bad point', { ...shape, points: [[1], [2, 3]] }],
+    ['a shape with a transparent color', { ...shape, color: '#c0392b80' }],
+    ['a shape without width', { ...shape, width: 0 }],
+    ['a closed flag that is not a boolean', { ...shape, closed: 'yes' }],
+    ['a text without a font', { ...text, font: 'comic' }],
+    ['a text with no size', { ...text, size: -1 }],
+    ['a text without a string', { ...text, text: 5 }],
+    ['a text with a box of no width', { ...text, width: 0 }],
+  ])('rejects %s', (_name, object) => {
+    expect(errorOf(() => parseBoard(withObjects(object))).code).toBe('corrupt')
+  })
+})

@@ -208,7 +208,23 @@
     "selectionColor": "所选内容颜色",
     "copy": "复制所选内容",
     "paste": "粘贴",
-    "deleteSelection": "删除所选内容"
+    "deleteSelection": "删除所选内容",
+    "tool_shape": "形状",
+    "tool_text": "文本",
+    "shapeKind": "形状类型",
+    "shape_line": "直线",
+    "shape_arrow": "箭头",
+    "shape_rect": "矩形",
+    "shape_ellipse": "椭圆",
+    "shape_axes": "坐标轴",
+    "shape_polygon": "多边形",
+    "shape_curve": "平滑曲线",
+    "textFont": "字体",
+    "font_sans": "无衬线",
+    "font_serif": "衬线",
+    "font_mono": "等宽",
+    "textSize": "文字大小",
+    "textEditor": "文本框"
   },
   "preferences": {
     "title": "偏好设置",
@@ -275,7 +291,12 @@
     "deleteSelection": "删除所选笔迹",
     "deselect": "取消选择",
     "lasso": "套索",
-    "lassoShape": "切换选择形状"
+    "lassoShape": "切换选择形状",
+    "shape": "形状",
+    "text": "文本",
+    "finishSpline": "完成多边形或曲线",
+    "splineBack": "删除最后一个锚点",
+    "splineNudge": "移动最后一个锚点"
   },
   "pen": {
     "myPen": "我的数位笔",

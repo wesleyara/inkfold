@@ -18,7 +18,9 @@ import {
   createEmptyBoard,
   type Board,
   type NotebookPage,
+  type ShapeObject,
   type StrokeObject,
+  type TextObject,
 } from '@shared/notebook'
 import {
   exportPdf,
@@ -139,6 +141,120 @@ describe('inkMatrix', () => {
       x1: 10,
       y1: 10,
     })
+  })
+})
+
+const shapeObject = (id: string, page: string, extra: Partial<ShapeObject> = {}): ShapeObject => ({
+  id,
+  type: 'shape',
+  page,
+  shape: 'rect',
+  color: '#00ff00',
+  width: 3,
+  points: [
+    [20, 20],
+    [120, 80],
+  ],
+  ...extra,
+})
+
+const textObject = (id: string, page: string, extra: Partial<TextObject> = {}): TextObject => ({
+  id,
+  type: 'text',
+  page,
+  x: 20,
+  y: 30,
+  width: 200,
+  text: 'Answer 42',
+  font: 'sans',
+  size: 14,
+  color: '#0000ff',
+  ...extra,
+})
+
+describe('exportPdf shapes and text', () => {
+  it('strokes shapes as vectors with round caps and their color and width', async () => {
+    const sources = { [HASH]: await sizedPdf(1) }
+    const doc = await run(
+      board(
+        [pdfPage('p', 1), blank('b')],
+        [shapeObject('1', 'p'), shapeObject('2', 'b', { shape: 'ellipse', color: '#ff0000' })],
+      ),
+      sources,
+    )
+    const rect = contentOf(doc, 0)
+    expect(rect).toContain('0 1 0 RG')
+    expect(rect).toContain('3 w')
+    expect(rect).toContain('1 J')
+    expect(rect).toMatch(/\bS\n/)
+    const ellipse = contentOf(doc, 1)
+    expect(ellipse).toContain('1 0 0 RG')
+    expect(ellipse.match(/ c\n/g)).toHaveLength(4)
+  })
+
+  it('writes text as real text in a standard font, wrapped like the screen', async () => {
+    const sources = { [HASH]: await sizedPdf(1) }
+    const bytes = await exportPdf({
+      board: board(
+        [pdfPage('p', 1)],
+        [textObject('t', 'p', { text: 'Answer 42\nsecond line', width: 400 })],
+      ),
+      sources,
+      options: ALL,
+    })
+    const loading = getDocument({ data: bytes.slice() })
+    const page = await (await loading.promise).getPage(1)
+    const content = await page.getTextContent()
+    const shown = content.items.map((item) => ('str' in item ? item.str : '')).join('|')
+    expect(shown).toContain('Answer 42')
+    expect(shown).toContain('second line')
+    await loading.destroy()
+    expect(contentOf(await PDFDocument.load(bytes), 0)).toContain('0 0 1 rg')
+  })
+
+  it('puts the text where the screen has it, on a rotated page too', async () => {
+    const doc = await PDFDocument.create()
+    doc.addPage([300, 200]).setRotation(degrees(90))
+    const bytes = await exportPdf({
+      board: {
+        ...createEmptyBoard(),
+        sources: [{ id: 's', hash: HASH, name: 'x.pdf', pageCount: 1 }],
+        pages: [pdfPage('p', 1)],
+        objects: [textObject('t', 'p', { x: 10, y: 10, width: 100, text: 'Hi' })],
+      },
+      sources: { [HASH]: await doc.save() },
+      options: ALL,
+    })
+    const loading = getDocument({ data: bytes.slice() })
+    const page = await (await loading.promise).getPage(1)
+    const viewport = page.getViewport({ scale: 1 })
+    const [item] = (await page.getTextContent()).items
+    const [x, y] = viewport.convertToViewportPoint(
+      (item as { transform: number[] }).transform[4]!,
+      (item as { transform: number[] }).transform[5]!,
+    )
+    // The ink coordinates are in the page as pdf.js shows it: the baseline is a little below y = 10.
+    expect(x).toBeCloseTo(10, 0)
+    expect(y).toBeGreaterThan(10)
+    expect(y).toBeLessThan(10 + 14 * 1.25)
+    await loading.destroy()
+  })
+
+  it('leaves shapes and text out without annotations', async () => {
+    const sources = { [HASH]: await sizedPdf(1) }
+    const input = board([pdfPage('p', 1)], [shapeObject('1', 'p'), textObject('2', 'p')])
+    const clean = await run(input, sources, { pages: null, annotations: false })
+    expect(contentOf(clean, 0)).not.toContain('0 1 0 RG')
+    expect(contentOf(clean, 0)).not.toContain('Tj')
+  })
+
+  it('writes letters the standard fonts lack as a question mark instead of failing', async () => {
+    const sources = { [HASH]: await sizedPdf(1) }
+    const doc = await run(
+      board([pdfPage('p', 1)], [textObject('t', 'p', { text: 'ok 漢' })]),
+      sources,
+    )
+    expect(doc.getPageCount()).toBe(1)
   })
 })
 
