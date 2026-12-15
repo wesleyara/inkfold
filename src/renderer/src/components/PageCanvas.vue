@@ -6,11 +6,19 @@
  * While a sharper bitmap renders (after zooming, say) the best cached one is shown stretched, so
  * the page never flashes empty. Re-renders wait for the size to settle.
  */
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import type { CropObject, MarkObject, NotebookPage, StrokeObject } from '@shared/notebook'
+import { computed, getCurrentInstance, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import type {
+  CropObject,
+  MarkdownObject,
+  MarkObject,
+  NotebookPage,
+  StrokeObject,
+} from '@shared/notebook'
 import { useViewerContext } from '@/composables/useViewerContext'
 import { highlighterBlend } from '@shared/ink'
 import { drawMarks, drawStrokes, pageTransform, rotatedSize } from '@/lib/page-canvas'
+import { drawableBlocks } from '@/lib/markdown/block-bitmaps'
+import { blockBitmaps } from '@/lib/markdown/thumb'
 import { bitmapWidth } from '@/lib/viewer-layout'
 
 const props = withDefaults(
@@ -24,15 +32,22 @@ const props = withDefaults(
     marks?: readonly MarkObject[]
     /** Regions of PDF pages pasted here, drawn under the ink. */
     crops?: readonly CropObject[]
+    /**
+     * Markdown blocks to draw as small pictures (the thumbnail strip). The viewer leaves this out:
+     * it draws them as DOM in the slot.
+     */
+    blocks?: readonly MarkdownObject[]
     /** Wait this long after a size change before rendering a sharper bitmap. */
     settleMs?: number
   }>(),
-  { strokes: () => [], marks: () => [], crops: () => [], settleMs: 120 },
+  { strokes: () => [], marks: () => [], crops: () => [], blocks: () => [], settleMs: 120 },
 )
 
 const { renderer } = useViewerContext()
 const bitmapCanvas = ref<HTMLCanvasElement | null>(null)
 const cropCanvas = ref<HTMLCanvasElement | null>(null)
+const blockCanvas = ref<HTMLCanvasElement | null>(null)
+const appContext = getCurrentInstance()!.appContext
 const inkCanvas = ref<HTMLCanvasElement | null>(null)
 /** Highlighter ink has its own layer under the pen, so CSS can blend it with the page. */
 const highlightCanvas = ref<HTMLCanvasElement | null>(null)
@@ -170,6 +185,46 @@ function refreshCrops(): void {
   else cropTimer = setTimeout(run, props.settleMs)
 }
 
+/** Draws the pictures of the Markdown blocks that are ready and renders the rest. */
+function paintBlocks(): void {
+  const canvas = blockCanvas.value
+  const base = renderer.baseSize(props.page)
+  const blocks = drawableBlocks(props.blocks)
+  if (!canvas) return
+  if (blocks.length === 0 || !base) {
+    if (canvas.width !== 0) canvas.width = 0
+    return
+  }
+  const bitmaps = blockBitmaps(appContext)
+  const ratio = Math.min(pixelRatio(), Math.sqrt(8_000_000 / (props.width * props.height)))
+  canvas.width = Math.max(1, Math.round(props.width * ratio))
+  canvas.height = Math.max(1, Math.round(props.height * ratio))
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return
+  ctx.save()
+  const scale = pageTransform(ctx, base, props.page.rotation, canvas.width, canvas.height)
+  ctx.imageSmoothingQuality = 'high'
+  const wanted = props.blocks
+  for (const block of blocks) {
+    const picture = bitmaps.get(block)
+    if (picture) {
+      ctx.drawImage(
+        picture,
+        block.x * scale,
+        block.y * scale,
+        block.width * scale,
+        block.height * scale,
+      )
+    } else {
+      void bitmaps.request(block).then((done) => {
+        // Paint once, unless the blocks changed meanwhile (their own watch repaints then).
+        if (done && wanted === props.blocks) paintBlocks()
+      })
+    }
+  }
+  ctx.restore()
+}
+
 function drawLayer(canvas: HTMLCanvasElement, tool: StrokeObject['tool']): void {
   const base = renderer.baseSize(props.page)
   const strokes = props.strokes.filter((s) => s.tool === tool)
@@ -204,6 +259,17 @@ watch(
   () => refreshBitmap(),
 )
 watch(
+  () =>
+    [
+      props.blocks,
+      props.width,
+      props.height,
+      props.page.rotation,
+      renderer.baseSize(props.page),
+    ] as const,
+  () => paintBlocks(),
+)
+watch(
   () => [props.strokes, props.marks, props.width, props.height, props.page.rotation] as const,
   () => refreshInk(),
 )
@@ -223,6 +289,7 @@ onMounted(() => {
   refreshBitmap()
   refreshInk()
   refreshCrops()
+  paintBlocks()
 })
 onBeforeUnmount(() => {
   cancel()
@@ -235,6 +302,7 @@ onBeforeUnmount(() => {
   <div class="page-canvas" :data-rendered="sharp">
     <canvas ref="bitmapCanvas" class="page-canvas__layer page-canvas__bitmap" aria-hidden="true" />
     <canvas ref="cropCanvas" class="page-canvas__layer" data-layer="crops" aria-hidden="true" />
+    <canvas ref="blockCanvas" class="page-canvas__layer" data-layer="markdown" aria-hidden="true" />
     <slot />
     <canvas
       ref="highlightCanvas"
