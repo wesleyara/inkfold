@@ -8,8 +8,10 @@ import {
   Eraser,
   Hand,
   Crop,
+  MousePointer2,
   NotebookText,
   Sigma,
+  SquareDashed,
   Highlighter,
   Lasso,
   Minus,
@@ -19,7 +21,7 @@ import {
   SlidersHorizontal,
   Spline,
   Square,
-  SquareDashed,
+  Frame,
   Trash2,
   Type,
 } from 'lucide-vue-next'
@@ -118,6 +120,12 @@ const tools = computed(() => [
       selected: ink.eraserMode,
       options: eraserModes.value,
     },
+  },
+  {
+    value: 'move' as Tool,
+    label: t('ink.tool_move'),
+    icon: MousePointer2,
+    shortcut: SHORTCUTS.move,
   },
   {
     value: 'lasso' as Tool,
@@ -229,12 +237,17 @@ const selectionColor = computed({
 
 /** Text controls act on the text tool's defaults, the text being typed and the selected text. */
 const showText = computed(
-  () => ink.tool === 'text' || (ink.tool === 'lasso' && selection.texts.length > 0),
+  () =>
+    ink.tool === 'text' ||
+    ((ink.tool === 'lasso' || ink.tool === 'move') && selection.texts.length > 0),
 )
 
 /** What the controls show: the selected text when there is one, else the defaults. */
 const textView = computed(() => {
-  const first = ink.tool === 'lasso' || textEdit.draft === null ? selection.texts[0] : undefined
+  const first =
+    ink.tool === 'lasso' || ink.tool === 'move' || textEdit.draft === null
+      ? selection.texts[0]
+      : undefined
   return first ?? ink.textStyle
 })
 
@@ -341,7 +354,7 @@ const eraserSizes = computed(() =>
         <ClipboardPaste />
       </IconButton>
     </template>
-    <template v-if="ink.tool === 'lasso'">
+    <template v-if="ink.tool === 'lasso' || ink.tool === 'move'">
       <template v-if="selection.hasSelection">
         <ToolSeparator />
         <ColorSwatchGroup
@@ -350,6 +363,15 @@ const eraserSizes = computed(() =>
           :label="t('ink.selectionColor')"
           size="sm"
         />
+        <IconButton
+          v-if="selection.blocks.length > 0"
+          size="sm"
+          :label="t('ink.blockBorder')"
+          data-testid="toggle-block-border"
+          @click="selection.toggleBlockBorder()"
+        >
+          <Frame />
+        </IconButton>
       </template>
       <ToolSeparator />
       <IconButton
@@ -389,6 +411,7 @@ const eraserSizes = computed(() =>
           :disabled="
             ink.tool === 'hand' ||
             ink.tool === 'lasso' ||
+            ink.tool === 'move' ||
             ink.tool === 'crop' ||
             ink.tool === 'block'
           "

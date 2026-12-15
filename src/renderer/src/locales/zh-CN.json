@@ -233,7 +233,9 @@
     "blockHint": "拖动以绘制块，或点击块进行编辑",
     "formula": "公式",
     "markdownEditor": "Markdown 块",
-    "markdownPlaceholder": "输入 Markdown、代码、$$LaTeX$$ 或 mermaid"
+    "markdownPlaceholder": "输入 Markdown、代码、$$LaTeX$$ 或 mermaid",
+    "tool_move": "移动",
+    "blockBorder": "块边框"
   },
   "preferences": {
     "title": "偏好设置",
@@ -308,7 +310,8 @@
     "splineBack": "删除最后一个锚点",
     "splineNudge": "移动最后一个锚点",
     "block": "Markdown 块",
-    "formula": "插入公式"
+    "formula": "插入公式",
+    "move": "移动和调整大小"
   },
   "pen": {
     "myPen": "我的数位笔",

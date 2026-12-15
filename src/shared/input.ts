@@ -7,7 +7,7 @@
  */
 
 export type Tool =
-  'pen' | 'highlighter' | 'eraser' | 'lasso' | 'shape' | 'text' | 'crop' | 'block' | 'hand'
+  'pen' | 'highlighter' | 'eraser' | 'lasso' | 'shape' | 'text' | 'crop' | 'block' | 'move' | 'hand'
 
 // ---------------------------------------------------------------------------------------------
 // Mouse and touch

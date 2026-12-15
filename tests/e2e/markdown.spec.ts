@@ -352,3 +352,69 @@ test('a Markdown page block is edited, not selected by the lasso', async () => {
   })
   expect(selection).toBe(false)
 })
+
+/** The first block's box on screen. */
+const blockBox = async () =>
+  (await launched.window.getByTestId('markdown-block-block').boundingBox())!
+
+for (const tool of ['l', 'v'] as const) {
+  test(`a block is moved and resized right after a click, with ${tool === 'l' ? 'the lasso' : 'the move tool'}`, async () => {
+    const { window } = launched
+    await seed([
+      { kind: 'block', x: 100, y: 100, width: 300, height: 200, fontSize: 12, markdown: '# Title' },
+    ])
+    await expect(window.getByTestId('markdown-block-block')).toBeVisible()
+    await window.keyboard.press(tool)
+    const p = await at(0.45, 0.25)
+    await window.mouse.click(p.x, p.y)
+    // No pause: a click followed at once by a drag is a move, not a double click.
+    const before = await blockBox()
+    await window.mouse.move(before.x + before.width / 2, before.y + before.height / 2)
+    await window.mouse.down()
+    await window.mouse.move(before.x + before.width / 2 + 80, before.y + before.height / 2 + 60, {
+      steps: 8,
+    })
+    await window.mouse.up()
+    await expect(window.getByTestId('markdown-editor')).toHaveCount(0)
+    await expect.poll(async () => (await blockBox()).x).toBeGreaterThan(before.x + 60)
+
+    const moved = await blockBox()
+    await window.mouse.move(moved.x + moved.width, moved.y + moved.height)
+    await window.mouse.down()
+    await window.mouse.move(moved.x + moved.width + 60, moved.y + moved.height + 40, { steps: 8 })
+    await window.mouse.up()
+    await expect.poll(async () => (await blockBox()).width).toBeGreaterThan(moved.width + 40)
+  })
+}
+
+test('the border of a block is taken off and put back from the toolbar', async () => {
+  const { window } = launched
+  await seed([
+    { kind: 'block', x: 100, y: 100, width: 300, height: 200, fontSize: 12, markdown: '# Title' },
+  ])
+  const block = window.getByTestId('markdown-block-block')
+  await expect(block).toBeVisible()
+  const borderWidth = (): Promise<string> =>
+    block.evaluate((el) => getComputedStyle(el).borderTopColor)
+  const withBorder = await borderWidth()
+  await window.keyboard.press('v')
+  const p = await at(0.45, 0.25)
+  await window.mouse.click(p.x, p.y)
+  await window.getByTestId('toggle-block-border').click()
+  await expect.poll(borderWidth).toBe('rgba(0, 0, 0, 0)')
+  await window.getByTestId('toggle-block-border').click()
+  await expect.poll(borderWidth).toBe(withBorder)
+})
+
+test('two clicks with the move tool edit a block', async () => {
+  const { window } = launched
+  await seed([
+    { kind: 'block', x: 100, y: 100, width: 300, height: 200, fontSize: 12, markdown: 'first' },
+  ])
+  await expect(window.getByTestId('markdown-block-block')).toBeVisible()
+  await window.keyboard.press('v')
+  const p = await at(0.45, 0.25)
+  await window.mouse.click(p.x, p.y)
+  await window.mouse.click(p.x, p.y)
+  await expect(window.getByTestId('markdown-editor')).toBeVisible()
+})

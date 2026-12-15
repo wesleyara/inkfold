@@ -62,7 +62,7 @@ export async function renderBlockPng(
   host.className = 'md-raster'
   host.style.cssText = 'position:fixed;left:-100000px;top:0;pointer-events:none;'
   const box = document.createElement('div')
-  box.className = `md-block md-block--${block.kind}`
+  box.className = `md-block md-block--${block.kind}${block.border === false ? ' md-block--plain' : ''}`
   box.style.cssText = `position:relative;width:${block.width}px;height:${block.height}px;font-size:${block.fontSize}px;`
   host.append(box)
   document.body.append(host)

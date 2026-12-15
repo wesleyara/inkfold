@@ -228,6 +228,8 @@ a page. It is stored as the source text; what the page shows is rendered from it
   scales `fontSize` with the box, so the text grows) or `page`. A **Markdown page** is an ordinary
   `blank` page (plain template) with one `page` block that fills it inside a 36 pt margin: there is
   no separate page type.
+- `border` (optional, `block` only): `false` takes off the card (border and white paper), leaving the
+  text on the page.
 - `x`, `y`, `width`, `height` are in unrotated page points like every object; `fontSize` is the base
   size of the text in points (headings and code scale from it).
 - It has no color: it sits on the paper, in ink colors that do not change with the app theme. It is

@@ -167,6 +167,8 @@ export interface MarkdownObject {
   markdown: string
   /** Base font size in page points (the preview scales with it). */
   fontSize: number
+  /** `block` only: false draws the text on the paper, without the card (default true). */
+  border?: boolean
 }
 
 export const MARKDOWN_KINDS: readonly MarkdownObject['kind'][] = ['block', 'formula', 'page']
@@ -562,6 +564,9 @@ function parseMarkdown(o: Json, id: string, page: string, where: string): Markdo
     }
   }
   if (typeof o['markdown'] !== 'string') throw corrupt(`${where}.markdown must be a string`)
+  if (o['border'] !== undefined && typeof o['border'] !== 'boolean') {
+    throw corrupt(`${where}.border must be a boolean`)
+  }
   return {
     id,
     type: 'markdown',
@@ -573,6 +578,7 @@ function parseMarkdown(o: Json, id: string, page: string, where: string): Markdo
     height: o['height'] as number,
     markdown: o['markdown'],
     fontSize: o['fontSize'] as number,
+    ...(o['border'] === false ? { border: false } : {}),
   }
 }
 

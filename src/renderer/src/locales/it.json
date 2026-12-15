@@ -233,7 +233,9 @@
     "blockHint": "Trascina per disegnare un blocco o fai clic su uno per modificarlo",
     "formula": "Formula",
     "markdownEditor": "Blocco Markdown",
-    "markdownPlaceholder": "Scrivi Markdown, codice, $$LaTeX$$ o mermaid"
+    "markdownPlaceholder": "Scrivi Markdown, codice, $$LaTeX$$ o mermaid",
+    "tool_move": "Sposta",
+    "blockBorder": "Bordo del blocco"
   },
   "preferences": {
     "title": "Preferenze",
@@ -308,7 +310,8 @@
     "splineBack": "Rimuovi l'ultimo punto",
     "splineNudge": "Sposta l'ultimo punto",
     "block": "Blocco Markdown",
-    "formula": "Inserisci formula"
+    "formula": "Inserisci formula",
+    "move": "Sposta e ridimensiona"
   },
   "pen": {
     "myPen": "La mia penna",

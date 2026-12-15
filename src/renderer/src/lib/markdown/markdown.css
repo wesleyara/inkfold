@@ -122,3 +122,9 @@
 .md-block--formula .md-editor-preview .katex {
   font-size: 1em;
 }
+
+/* A block without its card: the text sits straight on the paper. */
+.md-block--block.md-block--plain {
+  background: transparent;
+  border-color: transparent;
+}

@@ -233,7 +233,9 @@
     "blockHint": "Drag to draw a block, or click one to edit it",
     "formula": "Formula",
     "markdownEditor": "Markdown block",
-    "markdownPlaceholder": "Write Markdown, code, $$LaTeX$$ or mermaid"
+    "markdownPlaceholder": "Write Markdown, code, $$LaTeX$$ or mermaid",
+    "tool_move": "Move",
+    "blockBorder": "Block border"
   },
   "preferences": {
     "title": "Preferences",
@@ -308,7 +310,8 @@
     "splineBack": "Remove the last anchor",
     "splineNudge": "Nudge the last anchor",
     "block": "Markdown block",
-    "formula": "Insert formula"
+    "formula": "Insert formula",
+    "move": "Move and resize"
   },
   "pen": {
     "myPen": "My pen",

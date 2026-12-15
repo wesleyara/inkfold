@@ -233,7 +233,9 @@
     "blockHint": "Ziehen, um einen Block zu zeichnen, oder einen anklicken, um ihn zu bearbeiten",
     "formula": "Formel",
     "markdownEditor": "Markdown-Block",
-    "markdownPlaceholder": "Markdown, Code, $$LaTeX$$ oder Mermaid schreiben"
+    "markdownPlaceholder": "Markdown, Code, $$LaTeX$$ oder Mermaid schreiben",
+    "tool_move": "Verschieben",
+    "blockBorder": "Blockrahmen"
   },
   "preferences": {
     "title": "Einstellungen",
@@ -308,7 +310,8 @@
     "splineBack": "Letzten Ankerpunkt entfernen",
     "splineNudge": "Letzten Ankerpunkt verschieben",
     "block": "Markdown-Block",
-    "formula": "Formel einfügen"
+    "formula": "Formel einfügen",
+    "move": "Verschieben und Größe ändern"
   },
   "pen": {
     "myPen": "Mein Stift",

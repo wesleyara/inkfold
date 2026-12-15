@@ -198,7 +198,22 @@ interface Blocking {
 const DOUBLE_PRESS_MS = 450
 /** Size of the block a plain click with the Markdown tool makes, in points. */
 const DEFAULT_BLOCK_SIZE = [240, 120] as const
-let lastBlockPress: { id: string; at: number } | null = null
+let lastBlockTap: { id: string; at: number } | null = null
+
+/**
+ * A tap (a press that did not move) on a Markdown block. Two in a row open it for editing; a press
+ * that goes on to drag is a move or a resize and never gets here.
+ */
+function tappedBlock(block: MarkdownObject): boolean {
+  const now = performance.now()
+  if (lastBlockTap?.id === block.id && now - lastBlockTap.at < DOUBLE_PRESS_MS) {
+    lastBlockTap = null
+    markdownEdit.edit(block)
+    return true
+  }
+  lastBlockTap = { id: block.id, at: now }
+  return false
+}
 
 /** How far (CSS px) a press may wander and still be a tap. */
 const TAP_DISTANCE = 4
@@ -350,17 +365,18 @@ function paintLasso(lasso: Lassoing): void {
 
 /** A press with the lasso: it grabs the selection, or starts a new one. */
 function startLasso(event: PointerEvent): void {
+  const moving = ink.tool === 'move'
   const at = pagePoint(event)
   blend.value = 'normal'
-  // Two quick presses on a Markdown block open it for editing.
-  const block = objectAt(props.blocks, at, 0)
-  const now = event.timeStamp
-  if (block && lastBlockPress?.id === block.id && now - lastBlockPress.at < DOUBLE_PRESS_MS) {
-    lastBlockPress = null
-    return markdownEdit.edit(block)
+  let hit = grabbed(at, event)
+  // The move tool, like Figma: pressing an object selects it and the same drag moves it.
+  if (!hit && moving) {
+    const under = objectAt(selectables(), at, grabDistance(event))
+    if (under) {
+      selection.select(props.page.id, [under.id])
+      hit = grabbed(at, event)
+    }
   }
-  lastBlockPress = block ? { id: block.id, at: now } : null
-  const hit = grabbed(at, event)
   if (hit) {
     gesture = { kind: 'transform', pointer: event.pointerId, start: at, current: null, ...hit }
     return
@@ -369,7 +385,7 @@ function startLasso(event: PointerEvent): void {
   gesture = {
     kind: 'lasso',
     pointer: event.pointerId,
-    mode: ink.lassoMode,
+    mode: moving ? 'rect' : ink.lassoMode,
     points: [at],
     moved: false,
   }
@@ -406,14 +422,19 @@ function transformTo(transform: Transforming, event: PointerEvent): void {
 
 function finishLasso(lasso: Lassoing): void {
   wipe()
-  if (ink.tool !== 'lasso') return
+  if (ink.tool !== 'lasso' && ink.tool !== 'move') return
   let found: Selectable[]
   if (lasso.moved) {
     const { points, mode } = lasso
     const polygon = mode === 'rect' ? rectPolygon(points[0]!, points[1]!) : points
     found = objectsInPolygon(selectables(), polygon)
   } else {
-    const tapped = objectAt(selectables(), lasso.points[0]!, toPoints(GRAB_DISTANCE.mouse))
+    const at = lasso.points[0]!
+    const tapped = objectAt(selectables(), at, toPoints(GRAB_DISTANCE.mouse))
+    // A Markdown page's block is not selectable, but two taps on it still edit it.
+    const block =
+      tapped?.type === 'markdown' ? tapped : tapped ? null : objectAt(props.blocks, at, 0)
+    if (block && tappedBlock(block)) return
     found = tapped ? [tapped] : []
   }
   if (found.length === 0) return selection.clear()
@@ -423,8 +444,12 @@ function finishLasso(lasso: Lassoing): void {
   )
 }
 
-function finishTransform({ grab, current }: Transforming): void {
-  if (!current) return
+function finishTransform({ grab, current, objects }: Transforming): void {
+  if (!current) {
+    const only = objects.length === 1 ? objects[0]! : null
+    if (grab === 'move' && only?.type === 'markdown') tappedBlock(only)
+    return
+  }
   notebook.editStrokes(
     grab === 'move' ? 'Move ink' : 'Resize ink',
     new Map(current.map((s) => [s.id, [s]])),
@@ -823,7 +848,7 @@ function onPointerDown(event: PointerEvent): void {
   el.setPointerCapture(event.pointerId)
   el.closest<HTMLElement>('[tabindex]')?.focus({ preventScroll: true })
   if (event.pointerType === 'touch') window.addEventListener('pointerdown', onSecondFinger, true)
-  if (action === 'draw' && ink.tool === 'lasso') return startLasso(event)
+  if (action === 'draw' && (ink.tool === 'lasso' || ink.tool === 'move')) return startLasso(event)
   if (action === 'draw' && ink.tool === 'shape') return startShape(event)
   if (action === 'draw' && ink.tool === 'text') return startText(event)
   if (action === 'draw' && ink.tool === 'crop') return startCrop(event)
@@ -887,7 +912,8 @@ function onPointerMove(event: PointerEvent): void {
       return
     }
     paintCursor()
-    const lassos = !idle.value && ink.tool === 'lasso' && actionOf(event) === 'draw'
+    const lassos =
+      !idle.value && (ink.tool === 'lasso' || ink.tool === 'move') && actionOf(event) === 'draw'
     const hit = lassos ? grabbed(pagePoint(event), event) : null
     hovered.value = hit ? cursorFor(hit.grab, hit.bounds) : null
     return
@@ -1076,6 +1102,7 @@ onBeforeUnmount(() => {
       'ink-layer--idle': idle,
       'ink-layer--eraser': mouseAction === 'erase',
       'ink-layer--pan': mouseAction === 'pan',
+      'ink-layer--move': ink.tool === 'move' && mouseAction === 'draw',
       'ink-layer--text': (ink.tool === 'text' || ink.tool === 'block') && mouseAction === 'draw',
       'ink-layer--touch-taken': preferences.input.touch !== 'pan',
       'ink-layer--pen-near': penNear,
@@ -1111,6 +1138,10 @@ onBeforeUnmount(() => {
 
 .ink-layer--pan {
   cursor: grab;
+}
+
+.ink-layer--move {
+  cursor: default;
 }
 
 .ink-layer--text {

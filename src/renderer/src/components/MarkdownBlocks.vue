@@ -61,7 +61,7 @@ const boxes = computed(() => {
       v-for="box in boxes"
       :key="box.block.id"
       class="md-block"
-      :class="`md-block--${box.block.kind}`"
+      :class="[`md-block--${box.block.kind}`, { 'md-block--plain': box.block.border === false }]"
       :style="box.style"
       :data-testid="`markdown-block-${box.block.kind}`"
     >

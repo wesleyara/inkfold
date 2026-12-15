@@ -73,7 +73,8 @@ export const useTextEditStore = defineStore('textEdit', () => {
     }
     // Selected, so the toolbar's font, size and color act on it (the tool just changed to
     // something else leaves nothing selected).
-    if (ink.tool === 'text' || ink.tool === 'lasso') selection.select(text.page, [text.id])
+    if (ink.tool === 'text' || ink.tool === 'lasso' || ink.tool === 'move')
+      selection.select(text.page, [text.id])
   }
 
   function cancel(): void {

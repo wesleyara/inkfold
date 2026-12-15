@@ -16,6 +16,7 @@ import {
   isCrop,
   isMarkdown,
   type CropObject,
+  type MarkdownObject,
   isMark,
   isStroke,
   type NotebookPage,
@@ -88,6 +89,21 @@ export const useSelectionStore = defineStore('selection', () => {
 
   /** The selected text boxes. */
   const texts = computed(() => objects.value.filter((o): o is TextObject => o.type === 'text'))
+
+  const blocks = computed(() =>
+    objects.value.filter((o): o is MarkdownObject => o.type === 'markdown' && o.kind === 'block'),
+  )
+
+  /** Takes the card (border and white paper) off the selected blocks, or puts it back. */
+  function toggleBlockBorder(): void {
+    if (blocks.value.length === 0) return
+    const bordered = blocks.value.every((b) => b.border !== false)
+    const changed = blocks.value.map(({ border: _border, ...rest }): MarkdownObject => {
+      void _border
+      return bordered ? { ...rest, border: false } : rest
+    })
+    notebook.editStrokes('Change block border', new Map(changed.map((next) => [next.id, [next]])))
+  }
 
   /** Changes the font, size or color of the selected text boxes, as one undo step. */
   function restyleText(patch: Partial<Pick<TextObject, 'font' | 'size' | 'color'>>): void {
@@ -183,6 +199,8 @@ export const useSelectionStore = defineStore('selection', () => {
     remove,
     recolor,
     restyleText,
+    blocks,
+    toggleBlockBorder,
     copy,
     copyCrop,
     cut,

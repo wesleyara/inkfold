@@ -269,9 +269,11 @@ e2e spec. See the `testing` skill.
   Crops are not drawn in the recent-notebook image. Pasting into a notebook without the same
   source PDF skips the crop. Format notes in [docs/file-format.md](docs/file-format.md#crops).
 - **Markdown (F2):** object `markdown` (`kind` block / formula / page; `x`, `y`, `width`, `height`,
-  `markdown`, `fontSize`; validated in `src/shared/notebook.ts`, no schema bump). Geometry in
+  `markdown`, `fontSize`, optional `border: false` to drop a block's card; validated in `src/shared/notebook.ts`, no schema bump). Geometry in
   `src/shared/markdown-block.ts` (like `crop.ts`; a formula scales its font with the box); the lasso
-  treats it as a `Selectable` (move, resize, delete, copy). Tool `block` (B; a drag draws the box, a
+  treats it as a `Selectable` (move, resize, delete, copy). Tool `move` (V, like Figma: pressing an object selects it and the same drag moves it, handles resize, a
+  press on empty paper drags a rectangle; the lasso does the same on an already selected object). Two
+  taps (not a press that drags) on a block edit it. Tool `block` (B; a drag draws the box, a
   click on a block edits it, a double click edits with the lasso) and quick "Formula" (F or the toolbar
   button: a borderless `$$ $$` block sized to its LaTeX). A **Markdown page** is a blank page plus one
   `page` block (`notebookStore.addBlankPageQuick('markdown')`, one undo step). The editor is md-editor-v3

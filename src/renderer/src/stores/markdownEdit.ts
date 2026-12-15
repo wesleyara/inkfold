@@ -23,6 +23,7 @@ export interface MarkdownDraft {
   height: number
   markdown: string
   fontSize: number
+  border?: boolean
 }
 
 /** Size of the box a new formula starts in, in points. */
@@ -42,8 +43,8 @@ export const useMarkdownEditStore = defineStore('markdownEdit', () => {
   }
 
   function edit(block: MarkdownObject): void {
-    const { id, page, kind, x, y, width, height, markdown, fontSize } = block
-    begin({ id, page, kind, x, y, width, height, markdown, fontSize })
+    const { id, page, kind, x, y, width, height, markdown, fontSize, border } = block
+    begin({ id, page, kind, x, y, width, height, markdown, fontSize, border })
   }
 
   function update(patch: Partial<MarkdownDraft>): void {
@@ -110,6 +111,7 @@ export const useMarkdownEditStore = defineStore('markdownEdit', () => {
       height: done.height,
       markdown: done.markdown,
       fontSize: done.fontSize,
+      ...(done.border === false ? { border: false } : {}),
     }
     const save = (value: MarkdownObject): void => {
       if (existing) {
@@ -118,7 +120,8 @@ export const useMarkdownEditStore = defineStore('markdownEdit', () => {
       } else {
         notebook.addStrokes('Add Markdown', [value])
       }
-      if (ink.tool === 'block' || ink.tool === 'lasso') selection.select(value.page, [value.id])
+      if (ink.tool === 'block' || ink.tool === 'lasso' || ink.tool === 'move')
+        selection.select(value.page, [value.id])
     }
     if (block.kind !== 'formula') return save(block)
     // A formula is sized to its content, which MathJax measures the way the export draws it. The
