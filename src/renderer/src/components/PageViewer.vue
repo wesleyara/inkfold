@@ -277,6 +277,13 @@ watch(
   { flush: 'post' },
 )
 
+// Asked to show the current page again, such as by an outline entry for it.
+watch(
+  () => viewer.scrollRequest,
+  () => scrollToPage(current.value),
+  { flush: 'post' },
+)
+
 watch(
   () => viewer.mode,
   () => nextTick(() => scrollToPage(current.value)),

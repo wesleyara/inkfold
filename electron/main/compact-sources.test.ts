@@ -98,6 +98,22 @@ describe('compactSources', () => {
     expect(compacted.board.objects[0]).toMatchObject({ sourcePage: 2, layer: 'layer-2' })
   })
 
+  it('renumbers the outline and clears the entries whose page was dropped', async () => {
+    const { board, sources } = boardOf({ bytes: long, pageCount: 200, sourcePages: [3, 7] })
+    board.sources[0]!.outline = [
+      { title: 'Seven', page: 7, children: [{ title: 'Eight', page: 8 }] },
+    ]
+
+    const contents = await compactSources(board, sources)
+
+    expect(contents.board.sources[0]!.outline).toEqual([
+      { title: 'Seven', page: 2, children: [{ title: 'Eight', page: null }] },
+    ])
+    expect(board.sources[0]!.outline![0]!.page).toBe(7)
+    const decoded = decodeNotebook(encodeNotebook(contents))
+    expect(decoded.board.sources[0]!.outline).toEqual(contents.board.sources[0]!.outline)
+  })
+
   it('keeps the PDF as it is when every page is used', async () => {
     const pdf = fixture('sample-a.pdf')
     const { board, sources } = boardOf({ bytes: pdf, pageCount: 3, sourcePages: [3, 1, 2] })

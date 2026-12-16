@@ -51,7 +51,8 @@ identical bytes are merged, so their pages share one id).
 
 Limits:
 
-- Copying pages drops bookmarks and links between pages, which Inkfold does not use.
+- Copying pages drops bookmarks and links between pages. The bookmarks are kept in the source's
+  `outline` (see below); Inkfold does not use the links.
 - Resources shared by many pages (a large font, for example) are kept whole.
 - A PDF is stored whole when its pages cannot be copied safely (encrypted, damaged, layers hidden by
   default, or form fields drawn by the viewer).
@@ -151,6 +152,25 @@ Field rules (checked when a notebook is opened):
 | other objects  | Object kinds this build does not know are kept untouched, so saving does not lose them.                                                                                        |
 | `preferences`  | Object; keys are defined by the features that use them (`blankPage`: options last used in the blank page dialog).                                                              |
 | collections    | `sources`, `pages`, `objects` and `tags` may be omitted (read as empty); unknown top-level keys are dropped.                                                                   |
+
+### Source outlines
+
+A source may carry `outline`, the table of contents of its PDF, read at import while the whole PDF
+is at hand:
+
+```json
+"outline": [
+  { "title": "Chapter 1", "page": 1, "collapsed": true,
+    "children": [{ "title": "Section 1.1", "page": null }] }
+]
+```
+
+- `page` is a 1-based page of the source, renumbered with the pages on save; `null` when the entry
+  has no page in the stored PDF (not imported, a web link, a broken destination).
+- `collapsed` and `children` are optional.
+- Reading is lenient: a broken entry is skipped. An empty outline is not written. A source without
+  `outline` gets it read from its PDF when opened, without counting as a change. A notebook
+  compacted by an older build has no bookmarks left to read.
 
 ### Page layers
 

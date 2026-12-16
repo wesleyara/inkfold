@@ -378,5 +378,14 @@
     "lock": "Lock layer",
     "unlock": "Unlock layer",
     "blocked": "The active layer is hidden or locked."
+  },
+  "outline": {
+    "panel": "Side panel",
+    "pagesTab": "Pages",
+    "tab": "Outline",
+    "empty": "This notebook has no outline.",
+    "notInNotebook": "This page is not in the notebook",
+    "expand": "Expand {title}",
+    "collapse": "Collapse {title}"
   }
 }

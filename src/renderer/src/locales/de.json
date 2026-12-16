@@ -378,5 +378,14 @@
     "lock": "Ebene sperren",
     "unlock": "Ebene entsperren",
     "blocked": "Die aktive Ebene ist ausgeblendet oder gesperrt."
+  },
+  "outline": {
+    "panel": "Seitenleiste",
+    "pagesTab": "Seiten",
+    "tab": "Gliederung",
+    "empty": "Dieses Heft hat keine Gliederung.",
+    "notInNotebook": "Diese Seite ist nicht im Heft",
+    "expand": "{title} aufklappen",
+    "collapse": "{title} zuklappen"
   }
 }

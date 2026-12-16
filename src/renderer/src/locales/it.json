@@ -378,5 +378,14 @@
     "lock": "Blocca livello",
     "unlock": "Sblocca livello",
     "blocked": "Il livello attivo è nascosto o bloccato."
+  },
+  "outline": {
+    "panel": "Pannello laterale",
+    "pagesTab": "Pagine",
+    "tab": "Sommario",
+    "empty": "Questo quaderno non ha un sommario.",
+    "notInNotebook": "Questa pagina non è nel quaderno",
+    "expand": "Espandi {title}",
+    "collapse": "Comprimi {title}"
   }
 }

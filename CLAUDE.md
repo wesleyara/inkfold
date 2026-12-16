@@ -322,3 +322,15 @@ e2e spec. See the `testing` skill.
   `src/shared/image-export.ts` embeds PNG/JPEG, and WebP / SVG / turned JPEGs through the renderer's
   `rasterizePicture` (`lib/image-raster.ts`); exported even without annotations. The recent-notebook image does not show
   pictures. Format notes in [docs/file-format.md](docs/file-format.md#images).
+- **PDF outline (F4):** the column left of the pages is `SidePanel.vue`, with tabs Pages
+  (`ThumbnailStrip.vue`) and Outline (`OutlinePanel.vue`; tab kept in `stores/viewer.ts`). A save
+  drops the bookmarks of a compacted PDF, so the outline is stored on the source
+  (`NotebookSource.outline`, types and pure tree helpers in `src/shared/outline.ts`): read with
+  pdf.js (`lib/pdf-outline.ts`) by the import dialog, renumbered by `compact-sources.ts`, and
+  backfilled for sources without it by `composables/useOutlineBackfill.ts`
+  (`notebook.setSourceOutline`, which is not an edit). An entry goes to the first notebook page
+  showing its source page and is `aria-disabled` with a tooltip when there is none; entries are
+  only PDFs with pages and an outline are listed,
+  grouped when there is more than one. `viewer.requestScroll()` scrolls even when the
+  current page does not change. Format notes in
+  [docs/file-format.md](docs/file-format.md#source-outlines).

@@ -5,6 +5,8 @@
  * the board). The written reference is `docs/file-format.md`; keep both in step.
  */
 
+import { parseOutline, type OutlineEntry } from './outline'
+
 /** Version written by this build. Bump it (and add a migration) on any breaking schema change. */
 export const CURRENT_SCHEMA_VERSION = 2
 
@@ -22,6 +24,8 @@ export interface NotebookSource {
   /** Original file name, for display. */
   name: string
   pageCount: number
+  /** Table of contents of the PDF; absent until it has been read from the whole PDF. */
+  outline?: OutlineEntry[]
 }
 
 /** The layer of a page that never had its layers edited, and of objects that name none. */
@@ -425,7 +429,15 @@ function parseSource(raw: unknown, where: string, ids: Set<string>): NotebookSou
   if (!Number.isInteger(pageCount) || (pageCount as number) < 1) {
     throw corrupt(`${where}.pageCount must be a positive integer`)
   }
-  return { id, hash: s['hash'], name: s['name'], pageCount: pageCount as number }
+  return {
+    id,
+    hash: s['hash'],
+    name: s['name'],
+    pageCount: pageCount as number,
+    ...(s['outline'] === undefined
+      ? {}
+      : { outline: parseOutline(s['outline'], pageCount as number) }),
+  }
 }
 
 /**

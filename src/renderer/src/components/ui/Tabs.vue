@@ -11,6 +11,8 @@ defineProps<{
   items: TabItem<T>[]
   /** Accessible name of the tab list. */
   label: string
+  /** Fills the parent's height, for a side panel: small tabs, content edge to edge. */
+  fill?: boolean
 }>()
 
 const model = defineModel<T>({ required: true })
@@ -19,7 +21,7 @@ defineSlots<Record<string, () => unknown>>()
 </script>
 
 <template>
-  <TabsRoot v-model="model" class="tabs">
+  <TabsRoot v-model="model" class="tabs" :class="{ 'tabs--fill': fill }">
     <TabsList class="tabs__list" :aria-label="label">
       <TabsIndicator class="tabs__indicator" />
       <TabsTrigger
@@ -86,6 +88,29 @@ defineSlots<Record<string, () => unknown>>()
 
 .tabs__content {
   padding-top: var(--space-4);
+}
+
+.tabs--fill {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.tabs--fill .tabs__list {
+  flex: none;
+  justify-content: center;
+  gap: var(--space-3);
+}
+
+.tabs--fill .tabs__trigger {
+  height: var(--control-md);
+  font-size: var(--text-sm);
+}
+
+.tabs--fill .tabs__content[data-state='active'] {
+  flex: 1;
+  min-height: 0;
+  padding: 0;
 }
 
 .tabs__content:focus-visible {

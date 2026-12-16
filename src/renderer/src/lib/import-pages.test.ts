@@ -47,6 +47,15 @@ describe('addPdfPages', () => {
     ])
   })
 
+  it('records the outline on the source, also one added before it was read', () => {
+    const board = createEmptyBoard()
+    const outline = [{ title: 'One', page: 1 }]
+    addPdfPages(board, [selA], 'end', 0, counter())
+    addPdfPages(board, [{ ...selA, outline }], 'end', 0, counter())
+    expect(board.sources).toHaveLength(1)
+    expect(board.sources[0]!.outline).toEqual(outline)
+  })
+
   it('reuses a source already in the notebook', () => {
     const board = createEmptyBoard()
     addPdfPages(board, [selA], 'end', 0, counter())

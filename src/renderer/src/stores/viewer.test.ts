@@ -30,6 +30,7 @@ describe('parseViewerPreferences', () => {
         zoom: 99,
         thumbnailsOpen: false,
         layersOpen: true,
+        sidePanelTab: 'outline',
       }),
     ).toEqual({
       mode: 'single',
@@ -37,6 +38,7 @@ describe('parseViewerPreferences', () => {
       zoom: MAX_ZOOM,
       thumbnailsOpen: false,
       layersOpen: true,
+      sidePanelTab: 'outline',
     })
   })
 })

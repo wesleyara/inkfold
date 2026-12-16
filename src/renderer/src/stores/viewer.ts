@@ -13,6 +13,9 @@ export type ViewMode = 'continuous' | 'single'
 /** `fit-width` and `fit-page` follow the window size; `custom` keeps `zoom`. */
 export type ZoomMode = 'fit-width' | 'fit-page' | 'custom'
 
+/** What the column left of the pages shows. */
+export type SidePanelTab = 'pages' | 'outline'
+
 export interface ViewerPreferences {
   mode: ViewMode
   zoomMode: ZoomMode
@@ -20,6 +23,7 @@ export interface ViewerPreferences {
   zoom: number
   thumbnailsOpen: boolean
   layersOpen: boolean
+  sidePanelTab: SidePanelTab
 }
 
 export const VIEWER_STORAGE_KEY = 'inkfold.viewer'
@@ -30,6 +34,7 @@ export const DEFAULT_VIEWER_PREFERENCES: ViewerPreferences = {
   zoom: 1,
   thumbnailsOpen: true,
   layersOpen: false,
+  sidePanelTab: 'pages',
 }
 
 /** Reads saved preferences leniently: anything missing or invalid falls back to the default. */
@@ -46,6 +51,7 @@ export function parseViewerPreferences(raw: unknown): ViewerPreferences {
     thumbnailsOpen:
       typeof o['thumbnailsOpen'] === 'boolean' ? o['thumbnailsOpen'] : d.thumbnailsOpen,
     layersOpen: typeof o['layersOpen'] === 'boolean' ? o['layersOpen'] : d.layersOpen,
+    sidePanelTab: o['sidePanelTab'] === 'outline' ? 'outline' : d.sidePanelTab,
   }
 }
 
@@ -64,14 +70,20 @@ export const useViewerStore = defineStore('viewer', () => {
   const zoom = ref(saved.zoom)
   const thumbnailsOpen = ref(saved.thumbnailsOpen)
   const layersOpen = ref(saved.layersOpen)
+  const sidePanelTab = ref<SidePanelTab>(saved.sidePanelTab)
+  /** Outline entries opened or closed by hand, for this session. */
+  const outlineToggled = ref(new Set<string>())
+  /** Bumped to scroll to the current page even when it did not change. */
+  const scrollRequest = ref(0)
 
-  watch([mode, zoomMode, zoom, thumbnailsOpen, layersOpen], () => {
+  watch([mode, zoomMode, zoom, thumbnailsOpen, layersOpen, sidePanelTab], () => {
     const prefs: ViewerPreferences = {
       mode: mode.value,
       zoomMode: zoomMode.value,
       zoom: zoom.value,
       thumbnailsOpen: thumbnailsOpen.value,
       layersOpen: layersOpen.value,
+      sidePanelTab: sidePanelTab.value,
     }
     try {
       localStorage.setItem(VIEWER_STORAGE_KEY, JSON.stringify(prefs))
@@ -86,5 +98,25 @@ export const useViewerStore = defineStore('viewer', () => {
     zoomMode.value = 'custom'
   }
 
-  return { mode, zoomMode, zoom, thumbnailsOpen, layersOpen, setZoom }
+  function toggleOutline(key: string): void {
+    if (!outlineToggled.value.delete(key)) outlineToggled.value.add(key)
+  }
+
+  function requestScroll(): void {
+    scrollRequest.value += 1
+  }
+
+  return {
+    mode,
+    zoomMode,
+    zoom,
+    thumbnailsOpen,
+    layersOpen,
+    sidePanelTab,
+    outlineToggled,
+    scrollRequest,
+    setZoom,
+    toggleOutline,
+    requestScroll,
+  }
 })

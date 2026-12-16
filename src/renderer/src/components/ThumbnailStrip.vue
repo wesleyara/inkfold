@@ -461,10 +461,8 @@ onBeforeUnmount(() => {
 <style scoped>
 .thumbs {
   position: relative;
-  flex: none;
-  width: 9.5rem;
-  border-right: 1px solid var(--color-border);
-  background: var(--color-bg);
+  width: 100%;
+  height: 100%;
 }
 
 .thumbs__scroller {

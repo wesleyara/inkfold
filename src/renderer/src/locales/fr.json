@@ -378,5 +378,14 @@
     "lock": "Verrouiller le calque",
     "unlock": "Déverrouiller le calque",
     "blocked": "Le calque actif est masqué ou verrouillé."
+  },
+  "outline": {
+    "panel": "Panneau latéral",
+    "pagesTab": "Pages",
+    "tab": "Sommaire",
+    "empty": "Ce cahier n’a pas de sommaire.",
+    "notInNotebook": "Cette page n’est pas dans le cahier",
+    "expand": "Développer {title}",
+    "collapse": "Réduire {title}"
   }
 }
