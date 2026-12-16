@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { app, BrowserWindow, clipboard, dialog, ipcMain, shell } from 'electron'
 import type { CloseReply, IpcChannel, IpcInvokeMap } from '@shared/ipc'
 import { MAX_IMAGE_BYTES } from '@shared/image'
+import { externalUrl } from '@shared/links'
 import { isAppLocale } from '@shared/locales'
 import { picturePaths, pathsFromUris } from './clipboard-files'
 import { NOTEBOOK_EXTENSION } from '@shared/notebook'
@@ -107,6 +108,13 @@ export function registerIpcHandlers({ onCloseReply, takeOpenRequest }: IpcHandle
     return pictures
   })
   handle('clipboard:clear', () => clipboard.clear())
+
+  handle('shell:open-external', async (url) => {
+    // Checked here too: the renderer is not trusted with what the system opens.
+    const allowed = externalUrl(url)
+    if (!allowed) throw new Error('Unsupported link')
+    await shell.openExternal(allowed)
+  })
 
   handle('file:read', async (path) => new Uint8Array(await readFile(path)))
   handle('file:write', async (path, data) => {

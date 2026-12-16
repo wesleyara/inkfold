@@ -8,10 +8,12 @@
  */
 
 import type { PDFDocumentProxy } from 'pdfjs-dist'
-import type { CropObject, NotebookPage } from '@shared/notebook'
+import type { PageLink } from '@shared/links'
+import type { CropObject, NotebookPage, PdfPage } from '@shared/notebook'
 import type { PageSize } from '@shared/page-template'
 import { BitmapCache } from './bitmap-cache'
 import { pageTransform, rotatedSize } from './page-canvas'
+import { readLinks } from './page-links'
 import { drawPageTemplate } from './page-template-canvas'
 import { destroyPdf, loadPdf } from './pdf'
 
@@ -48,6 +50,7 @@ export class PageRenderer {
   readonly cache: BitmapCache<HTMLCanvasElement>
   private readonly docs = new Map<string, Promise<PDFDocumentProxy>>()
   private readonly sizes = new Map<string, PageSize>()
+  private readonly linkLists = new Map<string, Promise<PageLink[]>>()
   private readonly waiting: (() => void)[] = []
   private running = 0
   private destroyed = false
@@ -90,6 +93,25 @@ export class PageRenderer {
       console.warn(`Could not read the size of page ${page.sourcePage}`, error)
       return null
     }
+  }
+
+  /** The links of a PDF page, read once; empty if they cannot be read. */
+  links(page: PdfPage): Promise<PageLink[]> {
+    const source = this.resolve(page)
+    if (!source) return Promise.resolve([])
+    const key = `${source.hash}:${page.sourcePage}`
+    let links = this.linkLists.get(key)
+    if (!links) {
+      links = this.document(source.hash, source.bytes)
+        .then((doc) => readLinks(doc, page.sourcePage))
+        .catch((error: unknown) => {
+          console.warn('Could not read the links of a page', error)
+          this.linkLists.delete(key)
+          return []
+        })
+      this.linkLists.set(key, links)
+    }
+    return links
   }
 
   private document(hash: string, bytes: Uint8Array): Promise<PDFDocumentProxy> {

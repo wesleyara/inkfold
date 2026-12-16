@@ -5,8 +5,7 @@
  * Space+drag or the middle button.
  *
  * Only the pages near the viewport are mounted. Each mounted page stacks its layers: the page
- * bitmap and committed ink (`PageCanvas`), the objects layer (empty until the objects cards fill
- * it) and the drawing surface (`InkLayer`). With the hand tool, dragging moves the pages.
+ * bitmap and committed ink (`PageCanvas`), the PDF's links (`LinkLayer`) and the drawing surface (`InkLayer`). With the hand tool, dragging moves the pages.
  */
 import {
   ChevronDown,
@@ -39,6 +38,7 @@ import {
   Toolbar,
   ToolSeparator,
 } from '@/components/ui'
+import { usePageLinks } from '@/composables/usePageLinks'
 import { useViewerContext } from '@/composables/useViewerContext'
 import {
   anchorAt,
@@ -61,8 +61,10 @@ import { usePreferencesStore } from '@/stores/preferences'
 import { useViewerStore, type ViewMode, type ZoomMode } from '@/stores/viewer'
 import { useMarkdownEditStore } from '@/stores/markdownEdit'
 import { useTextEditStore } from '@/stores/textEdit'
+import ExternalLinkDialog from './ExternalLinkDialog.vue'
 import InkLayer, { type InkPreview } from './InkLayer.vue'
 import InkToolbar from './InkToolbar.vue'
+import LinkLayer from './LinkLayer.vue'
 import PageCanvas from './PageCanvas.vue'
 import SelectionOverlay from './SelectionOverlay.vue'
 import MarkdownBlockEditor from './MarkdownBlockEditor.vue'
@@ -187,6 +189,7 @@ function setScroll(left: number, top: number): void {
 
 let scrollFrame = 0
 function onScroll(): void {
+  hoveredLink.value = null
   cancelAnimationFrame(scrollFrame)
   scrollFrame = requestAnimationFrame(() => {
     const el = scroller.value
@@ -359,6 +362,20 @@ const mousePans = computed(
     resolvePress({ pointerType: 'mouse', button: 0, buttons: 1 }, preferences, ink.tool)?.action ===
     'pan',
 )
+
+const {
+  modHeld,
+  hovered: hoveredLink,
+  notice: linkNotice,
+  confirming: confirmingLink,
+  describe: describeLink,
+  follow: followLink,
+  openConfirmed: openLink,
+  onPointerDown: onLinkPointerDown,
+  onPointerMove: onLinkPointerMove,
+} = usePageLinks()
+/** Links are outlined while a click would follow them. */
+const linksActive = computed(() => ink.tool === 'hand' || mousePans.value || modHeld.value)
 
 const spaceHeld = ref(false)
 const panning = ref(false)
@@ -598,6 +615,7 @@ defineExpose({ zoomTo, goToPage })
       :class="{
         'viewer__scroller--grab': (spaceHeld || mousePans) && !panning,
         'viewer__scroller--grabbing': panning,
+        'viewer__scroller--link': hoveredLink && !panning,
       }"
       tabindex="0"
       role="region"
@@ -607,8 +625,11 @@ defineExpose({ zoomTo, goToPage })
       @scroll.passive="onScroll"
       @wheel="onWheel"
       @keydown="onKeydown"
+      @pointerdown.capture="onLinkPointerDown"
       @pointerdown="onPointerDown"
       @pointermove="onPointerMove"
+      @pointermove.capture="onLinkPointerMove"
+      @pointerleave="hoveredLink = null"
       @pointerup="onPointerUp"
       @pointercancel="onPointerUp"
       @mousedown.middle.prevent
@@ -631,7 +652,7 @@ defineExpose({ zoomTo, goToPage })
           :data-page-index="item.index"
           data-testid="viewer-page"
           :aria-label="t('viewer.pageLabel', { number: item.index + 1 })"
-          role="img"
+          :role="linksActive ? 'group' : 'img'"
         >
           <PageCanvas
             :page="item.page"
@@ -651,8 +672,13 @@ defineExpose({ zoomTo, goToPage })
               :hiding="item.writing"
             />
           </PageCanvas>
-          <!-- Objects layer: shapes, text and other objects (objects cards). -->
-          <div class="viewer__layer" aria-hidden="true" />
+          <LinkLayer
+            :page="item.page"
+            :size="item.size"
+            :active="linksActive"
+            :describe="describeLink"
+            @follow="followLink"
+          />
           <InkLayer
             :page="item.page"
             :strokes="item.strokes"
@@ -690,6 +716,20 @@ defineExpose({ zoomTo, goToPage })
         </div>
       </div>
     </div>
+
+    <div
+      v-if="hoveredLink"
+      class="tooltip viewer__link-tip"
+      role="tooltip"
+      :style="{ left: `${hoveredLink.x}px`, top: `${hoveredLink.y}px` }"
+      data-testid="link-tooltip"
+    >
+      {{ hoveredLink.text }}
+    </div>
+    <div v-if="linkNotice" class="viewer__notice" role="status" data-testid="link-notice">
+      {{ linkNotice }}
+    </div>
+    <ExternalLinkDialog :url="confirmingLink" @close="confirmingLink = null" @open="openLink" />
 
     <div v-if="pageCount > 0" class="viewer__toolbar">
       <Toolbar :label="t('viewer.toolbar')">
@@ -807,12 +847,31 @@ defineExpose({ zoomTo, goToPage })
   contain: strict;
 }
 
-.viewer__layer {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+.viewer__scroller--link :deep(*) {
+  cursor: pointer !important;
+}
+
+.viewer__link-tip {
+  position: fixed;
+  overflow-wrap: anywhere;
   pointer-events: none;
+  /* Not `transform`, which the tooltip's entry animation uses. */
+  translate: -50% var(--space-1-5);
+}
+
+.viewer__notice {
+  position: absolute;
+  bottom: calc(var(--space-12) + var(--space-6));
+  left: 50%;
+  z-index: 1;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-bg-elevated);
+  box-shadow: var(--shadow-md);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  transform: translateX(-50%);
 }
 
 .viewer__toolbar {

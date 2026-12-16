@@ -51,8 +51,10 @@ identical bytes are merged, so their pages share one id).
 
 Limits:
 
-- Copying pages drops bookmarks and links between pages. The bookmarks are kept in the source's
-  `outline` (see below); Inkfold does not use the links.
+- Copying pages drops bookmarks. They are kept in the source's `outline` (see below).
+- Links between the stored pages are kept, named destinations becoming explicit ones. A link to a
+  page that is left out leads nowhere after reopening. A notebook compacted by an older build has
+  already lost its named links.
 - Resources shared by many pages (a large font, for example) are kept whole.
 - A PDF is stored whole when its pages cannot be copied safely (encrypted, damaged, layers hidden by
   default, or form fields drawn by the viewer).

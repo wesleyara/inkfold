@@ -387,5 +387,14 @@
     "notInNotebook": "Esta página no está en el cuaderno",
     "expand": "Expandir {title}",
     "collapse": "Contraer {title}"
+  },
+  "links": {
+    "goToPage": "Ir a la página {number}",
+    "notInNotebook": "Esta página no está en el cuaderno",
+    "blocked": "Este tipo de enlace no se puede abrir",
+    "openTitle": "¿Abrir enlace externo?",
+    "openDescription": "Este enlace del PDF se abre fuera de Inkfold.",
+    "open": "Abrir enlace",
+    "openFailed": "No se pudo abrir el enlace."
   }
 }

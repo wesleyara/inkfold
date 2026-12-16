@@ -6,6 +6,7 @@
 import { ChevronDown, ChevronRight } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { firstPagesBySource } from '@shared/links'
 import { outlinedSources, outlineRows, type OutlineRow } from '@shared/outline'
 import { Tooltip } from '@/components/ui'
 import { useNotebookStore } from '@/stores/notebook'
@@ -15,17 +16,7 @@ const { t } = useI18n()
 const notebook = useNotebookStore()
 const viewer = useViewerStore()
 
-/** For each source, the first notebook page of each of its pages. */
-const firstPages = computed(() => {
-  const map = new Map<string, Map<number, number>>()
-  notebook.board?.pages.forEach((page, index) => {
-    if (page.type !== 'pdf') return
-    let pages = map.get(page.source)
-    if (!pages) map.set(page.source, (pages = new Map()))
-    if (!pages.has(page.sourcePage)) pages.set(page.sourcePage, index)
-  })
-  return map
-})
+const firstPages = computed(() => firstPagesBySource(notebook.board?.pages ?? []))
 
 const groups = computed(() =>
   outlinedSources(notebook.board?.sources ?? [], firstPages.value).map((source) => ({
