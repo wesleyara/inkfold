@@ -160,7 +160,7 @@ e2e spec. See the `testing` skill.
   keeps the point under the cursor). `composables/useViewerContext.ts` (provided by
   `NotebookPage.vue`) shares one `lib/page-renderer.ts` (pdf.js docs per source, page sizes,
   `lib/bitmap-cache.ts` LRU bounded by pixels) and per-page strokes. `PageCanvas.vue` draws bitmap +
-  committed ink. Each viewer page also holds an empty objects layer and the drawing surface (see Ink). Mode, zoom and panel state live in
+  committed ink. Each viewer page also holds the PDF's link layer (see PDF links) and the drawing surface (see Ink). Mode, zoom and panel state live in
   `stores/viewer.ts` (localStorage, not the notebook). Shortcuts: Mod+= / Mod+- / Mod+0 (fit width),
   Ctrl+wheel or pinch to zoom (`wheelZoomFactor`: a trackpad pinch arrives as Ctrl+wheel with
   fractional deltas and follows Chromium's `exp(-Σdelta/100)`; mouse notches zoom gently), Space+drag or middle button to pan, Home/End, PageUp/PageDown in single
@@ -334,3 +334,12 @@ e2e spec. See the `testing` skill.
   grouped when there is more than one. `viewer.requestScroll()` scrolls even when the
   current page does not change. Format notes in
   [docs/file-format.md](docs/file-format.md#source-outlines).
+- **PDF links (F4):** `LinkLayer.vue` outlines the link annotations of PDF pages (`lib/page-links.ts`,
+  `PageRenderer.links`) and takes **no pointer events**, so drawing is never affected;
+  `composables/usePageLinks.ts` (used by `PageViewer.vue`) finds them by position. A tap follows one
+  when the press would pan (hand tool, mouse/finger set to navigate), or Ctrl/Cmd+click with any
+  tool (stopped before `InkLayer`); hover shows the destination. Internal links go to the first
+  notebook page of the source page (`firstPagesBySource` in `src/shared/links.ts`, shared with the
+  outline) or say it is not there. External ones are confirmed (`ExternalLinkDialog.vue`) and opened
+  by IPC `shell:open-external`; only `http`, `https`, `mailto` (`externalUrl`, checked in both
+  processes). `compact-sources.ts` uses `detachLinks` / `attachLinks` so links survive a save.

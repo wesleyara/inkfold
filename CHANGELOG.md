@@ -6,6 +6,8 @@ All notable changes to Inkfold. The project follows [semantic versioning](https:
 
 ### Added
 
+- links of imported PDFs work in the viewer: tap one with the hand tool, or Ctrl+click it with any
+  tool; web and mail addresses ask before opening
 - outline of the imported PDFs in the left panel: jump to a chapter or section, also after
   reordering pages
 - page layers: add, rename, reorder, hide, lock and delete them in a side panel (Ctrl+PageUp /
@@ -20,6 +22,7 @@ All notable changes to Inkfold. The project follows [semantic versioning](https:
 
 ### Fixed
 
+- links between pages of an imported PDF are no longer lost when the notebook is saved
 - the recent notebooks image no longer goes missing for scanned or image-heavy first pages (it falls
   back to JPEG when the PNG is too big to keep)
 

@@ -35,6 +35,7 @@ const api: InkfoldApi = {
   openPdfsDialog: () => invoke('dialog:open-pdfs'),
   readClipboardImages: () => invoke('clipboard:read-images'),
   clearClipboard: () => invoke('clipboard:clear'),
+  openExternal: (url) => invoke('shell:open-external', url),
   openImagesDialog: () => invoke('dialog:open-images'),
   readFile: (path) => invoke('file:read', path),
   writeFile: (path, data) => invoke('file:write', path, data),

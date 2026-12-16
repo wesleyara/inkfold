@@ -6,7 +6,10 @@ import { MAX_OUTLINE_DEPTH, type OutlineEntry } from '@shared/outline'
 type Item = NonNullable<Awaited<ReturnType<PDFDocumentProxy['getOutline']>>>[number]
 
 /** 1-based page a destination points at, or `null` (web links, actions, broken destinations). */
-async function destinationPage(doc: PDFDocumentProxy, dest: Item['dest']): Promise<number | null> {
+export async function destinationPage(
+  doc: PDFDocumentProxy,
+  dest: Item['dest'],
+): Promise<number | null> {
   try {
     const explicit = typeof dest === 'string' ? await doc.getDestination(dest) : dest
     const target: unknown = explicit?.[0]

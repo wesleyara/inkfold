@@ -97,6 +97,8 @@ export interface IpcInvokeMap {
   'clipboard:read-images': { args: []; result: Uint8Array[] }
   /** Empties the system clipboard (an in-app copy replaces what was there). */
   'clipboard:clear': { args: []; result: void }
+  /** Opens a web page or mail address in the system's app; rejects any other scheme. */
+  'shell:open-external': { args: [url: string]; result: void }
   'file:read': { args: [path: string]; result: Uint8Array }
   'file:write': { args: [path: string, data: Uint8Array]; result: void }
   'settings:get-locale': { args: []; result: LocaleInfo }
@@ -140,6 +142,7 @@ export const IPC_CHANNELS = [
   'dialog:open-images',
   'clipboard:read-images',
   'clipboard:clear',
+  'shell:open-external',
   'file:read',
   'file:write',
   'settings:get-locale',
@@ -176,6 +179,7 @@ export interface InkfoldApi {
   openImagesDialog(): Promise<string[]>
   readClipboardImages(): Promise<Uint8Array[]>
   clearClipboard(): Promise<void>
+  openExternal(url: string): Promise<void>
   readFile(path: string): Promise<Uint8Array>
   writeFile(path: string, data: Uint8Array): Promise<void>
   getLocaleInfo(): Promise<LocaleInfo>

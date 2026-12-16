@@ -139,7 +139,55 @@ async function buildOutline() {
   return doc.save()
 }
 
+/**
+ * Five pages with link annotations on page 1, top to bottom: pages 3 (explicit), 5 (named) and 4,
+ * a web page, an email address and a scheme the app must not open.
+ */
+async function buildLinks() {
+  const doc = await PDFDocument.create()
+  doc.setTitle('Links')
+  doc.setCreationDate(new Date('2026-01-01T00:00:00Z'))
+  doc.setModificationDate(new Date('2026-01-01T00:00:00Z'))
+  const font = await doc.embedFont(StandardFonts.Helvetica)
+  const pages = []
+  for (let i = 1; i <= 5; i++) {
+    const page = doc.addPage([595.28, 841.89])
+    page.drawText(`Links - page ${i} of 5`, { x: 56, y: 745, size: 22, font })
+    pages.push(page)
+  }
+  const { context, catalog } = doc
+  const fit = (index) => context.obj([pages[index].ref, 'Fit'])
+  catalog.set(PDFName.of('Dests'), context.obj({ appendix: fit(4) }))
+
+  const uri = (url) => ({ A: context.obj({ S: 'URI', URI: PDFString.of(url) }) })
+  const links = [
+    ['Go to page 3', { Dest: fit(2) }],
+    ['Go to the appendix', { Dest: PDFName.of('appendix') }],
+    ['Go to page 4', { A: context.obj({ S: 'GoTo', D: fit(3) }) }],
+    ['Website', uri('https://example.com/docs')],
+    ['Email', uri('mailto:someone@example.com')],
+    ['Local file', uri('file:///etc/hostname')],
+  ]
+  const annotations = links.map(([label, target], i) => {
+    const y = 660 - i * 60
+    pages[0].drawText(label, { x: 60, y: y + 12, size: 16, font, color: rgb(0.17, 0.33, 0.79) })
+    return context.register(
+      context.obj({
+        Type: 'Annot',
+        Subtype: 'Link',
+        Rect: [56, y, 296, y + 40],
+        Border: [0, 0, 0],
+        ...target,
+      }),
+    )
+  })
+  pages[0].node.set(PDFName.of('Annots'), context.obj(annotations))
+  return doc.save()
+}
+
 await mkdir(outDir, { recursive: true })
+await writeFile(resolve(outDir, 'links.pdf'), await buildLinks())
+console.log('wrote tests/fixtures/links.pdf (5 pages)')
 await writeFile(resolve(outDir, 'outline.pdf'), await buildOutline())
 console.log('wrote tests/fixtures/outline.pdf (6 pages)')
 await writeFile(resolve(outDir, 'rotated.pdf'), await buildRotated())

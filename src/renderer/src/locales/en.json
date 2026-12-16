@@ -387,5 +387,14 @@
     "notInNotebook": "This page is not in the notebook",
     "expand": "Expand {title}",
     "collapse": "Collapse {title}"
+  },
+  "links": {
+    "goToPage": "Go to page {number}",
+    "notInNotebook": "This page is not in the notebook",
+    "blocked": "This kind of link cannot be opened",
+    "openTitle": "Open external link?",
+    "openDescription": "This link from the PDF opens outside Inkfold.",
+    "open": "Open link",
+    "openFailed": "Could not open the link."
   }
 }

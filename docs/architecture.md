@@ -27,7 +27,7 @@ areas, so channels, arguments and results are type-checked end to end:
 - In the main process, `handle(channel, handler)` in `electron/main/ipc.ts` registers handlers
   with the right types.
 
-Current invoke channels: `app:close-reply`, `dialog:open-file`, `dialog:save-file`, `dialog:open-pdfs`, `file:read`, `file:write`,
+Current invoke channels: `app:close-reply`, `dialog:open-file`, `dialog:save-file`, `dialog:open-pdfs`, `shell:open-external`, `file:read`, `file:write`,
 `settings:get-locale`, `settings:set-locale`, `settings:get-preferences`, `settings:set-preferences`, `notebook:create`, `notebook:open`, `notebook:save`,
 `notebook:close`, `notebook:add-source`, `recents:list`, `recents:remove`, `recents:set-thumbnail`, `recents:reveal`, `recents:copy-path`, `notebook:rename`,
 `notebook:duplicate`, `notebook:trash` and `app:take-open-request`. To add one, extend `IpcInvokeMap` and
@@ -113,7 +113,8 @@ one renders, the best cached copy is shown stretched.
 ## Page rendering layers
 
 Each notebook page is drawn as stacked layers, so that the cost of each stays low. The viewer
-already stacks them; the objects layer is filled by its own features:
+already stacks them; the objects layer is filled by its own features, and the links of a PDF page
+(below) sit under the drawing layer:
 
 1. **PDF layer:** the source page rendered by pdf.js (or a blank-page pattern), cached as a bitmap.
 2. **Ink layers:** committed strokes, stored as vectors (points, pressure, style) and filled with
@@ -127,3 +128,13 @@ already stacks them; the objects layer is filled by its own features:
    also is the eraser: a gesture previews what is left and becomes one undo step when it ends.
 
 Strokes stay vectors all the way to the exported PDF, where they become paths.
+
+### PDF links
+
+`LinkLayer.vue` places each link of a PDF page (`lib/page-links.ts`, read with pdf.js) under the
+drawing layer. It takes no pointer events, so the pen draws over a link as over paper:
+`composables/usePageLinks.ts` finds the link under a press by position. A tap follows it when the
+press would move the page (hand tool, mouse or finger set to navigate) or with Ctrl/Cmd held.
+Web and mail addresses are confirmed first and opened over `shell:open-external`; only `http`,
+`https` and `mailto` are accepted (`externalUrl` in `src/shared/links.ts`), checked again in the
+main process.

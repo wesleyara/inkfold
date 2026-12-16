@@ -387,5 +387,14 @@
     "notInNotebook": "Diese Seite ist nicht im Heft",
     "expand": "{title} aufklappen",
     "collapse": "{title} zuklappen"
+  },
+  "links": {
+    "goToPage": "Zu Seite {number}",
+    "notInNotebook": "Diese Seite ist nicht im Notizbuch",
+    "blocked": "Diese Art von Link kann nicht geöffnet werden",
+    "openTitle": "Externen Link öffnen?",
+    "openDescription": "Dieser Link aus dem PDF wird außerhalb von Inkfold geöffnet.",
+    "open": "Link öffnen",
+    "openFailed": "Der Link konnte nicht geöffnet werden."
   }
 }

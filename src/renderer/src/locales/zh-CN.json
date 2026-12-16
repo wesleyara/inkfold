@@ -387,5 +387,14 @@
     "notInNotebook": "该页面不在笔记本中",
     "expand": "展开 {title}",
     "collapse": "收起 {title}"
+  },
+  "links": {
+    "goToPage": "前往第 {number} 页",
+    "notInNotebook": "该页面不在此笔记本中",
+    "blocked": "无法打开此类链接",
+    "openTitle": "打开外部链接？",
+    "openDescription": "PDF 中的此链接将在 Inkfold 之外打开。",
+    "open": "打开链接",
+    "openFailed": "无法打开链接。"
   }
 }

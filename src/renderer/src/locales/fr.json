@@ -387,5 +387,14 @@
     "notInNotebook": "Cette page n’est pas dans le cahier",
     "expand": "Développer {title}",
     "collapse": "Réduire {title}"
+  },
+  "links": {
+    "goToPage": "Aller à la page {number}",
+    "notInNotebook": "Cette page n'est pas dans le carnet",
+    "blocked": "Ce type de lien ne peut pas être ouvert",
+    "openTitle": "Ouvrir le lien externe ?",
+    "openDescription": "Ce lien du PDF s'ouvre en dehors d'Inkfold.",
+    "open": "Ouvrir le lien",
+    "openFailed": "Impossible d'ouvrir le lien."
   }
 }

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { degrees, PDFDocument, PDFName, type PDFRef } from 'pdf-lib'
+import { degrees, PDFArray, PDFDict, PDFDocument, PDFName, type PDFRef } from 'pdf-lib'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CURRENT_SCHEMA_VERSION, type Board, type NotebookPage } from '@shared/notebook'
 import { compactSources, type CompactionCache } from './compact-sources'
@@ -291,5 +291,27 @@ describe('compactSources', () => {
     const result = await compactSources(board, sources)
     expect(result.board.sources).toHaveLength(2)
     expect(decodeNotebook(encodeNotebook(result)).board).toEqual(result.board)
+  })
+
+  it('keeps the links between the kept pages, naming none of them', async () => {
+    // Pages 1, 3 and 5 stay; page 1 links to 3, to the named appendix (5) and to 4.
+    const bytes = fixture('links.pdf')
+    const { board, sources } = boardOf({ bytes, pageCount: 5, sourcePages: [1, 3, 5] })
+    const compacted = await compactSources(board, sources)
+    const [written] = [...compacted.sources.values()]
+    const document = await PDFDocument.load(written!)
+    const pages = document.getPages()
+    const annotations = pages[0]!.node.lookup(PDFName.of('Annots'), PDFArray)
+    const destination = (i: number): PDFArray => {
+      const annotation = annotations.lookup(i, PDFDict)
+      const action = annotation.lookupMaybe(PDFName.of('A'), PDFDict)
+      return (
+        action ? action.lookup(PDFName.of('D')) : annotation.lookup(PDFName.of('Dest'))
+      ) as PDFArray
+    }
+    expect(destination(0).get(0)).toBe(pages[1]!.ref)
+    expect(destination(1).get(0)).toBe(pages[2]!.ref)
+    // Page 4 is left out: its link leads to no page of the file.
+    expect(pages.map((page) => page.ref)).not.toContain(destination(2).get(0))
   })
 })
