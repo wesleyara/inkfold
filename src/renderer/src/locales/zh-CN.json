@@ -327,7 +327,9 @@
     "layerForward": "上移所选内容一层",
     "layerBackward": "下移所选内容一层",
     "pageLayerAbove": "切换到上一图层",
-    "pageLayerBelow": "切换到下一图层"
+    "pageLayerBelow": "切换到下一图层",
+    "search": "在 PDF 中搜索",
+    "searchStep": "下一个 / 上一个结果"
   },
   "pen": {
     "myPen": "我的数位笔",
@@ -396,5 +398,15 @@
     "openDescription": "PDF 中的此链接将在 Inkfold 之外打开。",
     "open": "打开链接",
     "openFailed": "无法打开链接。"
+  },
+  "search": {
+    "title": "在 PDF 中搜索",
+    "placeholder": "搜索文本",
+    "count": "第 {current} 个，共 {total} 个",
+    "none": "无结果",
+    "indexing": "正在建立索引 {done}/{total}",
+    "previous": "上一个结果",
+    "next": "下一个结果",
+    "close": "关闭搜索"
   }
 }

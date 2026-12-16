@@ -343,3 +343,11 @@ e2e spec. See the `testing` skill.
   outline) or say it is not there. External ones are confirmed (`ExternalLinkDialog.vue`) and opened
   by IPC `shell:open-external`; only `http`, `https`, `mailto` (`externalUrl`, checked in both
   processes). `compact-sources.ts` uses `detachLinks` / `attachLinks` so links survive a save.
+- **PDF search (F3):** Mod+F or the header button opens `SearchBar.vue` over the viewer; Enter /
+  Shift+Enter and F3 / Shift+F3 step (wrapping), Escape closes. Only the text of PDF pages (not text
+  boxes, Markdown blocks or crops). `lib/page-text.ts` reads runs with pdf.js `getTextContent` (in
+  pdf.js's worker, there is no other) from the current page on, only while the bar is open; pure
+  `src/shared/text-search.ts` ignores case and accents, joins hyphenated line ends and maps matches to
+  boxes (widths estimated with Helvetica metrics). `stores/search.ts` keeps the text and lists matches
+  in notebook order; `SearchLayer.vue` draws them without pointer events; `viewer.reveal()` makes
+  `PageViewer.vue` scroll to one. Nothing is saved in the file.

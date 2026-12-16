@@ -4,7 +4,8 @@
  */
 
 import { defineStore } from 'pinia'
-import { ref, watch } from 'vue'
+import { ref, shallowRef, watch } from 'vue'
+import type { TextRect } from '@shared/text-search'
 import { clampZoom } from '@/lib/viewer-layout'
 
 /** `continuous`: all pages in one vertical scroll. `single`: one page at a time. */
@@ -76,6 +77,9 @@ export const useViewerStore = defineStore('viewer', () => {
   /** Bumped to scroll to the current page even when it did not change. */
   const scrollRequest = ref(0)
 
+  /** Part of a page to bring into view, in the page's points (before the user's rotation). */
+  const revealRequest = shallowRef<{ pageIndex: number; rect: TextRect } | null>(null)
+
   watch([mode, zoomMode, zoom, thumbnailsOpen, layersOpen, sidePanelTab], () => {
     const prefs: ViewerPreferences = {
       mode: mode.value,
@@ -106,7 +110,13 @@ export const useViewerStore = defineStore('viewer', () => {
     scrollRequest.value += 1
   }
 
+  function reveal(pageIndex: number, rect: TextRect): void {
+    revealRequest.value = { pageIndex, rect }
+  }
+
   return {
+    revealRequest,
+    reveal,
     mode,
     zoomMode,
     zoom,

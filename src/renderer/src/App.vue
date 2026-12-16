@@ -16,6 +16,7 @@ import { SHORTCUTS } from './lib/shortcuts'
 import { useInkStore } from './stores/ink'
 import { useMarkdownEditStore } from './stores/markdownEdit'
 import { useNotebookStore } from './stores/notebook'
+import { useSearchStore } from './stores/search'
 import { useSelectionStore } from './stores/selection'
 
 useTheme()
@@ -24,6 +25,7 @@ const notebook = useNotebookStore()
 const ink = useInkStore()
 const markdownEdit = useMarkdownEditStore()
 const selection = useSelectionStore()
+const search = useSearchStore()
 const layers = useLayerCommands()
 
 function stepLayer(delta: 1 | -1): void {
@@ -72,6 +74,9 @@ function onKeydown(event: KeyboardEvent): void {
     [SHORTCUTS.save, () => open && notebook.save({ defaultName })],
     ...(editing
       ? ([
+          [SHORTCUTS.search, () => search.show()],
+          [SHORTCUTS.searchNext, () => search.step(1)],
+          [SHORTCUTS.searchPrevious, () => search.step(-1)],
           [SHORTCUTS.undo, () => notebook.undo()],
           [SHORTCUTS.redo, () => notebook.redo()],
           [SHORTCUTS.redoAlt, () => notebook.redo()],

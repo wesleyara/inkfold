@@ -14,6 +14,7 @@ import {
   PanelLeft,
   Redo2,
   Save,
+  Search,
   Undo2,
 } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, ref } from 'vue'
@@ -24,6 +25,7 @@ import { useOutlineBackfill } from '@/composables/useOutlineBackfill'
 import { provideViewerContext } from '@/composables/useViewerContext'
 import { useNotebookStore } from '@/stores/notebook'
 import { useRecentsStore } from '@/stores/recents'
+import { useSearchStore } from '@/stores/search'
 import { useSelectionStore } from '@/stores/selection'
 import { useViewerStore } from '@/stores/viewer'
 import AddBlankPageDialog from './AddBlankPageDialog.vue'
@@ -40,6 +42,9 @@ const { t } = useI18n()
 const notebook = useNotebookStore()
 const recents = useRecentsStore()
 const selection = useSelectionStore()
+const search = useSearchStore()
+// This screen is remade for each notebook: what was found in the last one goes.
+search.reset()
 
 async function removeRecent(path: string): Promise<void> {
   notebook.clearOpenError()
@@ -185,6 +190,16 @@ const saveOptions = (): { defaultName: string } => ({
         {{ t('notebook.pageCount', pageCount) }}
       </span>
       <div class="notebook__actions">
+        <IconButton
+          :label="t('search.title')"
+          shortcut="Mod+F"
+          :pressed="search.open"
+          :disabled="pageCount === 0"
+          data-testid="toggle-search"
+          @click="search.open ? search.close() : search.show()"
+        >
+          <Search />
+        </IconButton>
         <IconButton
           :label="t('pageLayers.title')"
           :pressed="viewer.layersOpen"

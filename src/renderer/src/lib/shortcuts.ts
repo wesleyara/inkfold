@@ -38,6 +38,9 @@ export const SHORTCUTS = {
   paste: 'Mod+V',
   deleteSelection: 'Delete',
   deselect: 'Escape',
+  search: 'Mod+F',
+  searchNext: 'F3',
+  searchPrevious: 'Shift+F3',
 } as const
 
 export interface ShortcutEntry {
@@ -105,6 +108,8 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
       entry('fitWidth', 'Mod+0'),
       entry('zoomWheel', 'Mod'),
       entry('panDrag', 'Space'),
+      entry('search', S.search),
+      entry('searchStep', S.searchNext, S.searchPrevious),
       entry('firstPage', 'Home'),
       entry('lastPage', 'End'),
       entry('previousPage', 'PageUp'),
