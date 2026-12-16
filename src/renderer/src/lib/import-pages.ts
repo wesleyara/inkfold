@@ -1,6 +1,7 @@
 /** Adds pages picked from PDFs to a board: source dedup by hash and positional insertion. */
 
 import type { Board, PdfPage } from '@shared/notebook'
+import type { OutlineEntry } from '@shared/outline'
 
 /** Where imported pages go, relative to the current page. */
 export type InsertPosition = 'end' | 'before' | 'after'
@@ -11,6 +12,7 @@ export interface PdfPageSelection {
   /** Original file name, for display. */
   name: string
   pageCount: number
+  outline?: OutlineEntry[]
   /** 1-based page numbers, in the order they are inserted. */
   pages: number[]
 }
@@ -51,6 +53,7 @@ export function addPdfPages(
       }
       board.sources.push(source)
     }
+    if (selection.outline) source.outline ??= selection.outline
     for (const sourcePage of selection.pages) {
       pages.push({ id: newId(), type: 'pdf', source: source.id, sourcePage, rotation: 0 })
     }

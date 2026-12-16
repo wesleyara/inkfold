@@ -13,6 +13,7 @@ import type {
   NotebookPage,
   NotebookSource,
 } from '@shared/notebook'
+import { remapOutline } from '@shared/outline'
 import { sha256, usedAssets, type NotebookContents } from './notebook-archive'
 
 interface CompactedPdf {
@@ -140,8 +141,19 @@ export async function compactSources(
 
     const twin = written.find((other) => other.hash === hash)
     moves.set(source.id, { id: twin?.id ?? source.id, numbers })
-    if (twin) continue
-    written.push(pdf ? { ...source, hash, pageCount: used.length } : source)
+    // The outline lives on the source, since the copied PDF has none: its page numbers move too.
+    // An empty one is not worth writing: the renderer reads it again.
+    const { outline, ...rest } = source
+    const moved = outline?.length ? (numbers ? remapOutline(outline, numbers) : outline) : undefined
+    if (twin) {
+      if (moved) twin.outline ??= moved
+      continue
+    }
+    written.push({
+      ...rest,
+      ...(pdf ? { hash, pageCount: used.length } : {}),
+      ...(moved ? { outline: moved } : {}),
+    })
     bytesByHash.set(hash, pdf?.bytes ?? original)
   }
 

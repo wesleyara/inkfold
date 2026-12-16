@@ -20,6 +20,7 @@ import {
   type PageLayer,
   type StrokeObject,
 } from '@shared/notebook'
+import type { OutlineEntry } from '@shared/outline'
 import { isOnLayer, nextLayerId, pageLayers } from '@shared/page-layers'
 import { replaceStrokes } from '@shared/ink'
 import { reorderObjects, type LayerMove } from '@shared/layers'
@@ -73,6 +74,7 @@ const snapshot = (board: Board): Board => JSON.parse(JSON.stringify(board)) as B
 
 /** A PDF picked in the import dialog, with the pages to add (1-based, in insertion order). */
 export interface PdfImport {
+  outline?: OutlineEntry[]
   name: string
   bytes: Uint8Array
   pageCount: number
@@ -146,6 +148,7 @@ export const useNotebookStore = defineStore('notebook', () => {
     for (const [hash, bytes] of Object.entries(assets.value)) registerAsset(hash, bytes)
     // Objects are replaced, never mutated: raw ones keep the deep watcher off every stroke point.
     handle.board.objects = handle.board.objects.map((object) => markRaw(object))
+    for (const source of handle.board.sources) if (source.outline) markRaw(source.outline)
     board.value = handle.board
     loading = false
     currentPageIndex.value = 0
@@ -740,7 +743,8 @@ export const useNotebookStore = defineStore('notebook', () => {
       if (file.pages.length === 0) continue
       const hash = await api().addNotebookSource(id.value, file.bytes)
       added[hash] = file.bytes
-      selections.push({ hash, name: file.name, pageCount: file.pageCount, pages: file.pages })
+      const { name, pageCount, pages, outline } = file
+      selections.push({ hash, name, pageCount, pages, ...(outline ? { outline } : {}) })
     }
     if (!board.value) return null
     sources.value = { ...added, ...sources.value }
@@ -751,6 +755,16 @@ export const useNotebookStore = defineStore('notebook', () => {
         return index
       }) ?? null
     )
+  }
+
+  /** Records the outline read from a source's PDF. Not an edit: the next save writes it. */
+  function setSourceOutline(hash: string, outline: OutlineEntry[]): void {
+    const current = board.value
+    const index = current?.sources.findIndex((s) => s.hash === hash) ?? -1
+    if (!current || index < 0) return
+    loading = true
+    current.sources[index] = { ...toRaw(current.sources[index]!), outline: markRaw(outline) }
+    loading = false
   }
 
   /** Options last used in the blank page dialog of this notebook (or the defaults). */
@@ -887,6 +901,7 @@ export const useNotebookStore = defineStore('notebook', () => {
     save,
     close,
     importPdfPages,
+    setSourceOutline,
     insertImages,
     ensureAsset,
     addStroke,

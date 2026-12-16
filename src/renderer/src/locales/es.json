@@ -378,5 +378,14 @@
     "lock": "Bloquear capa",
     "unlock": "Desbloquear capa",
     "blocked": "La capa activa está oculta o bloqueada."
+  },
+  "outline": {
+    "panel": "Panel lateral",
+    "pagesTab": "Páginas",
+    "tab": "Índice",
+    "empty": "Este cuaderno no tiene índice.",
+    "notInNotebook": "Esta página no está en el cuaderno",
+    "expand": "Expandir {title}",
+    "collapse": "Contraer {title}"
   }
 }

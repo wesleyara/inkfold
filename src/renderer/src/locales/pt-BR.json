@@ -378,5 +378,14 @@
     "lock": "Bloquear camada",
     "unlock": "Desbloquear camada",
     "blocked": "A camada ativa está oculta ou bloqueada."
+  },
+  "outline": {
+    "panel": "Painel lateral",
+    "pagesTab": "Páginas",
+    "tab": "Sumário",
+    "empty": "Este caderno não tem sumário.",
+    "notInNotebook": "Esta página não está no caderno",
+    "expand": "Expandir {title}",
+    "collapse": "Recolher {title}"
   }
 }

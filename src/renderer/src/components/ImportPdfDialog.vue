@@ -5,12 +5,14 @@
  */
 import { FileText, FolderOpen, X } from 'lucide-vue-next'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, markRaw, reactive, ref, toRaw, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatPageRange, parsePageRange, type PageRangeError } from '@shared/page-range'
 import { Button, Dialog, Input } from '@/components/ui'
+import type { OutlineEntry } from '@shared/outline'
 import type { InsertPosition } from '@/lib/import-pages'
 import { destroyPdf, loadPdf, PdfLoadError } from '@/lib/pdf'
+import { readOutline } from '@/lib/pdf-outline'
 import { useNotebookStore } from '@/stores/notebook'
 import PdfPageThumb from './PdfPageThumb.vue'
 
@@ -26,6 +28,7 @@ interface Entry {
   bytes: Uint8Array
   status: 'loading' | 'ready' | 'password' | 'invalid'
   pageCount: number
+  outline: OutlineEntry[]
   selected: number[]
   rangeText: string
   rangeError: PageRangeError | null
@@ -64,6 +67,7 @@ async function add(file: IncomingPdf): Promise<void> {
     bytes: file.bytes,
     status: 'loading',
     pageCount: 0,
+    outline: [],
     selected: [],
     rangeText: '',
     rangeError: null,
@@ -75,6 +79,9 @@ async function add(file: IncomingPdf): Promise<void> {
     const doc = await loadPdf(file.bytes)
     if (!entries.value.includes(entry)) return void destroyPdf(doc)
     docs.set(entry.key, doc)
+    // Read now, from the whole PDF: a saved notebook keeps only the pages in use.
+    entry.outline = markRaw(await readOutline(doc))
+    if (!entries.value.includes(entry)) return
     entry.pageCount = doc.numPages
     // A single page PDF is almost always meant in full: preselect it.
     if (doc.numPages === 1) select(entry, [1])
@@ -157,7 +164,13 @@ async function confirm(): Promise<void> {
   try {
     const imports = entries.value
       .filter((e) => e.status === 'ready' && e.selected.length > 0)
-      .map((e) => ({ name: e.name, bytes: e.bytes, pageCount: e.pageCount, pages: e.selected }))
+      .map((e) => ({
+        name: e.name,
+        bytes: e.bytes,
+        pageCount: e.pageCount,
+        outline: toRaw(e.outline),
+        pages: [...e.selected],
+      }))
     const count = imports.reduce((n, i) => n + i.pages.length, 0)
     await notebook.importPdfPages(imports, hasPages.value ? position.value : 'end')
     open.value = false

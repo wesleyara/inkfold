@@ -20,6 +20,7 @@ import { computed, onBeforeUnmount, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { detectImageMime } from '@shared/image'
 import { Button, DropdownMenu, DropdownMenuItem, IconButton } from '@/components/ui'
+import { useOutlineBackfill } from '@/composables/useOutlineBackfill'
 import { provideViewerContext } from '@/composables/useViewerContext'
 import { useNotebookStore } from '@/stores/notebook'
 import { useRecentsStore } from '@/stores/recents'
@@ -33,7 +34,7 @@ import LayersPanel from './LayersPanel.vue'
 import OpenErrorAlert from './OpenErrorAlert.vue'
 import PageViewer from './PageViewer.vue'
 import PreferencesButton from './PreferencesButton.vue'
-import ThumbnailStrip from './ThumbnailStrip.vue'
+import SidePanel from './SidePanel.vue'
 
 const { t } = useI18n()
 const notebook = useNotebookStore()
@@ -46,6 +47,7 @@ async function removeRecent(path: string): Promise<void> {
 }
 const viewer = useViewerStore()
 provideViewerContext()
+useOutlineBackfill()
 
 const title = computed(() => notebook.name ?? t('notebook.untitled'))
 const pageCount = computed(() => notebook.board?.pages.length ?? 0)
@@ -279,7 +281,7 @@ const saveOptions = (): { defaultName: string } => ({
     </p>
 
     <div class="notebook__body">
-      <ThumbnailStrip
+      <SidePanel
         v-if="viewer.thumbnailsOpen && pageCount > 0"
         @more-blank-options="openBlankDialog"
       />

@@ -6,6 +6,8 @@ All notable changes to Inkfold. The project follows [semantic versioning](https:
 
 ### Added
 
+- outline of the imported PDFs in the left panel: jump to a chapter or section, also after
+  reordering pages
 - page layers: add, rename, reorder, hide, lock and delete them in a side panel (Ctrl+PageUp /
   Ctrl+PageDown switch); drawing, erasing and selecting act on the active one, and hidden layers are
   left out of thumbnails and the exported PDF. Notebooks saved by this version cannot be opened by

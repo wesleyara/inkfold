@@ -378,5 +378,14 @@
     "lock": "锁定图层",
     "unlock": "解锁图层",
     "blocked": "当前图层已隐藏或锁定。"
+  },
+  "outline": {
+    "panel": "侧边栏",
+    "pagesTab": "页面",
+    "tab": "目录",
+    "empty": "此笔记本没有目录。",
+    "notInNotebook": "该页面不在笔记本中",
+    "expand": "展开 {title}",
+    "collapse": "收起 {title}"
   }
 }
