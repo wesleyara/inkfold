@@ -14,6 +14,7 @@ import type {
   NotebookSource,
 } from '@shared/notebook'
 import { remapOutline } from '@shared/outline'
+import { attachLinks, detachLinks } from '@shared/pdf-links'
 import { sha256, usedAssets, type NotebookContents } from './notebook-archive'
 
 interface CompactedPdf {
@@ -61,6 +62,11 @@ async function extractPages(
   if (all.length !== pageCount) throw new Error(`Expected ${pageCount} pages, found ${all.length}`)
   if (dependsOnCatalog(source)) throw new Error('The PDF has settings outside its pages')
 
+  // Links between kept pages are pointed at the copies afterwards, and named ones become explicit,
+  // as the copy has no catalog entries to name them.
+  const indices = pages.map((page) => page - 1)
+  detachLinks(source, indices)
+
   // A link to another page would drag that page, and everything it links to, into the copy.
   const used = new Set(pages)
   all.forEach((page, index) => {
@@ -69,11 +75,9 @@ async function extractPages(
 
   // No metadata of its own, so the same pages always produce the same bytes.
   const target = await PDFDocument.create({ updateMetadata: false })
-  const copied = await target.copyPages(
-    source,
-    pages.map((page) => page - 1),
-  )
+  const copied = await target.copyPages(source, indices)
   for (const page of copied) target.addPage(page)
+  attachLinks(copied, new Map(copied.map((page, i) => [indices[i]!, page.ref])))
   return target.save()
 }
 
