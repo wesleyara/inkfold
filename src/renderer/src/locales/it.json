@@ -108,7 +108,8 @@
     "errorProtected": "{name} è protetto da modifiche. Inkfold non può ancora esportare pagine da PDF protetti.",
     "pictured": "Le pagine di {names} non possono essere copiate (il PDF è protetto o danneggiato), quindi vengono esportate come immagine. Le tue annotazioni restano vettoriali.",
     "errorSource": "Impossibile leggere {name}, quindi il quaderno non è stato esportato.",
-    "failed": "Impossibile esportare il PDF: {message}"
+    "failed": "Impossibile esportare il PDF: {message}",
+    "hiddenLayers": "Includi i livelli nascosti"
   },
   "blank": {
     "action": "Pagina bianca",
@@ -324,7 +325,9 @@
     "formula": "Inserisci formula",
     "move": "Sposta e ridimensiona",
     "layerForward": "Porta avanti la selezione",
-    "layerBackward": "Porta indietro la selezione"
+    "layerBackward": "Porta indietro la selezione",
+    "pageLayerAbove": "Lavora sul livello superiore",
+    "pageLayerBelow": "Lavora sul livello inferiore"
   },
   "pen": {
     "myPen": "La mia penna",
@@ -361,5 +364,19 @@
     "detectDone": "Penna rilevata, senza pulsanti laterali. | Penna rilevata, con 1 pulsante laterale. | Penna rilevata, con {count} pulsanti laterali.",
     "missingHint": "Un pulsante non rilevato potrebbe essere stato rimappato dal driver della tavoletta. Controlla il driver o le impostazioni della tavoletta nel sistema.",
     "restore": "Ripristina predefiniti"
+  },
+  "pageLayers": {
+    "title": "Livelli",
+    "name": "Livello {n}",
+    "add": "Aggiungi livello",
+    "rename": "Rinomina livello",
+    "delete": "Elimina livello",
+    "moveUp": "Sposta il livello in alto",
+    "moveDown": "Sposta il livello in basso",
+    "show": "Mostra livello",
+    "hide": "Nascondi livello",
+    "lock": "Blocca livello",
+    "unlock": "Sblocca livello",
+    "blocked": "Il livello attivo è nascosto o bloccato."
   }
 }

@@ -9,6 +9,7 @@ import {
   FilePlus2,
   ImagePlus,
   ChevronDown,
+  Layers,
   FileOutput,
   PanelLeft,
   Redo2,
@@ -28,6 +29,7 @@ import AddBlankPageDialog from './AddBlankPageDialog.vue'
 import BlankPageMenuItems from './BlankPageMenuItems.vue'
 import ExportPdfDialog from './ExportPdfDialog.vue'
 import ImportPdfDialog, { type IncomingPdf } from './ImportPdfDialog.vue'
+import LayersPanel from './LayersPanel.vue'
 import OpenErrorAlert from './OpenErrorAlert.vue'
 import PageViewer from './PageViewer.vue'
 import PreferencesButton from './PreferencesButton.vue'
@@ -89,9 +91,14 @@ onBeforeUnmount(() => noticeTimer && clearTimeout(noticeTimer))
 
 /** Puts the pictures on the current page; reports the ones that are not usable. */
 async function addImages(files: Uint8Array[]): Promise<void> {
+  const page = notebook.board?.pages[notebook.currentPageIndex]
+  if (page && !notebook.writableLayer(page.id)) return notify(t('pageLayers.blocked'))
   const skipped = await selection.insertImages(files)
-  if (skipped === 0) return
-  imageNotice.value = t('image.skipped', { count: skipped })
+  if (skipped > 0) notify(t('image.skipped', { count: skipped }))
+}
+
+function notify(message: string): void {
+  imageNotice.value = message
   if (noticeTimer) clearTimeout(noticeTimer)
   noticeTimer = setTimeout(() => (imageNotice.value = null), 6000)
 }
@@ -176,6 +183,14 @@ const saveOptions = (): { defaultName: string } => ({
         {{ t('notebook.pageCount', pageCount) }}
       </span>
       <div class="notebook__actions">
+        <IconButton
+          :label="t('pageLayers.title')"
+          :pressed="viewer.layersOpen"
+          data-testid="toggle-layers"
+          @click="viewer.layersOpen = !viewer.layersOpen"
+        >
+          <Layers />
+        </IconButton>
         <IconButton
           :label="t('common.undo')"
           shortcut="Mod+Z"
@@ -272,6 +287,7 @@ const saveOptions = (): { defaultName: string } => ({
       <main v-else class="notebook__empty">
         <p>{{ t('notebook.noPages') }}</p>
       </main>
+      <LayersPanel v-if="viewer.layersOpen && pageCount > 0" />
     </div>
 
     <AddBlankPageDialog v-model:open="blankOpen" :at="blankAt" />

@@ -173,6 +173,19 @@ const textObject = (id: string, page: string, extra: Partial<TextObject> = {}): 
   ...extra,
 })
 
+describe('exportPdf page layers', () => {
+  it('leaves hidden layers out unless asked to include them', async () => {
+    const page: NotebookPage = {
+      ...blank('b'),
+      layers: [{ id: 'layer-1' }, { id: 'layer-2', hidden: true }],
+    }
+    const input = board([page], [stroke('1', 'b', { layer: 'layer-2' })])
+    expect(contentOf(await run(input, {}), 0)).not.toContain(RED)
+    const all = await run(input, {}, { ...ALL, hiddenLayers: true })
+    expect(contentOf(all, 0)).toContain(RED)
+  })
+})
+
 describe('exportPdf shapes and text', () => {
   it('strokes shapes as vectors with round caps and their color and width', async () => {
     const sources = { [HASH]: await sizedPdf(1) }

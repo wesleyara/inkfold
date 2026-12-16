@@ -67,7 +67,7 @@ export const useMarkdownEditStore = defineStore('markdownEdit', () => {
   /** The quick "Formula" insertion: a block with `$$ $$` in the middle of the current page. */
   async function insertFormula(): Promise<void> {
     const page = notebook.board?.pages[notebook.currentPageIndex]
-    if (!page) return
+    if (!page || !notebook.writableLayer(page.id)) return
     const size = await notebook.pageSize(page)
     if (!size) return
     const { width, height } = FORMULA_START

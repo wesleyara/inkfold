@@ -24,7 +24,7 @@ const hash = createHash('sha256').update(pdf).digest('hex')
 
 /** A notebook with a PDF page, a rotated blank page and strokes on both. */
 const board = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   sources: [{ id: 'src-1', hash, name: 'sample-a.pdf', pageCount: 1 }],
   pages: [
     { id: 'page-1', type: 'pdf', source: 'src-1', sourcePage: 1, rotation: 0 },

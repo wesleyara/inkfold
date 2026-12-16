@@ -17,8 +17,10 @@ import {
   type NotebookObject,
   type NotebookPage,
   type NotebookSource,
+  type PageLayer,
   type StrokeObject,
 } from '@shared/notebook'
+import { isOnLayer, nextLayerId, pageLayers } from '@shared/page-layers'
 import { replaceStrokes } from '@shared/ink'
 import { reorderObjects, type LayerMove } from '@shared/layers'
 import { MAX_IMAGE_BYTES, placeImage } from '@shared/image'
@@ -103,6 +105,8 @@ export const useNotebookStore = defineStore('notebook', () => {
   const currentPageIndex = ref(0)
   /** Pages selected in the thumbnail strip (ids, in page order). */
   const selection = ref<string[]>([])
+  /** The layer drawn on, by page id. Where the user is, not part of the file or of undo. */
+  const activeLayers = ref<Record<string, string>>({})
 
   const history = new History()
   /** Bumped on every history change, so `canUndo` / `canRedo` stay reactive. */
@@ -146,6 +150,7 @@ export const useNotebookStore = defineStore('notebook', () => {
     loading = false
     currentPageIndex.value = 0
     selection.value = []
+    activeLayers.value = {}
     history.clear()
     historyVersion.value += 1
     saveState.value = 'saved'
@@ -164,6 +169,7 @@ export const useNotebookStore = defineStore('notebook', () => {
     assets.value = {}
     loading = false
     selection.value = []
+    activeLayers.value = {}
     history.clear()
     historyVersion.value += 1
     saveState.value = 'saved'
@@ -436,6 +442,141 @@ export const useNotebookStore = defineStore('notebook', () => {
   }
 
   // -------------------------------------------------------------------------------------------
+  // Page layers
+
+  const pageById = (pageId: string): NotebookPage | undefined =>
+    board.value?.pages.find((p) => p.id === pageId)
+
+  /** The page's layer that is drawn on: the one picked, else the top one. */
+  function activeLayer(pageId: string): PageLayer | null {
+    const page = pageById(pageId)
+    if (!page) return null
+    const layers = pageLayers(page)
+    return layers.find((l) => l.id === activeLayers.value[pageId]) ?? layers[layers.length - 1]!
+  }
+
+  /** Id of the active layer if it can be changed, `null` while it is hidden or locked. */
+  function writableLayer(pageId: string): string | null {
+    const layer = activeLayer(pageId)
+    return layer && !layer.hidden && !layer.locked ? layer.id : null
+  }
+
+  function setActiveLayer(pageId: string, layerId: string): void {
+    activeLayers.value = { ...activeLayers.value, [pageId]: layerId }
+  }
+
+  /** Makes the layer above (`1`) or below (`-1`) the active one active. */
+  function stepLayer(pageId: string, delta: 1 | -1): void {
+    const page = pageById(pageId)
+    const active = activeLayer(pageId)
+    if (!page || !active) return
+    const layers = pageLayers(page)
+    const next = layers[layers.findIndex((l) => l.id === active.id) + delta]
+    if (next) setActiveLayer(pageId, next.id)
+  }
+
+  /** Replaces the layers of a page as one undo step. */
+  function editLayers(
+    label: string,
+    pageId: string,
+    change: (layers: PageLayer[]) => PageLayer[],
+    also?: (current: Board, page: NotebookPage) => void,
+  ): void {
+    record(label, (current) => {
+      const page = current.pages.find((p) => p.id === pageId)
+      if (!page) return
+      also?.(current, toRaw(page))
+      const before = pageLayers(page).map((l) => ({ ...l }))
+      const layers = change([...before])
+      if (JSON.stringify(layers) === JSON.stringify(before)) return
+      current.pages = current.pages.map((p) => (p.id === pageId ? { ...p, layers } : p))
+    })
+  }
+
+  /** Adds an empty layer above the active one and makes it active. */
+  function addLayer(pageId: string): void {
+    const active = activeLayer(pageId)
+    const page = pageById(pageId)
+    if (!page || !active) return
+    const id = nextLayerId(pageLayers(page))
+    editLayers('Add layer', pageId, (layers) => {
+      layers.splice(layers.findIndex((l) => l.id === active.id) + 1, 0, { id })
+      return layers
+    })
+    setActiveLayer(pageId, id)
+  }
+
+  /** Names a layer; an empty name brings back "Layer n". */
+  function renameLayer(pageId: string, layerId: string, name: string): void {
+    editLayers('Rename layer', pageId, (layers) =>
+      layers.map((layer) => {
+        if (layer.id !== layerId) return layer
+        const { name: _name, ...rest } = layer
+        void _name
+        return name.trim() ? { ...rest, name: name.trim() } : rest
+      }),
+    )
+  }
+
+  /** Moves a layer one step up (`1`) or down (`-1`). */
+  function moveLayer(pageId: string, layerId: string, delta: 1 | -1): void {
+    editLayers('Move layer', pageId, (layers) => {
+      const from = layers.findIndex((l) => l.id === layerId)
+      const to = from + delta
+      if (from < 0 || to < 0 || to >= layers.length) return layers
+      ;[layers[from], layers[to]] = [layers[to]!, layers[from]!]
+      return layers
+    })
+  }
+
+  function toggleLayer(pageId: string, layerId: string, flag: 'hidden' | 'locked'): void {
+    editLayers(flag === 'hidden' ? 'Show or hide layer' : 'Lock layer', pageId, (layers) =>
+      layers.map((layer) => {
+        if (layer.id !== layerId) return layer
+        const { [flag]: on, ...rest } = layer
+        return on ? rest : { ...rest, [flag]: true }
+      }),
+    )
+  }
+
+  /** Removes a layer and what is on it. A page keeps at least one; a locked one stays. */
+  function deleteLayer(pageId: string, layerId: string): void {
+    const page = pageById(pageId)
+    if (!page) return
+    const layers = pageLayers(page)
+    const index = layers.findIndex((l) => l.id === layerId)
+    if (layers.length < 2 || index < 0 || layers[index]!.locked) return
+    const wasActive = activeLayer(pageId)?.id === layerId
+    editLayers(
+      'Delete layer',
+      pageId,
+      (list) => list.filter((l) => l.id !== layerId),
+      (current, before) => {
+        current.objects = current.objects.filter(
+          (o) => o.page !== pageId || !isOnLayer(before, o, layerId),
+        )
+      },
+    )
+    if (wasActive) setActiveLayer(pageId, layers[index === 0 ? 1 : index - 1]!.id)
+  }
+
+  /** `object` naming `layer`, or no layer for a page that only has the default one. */
+  function onLayer<T extends NotebookObject>(object: T, layer: string | undefined): T {
+    if (object.layer === layer) return object
+    const { layer: _layer, ...rest } = object
+    void _layer
+    return (layer ? { ...rest, layer } : rest) as T
+  }
+
+  /** A new object goes on the active layer of its page; `null` if that cannot be changed. */
+  function placed<T extends NotebookObject>(object: T): T | null {
+    const page = pageById(object.page)
+    const layer = page ? writableLayer(page.id) : null
+    if (!page || !layer) return null
+    return markRaw(onLayer(object, page.layers ? layer : undefined))
+  }
+
+  // -------------------------------------------------------------------------------------------
   // Ink
 
   /**
@@ -443,9 +584,8 @@ export const useNotebookStore = defineStore('notebook', () => {
    * `record`), since a session has thousands of them.
    */
   function addStroke(stroke: StrokeObject): void {
-    const current = board.value
-    if (!current?.pages.some((p) => p.id === stroke.page)) return
-    const added = markRaw(stroke)
+    const added = placed(stroke)
+    if (!added) return
     const append = (): void => {
       if (board.value) board.value.objects = [...board.value.objects, added]
     }
@@ -476,8 +616,18 @@ export const useNotebookStore = defineStore('notebook', () => {
   ): void {
     if (replaced.size === 0) return
     record(label, (current) => {
-      for (const objects of replaced.values()) objects.forEach((object) => markRaw(object))
-      current.objects = replaceStrokes(current.objects, replaced)
+      // A replacement built from scratch (an edited text) stays on the layer of what it replaces.
+      const layers = new Map(
+        current.objects.filter((o) => replaced.has(o.id)).map((o) => [o.id, o.layer]),
+      )
+      const next = new Map<string, readonly NotebookObject[]>()
+      for (const [id, objects] of replaced) {
+        next.set(
+          id,
+          objects.map((object) => markRaw(onLayer(object, object.layer ?? layers.get(id)))),
+        )
+      }
+      current.objects = replaceStrokes(current.objects, next)
     })
   }
 
@@ -488,12 +638,17 @@ export const useNotebookStore = defineStore('notebook', () => {
     })
   }
 
-  /** Adds several strokes on top of the others, as one undo entry. */
-  function addStrokes(label: string, objects: readonly NotebookObject[]): void {
-    if (objects.length === 0) return
+  /**
+   * Adds several objects on top of the others, as one undo entry. They go on the active layer of
+   * their page, and are left out if it is hidden or locked. Returns the ones added.
+   */
+  function addStrokes(label: string, objects: readonly NotebookObject[]): NotebookObject[] {
+    const added = objects.flatMap((object) => placed(object) ?? [])
+    if (added.length === 0) return added
     record(label, (current) => {
-      current.objects = [...current.objects, ...objects.map((object) => markRaw(object))]
+      current.objects = [...current.objects, ...added]
     })
+    return added
   }
 
   const currentPage = (): NotebookPage | undefined => board.value?.pages[currentPageIndex.value]
@@ -523,6 +678,7 @@ export const useNotebookStore = defineStore('notebook', () => {
     const page = board.value?.pages.find((p) => p.id === pageId) ?? currentPage()
     const size = page ? await pageSize(page) : null
     if (!notebookId || !page || !size) return { added: [], skipped: files.length }
+    if (!writableLayer(page.id)) return { added: [], skipped: 0 }
     const added: ImageObject[] = []
     let skipped = 0
     for (const bytes of files) {
@@ -710,6 +866,15 @@ export const useNotebookStore = defineStore('notebook', () => {
     canRedo,
     undo,
     redo,
+    activeLayer,
+    writableLayer,
+    setActiveLayer,
+    stepLayer,
+    addLayer,
+    renameLayer,
+    moveLayer,
+    toggleLayer,
+    deleteLayer,
     targetPageIds,
     selectPages,
     movePages,

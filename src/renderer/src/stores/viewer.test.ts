@@ -29,8 +29,15 @@ describe('parseViewerPreferences', () => {
         zoomMode: 'custom',
         zoom: 99,
         thumbnailsOpen: false,
+        layersOpen: true,
       }),
-    ).toEqual({ mode: 'single', zoomMode: 'custom', zoom: MAX_ZOOM, thumbnailsOpen: false })
+    ).toEqual({
+      mode: 'single',
+      zoomMode: 'custom',
+      zoom: MAX_ZOOM,
+      thumbnailsOpen: false,
+      layersOpen: true,
+    })
   })
 })
 

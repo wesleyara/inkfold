@@ -6,7 +6,7 @@
  */
 
 /** Version written by this build. Bump it (and add a migration) on any breaking schema change. */
-export const CURRENT_SCHEMA_VERSION = 1
+export const CURRENT_SCHEMA_VERSION = 2
 
 /** Content of the archive's first entry (`mimetype`), which identifies a notebook without its name. */
 export const NOTEBOOK_MIME_TYPE = 'application/x-inkfold'
@@ -24,7 +24,23 @@ export interface NotebookSource {
   pageCount: number
 }
 
+/** The layer of a page that never had its layers edited, and of objects that name none. */
+export const DEFAULT_LAYER_ID = 'layer-1'
+
+/** One of a page's layers. Ids are unique within their page only. */
+export interface PageLayer {
+  id: string
+  /** Given by the user; without one the layer shows as "Layer n". */
+  name?: string
+  /** Its content is not shown, printed in thumbnails or exported. */
+  hidden?: boolean
+  /** Its content cannot be drawn on, erased or selected. */
+  locked?: boolean
+}
+
 export interface PdfPage {
+  /** Bottom to top. Absent while the page only has its default layer. */
+  layers?: PageLayer[]
   id: string
   type: 'pdf'
   /** Id of a `NotebookSource`. */
@@ -35,6 +51,8 @@ export interface PdfPage {
 }
 
 export interface BlankPage {
+  /** Bottom to top. Absent while the page only has its default layer. */
+  layers?: PageLayer[]
   id: string
   type: 'blank'
   /** Background template, e.g. `plain`, `grid`, `lined`, `dotted`. */
@@ -55,6 +73,8 @@ export type StrokePoint = [x: number, y: number, pressure: number]
 
 export interface StrokeObject {
   id: string
+  /** Id of a layer of `page`; the default layer when absent. */
+  layer?: string
   type: 'stroke'
   /** Id of the page the stroke is drawn on. */
   page: string
@@ -84,6 +104,8 @@ export type ShapePoint = [x: number, y: number]
 /** A vector shape: stroked with a round pen of constant width, never filled. */
 export interface ShapeObject {
   id: string
+  /** Id of a layer of `page`; the default layer when absent. */
+  layer?: string
   type: 'shape'
   page: string
   shape: ShapeKind
@@ -107,6 +129,8 @@ export const TEXT_FONTS: readonly TextFont[] = ['sans', 'serif', 'mono']
 /** A text box: the text wraps at `width`; its top left corner is at `x`, `y`. */
 export interface TextObject {
   id: string
+  /** Id of a layer of `page`; the default layer when absent. */
+  layer?: string
   type: 'text'
   page: string
   x: number
@@ -130,6 +154,8 @@ export type MarkObject = ShapeObject | TextObject
  */
 export interface CropObject {
   id: string
+  /** Id of a layer of `page`; the default layer when absent. */
+  layer?: string
   type: 'crop'
   /** Id of the page the crop is placed on. */
   page: string
@@ -155,6 +181,8 @@ export interface CropObject {
  */
 export interface MarkdownObject {
   id: string
+  /** Id of a layer of `page`; the default layer when absent. */
+  layer?: string
   type: 'markdown'
   page: string
   /** `block`: a card with paper. `formula`: no background, sized to its content, scales on resize. `page`: fills a Markdown page. */
@@ -193,6 +221,8 @@ export const IMAGE_MIMES: readonly ImageMime[] = [
  */
 export interface ImageObject {
   id: string
+  /** Id of a layer of `page`; the default layer when absent. */
+  layer?: string
   type: 'image'
   page: string
   /** SHA-256 of the picture bytes, lowercase hex. Also the name of the entry in `assets/`. */
@@ -212,6 +242,8 @@ export interface ImageObject {
  */
 export interface UnknownObject {
   id: string
+  /** Id of a layer of `page`; the default layer when absent. */
+  layer?: string
   type: string
   page: string
   [key: string]: unknown
@@ -312,11 +344,13 @@ const corrupt = (message: string): NotebookFormatError =>
 /** Upgrades raw `board.json` data from version `n` to `n + 1`. Must not mutate its input. */
 export type Migration = (board: Record<string, unknown>) => Record<string, unknown>
 
-/**
- * `MIGRATIONS[n]` upgrades a version `n` board to version `n + 1`. Version 1 is the first
- * public version, so the table is empty for now.
- */
-export const MIGRATIONS: Readonly<Record<number, Migration>> = {}
+/** `MIGRATIONS[n]` upgrades a version `n` board to version `n + 1`. */
+export const MIGRATIONS: Readonly<Record<number, Migration>> = {
+  // 1 -> 2 added page layers. Absent `layers` / `layer` mean the single default layer, so the
+  // content of a version 1 board is already on it. The bump keeps older builds, which would drop
+  // the layers when saving, from opening version 2 files.
+  1: (board) => ({ ...board }),
+}
 
 /** Brings raw board data up to `target`, applying each migration step in order. */
 export function migrateBoard(
@@ -394,6 +428,28 @@ function parseSource(raw: unknown, where: string, ids: Set<string>): NotebookSou
   return { id, hash: s['hash'], name: s['name'], pageCount: pageCount as number }
 }
 
+/**
+ * The layers of a page, or `undefined` for none. Lenient: a broken entry is skipped rather than
+ * making the whole notebook unreadable.
+ */
+function parseLayers(raw: unknown): PageLayer[] | undefined {
+  if (!Array.isArray(raw)) return undefined
+  const seen = new Set<string>()
+  const layers = raw.flatMap((entry): PageLayer[] => {
+    if (!isObject(entry) || !isNonEmptyString(entry['id']) || seen.has(entry['id'])) return []
+    seen.add(entry['id'])
+    return [
+      {
+        id: entry['id'],
+        ...(isNonEmptyString(entry['name']) ? { name: entry['name'] } : {}),
+        ...(entry['hidden'] === true ? { hidden: true } : {}),
+        ...(entry['locked'] === true ? { locked: true } : {}),
+      },
+    ]
+  })
+  return layers.length > 0 ? layers : undefined
+}
+
 function parsePage(
   raw: unknown,
   where: string,
@@ -401,6 +457,17 @@ function parsePage(
   sources: Map<string, NotebookSource>,
 ): NotebookPage {
   const p = expectObject(raw, where)
+  const page = parsePageContent(p, where, ids, sources)
+  const layers = parseLayers(p['layers'])
+  return layers ? { ...page, layers } : page
+}
+
+function parsePageContent(
+  p: Json,
+  where: string,
+  ids: Set<string>,
+  sources: Map<string, NotebookSource>,
+): NotebookPage {
   const id = expectId(p['id'], where, ids)
   const rotation = p['rotation'] ?? 0
   if (!isRotation(rotation)) throw corrupt(`${where}.rotation must be 0, 90, 180 or 270`)
@@ -663,10 +730,38 @@ function parseObject(
   raw: unknown,
   where: string,
   ids: Set<string>,
-  pages: Set<string>,
+  pages: ReadonlyMap<string, NotebookPage>,
   sources: ReadonlyMap<string, NotebookSource>,
 ): NotebookObject {
   const o = expectObject(raw, where)
+  const object = parseObjectContent(o, where, ids, pages, sources)
+  return withKnownLayer(object, o['layer'], pages.get(object.page)!)
+}
+
+/**
+ * `object` naming `layer` if its page has it. One that names no layer of its page goes to the
+ * default layer, or to the bottom one when the page no longer has that.
+ */
+function withKnownLayer(
+  object: NotebookObject,
+  layer: unknown,
+  page: NotebookPage,
+): NotebookObject {
+  const { layer: _layer, ...rest } = object
+  void _layer
+  const ids = page.layers?.map((l) => l.id) ?? [DEFAULT_LAYER_ID]
+  if (typeof layer === 'string' && ids.includes(layer)) return { ...rest, layer } as NotebookObject
+  if (ids.includes(DEFAULT_LAYER_ID)) return rest as NotebookObject
+  return { ...rest, layer: ids[0]! } as NotebookObject
+}
+
+function parseObjectContent(
+  o: Json,
+  where: string,
+  ids: Set<string>,
+  pages: ReadonlyMap<string, NotebookPage>,
+  sources: ReadonlyMap<string, NotebookSource>,
+): NotebookObject {
   const id = expectId(o['id'], where, ids)
   if (!isNonEmptyString(o['type'])) throw corrupt(`${where}.type must be a string`)
   const page = o['page']
@@ -715,9 +810,10 @@ export function parseBoard(raw: unknown): Board {
     parsePage(p, `pages[${i}]`, pageIds, sourceById),
   )
 
+  const pageById = new Map(pages.map((p) => [p.id, p]))
   const objectIds = new Set<string>()
   const objects = expectArray(migrated['objects'] ?? [], 'objects').map((o, i) =>
-    parseObject(o, `objects[${i}]`, objectIds, pageIds, sourceById),
+    parseObject(o, `objects[${i}]`, objectIds, pageById, sourceById),
   )
 
   const tagIds = new Set<string>()

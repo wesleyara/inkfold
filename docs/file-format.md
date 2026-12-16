@@ -61,7 +61,7 @@ Limits:
 
 ```jsonc
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "sources": [{ "id": "…", "hash": "<sha-256 hex>", "name": "exam.pdf", "pageCount": 12 }],
   "pages": [
     // a page taken from a source PDF (sourcePage is 1-based)
@@ -135,20 +135,42 @@ Limits:
 
 Field rules (checked when a notebook is opened):
 
-| Field         | Rule                                                                                                                                                                           |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `id`          | Non-empty string, unique within its collection.                                                                                                                                |
-| `rotation`    | `0`, `90`, `180` or `270` (defaults to `0`).                                                                                                                                   |
-| `pdf` page    | `source` must name a source; `sourcePage` between 1 and that source's `pageCount`.                                                                                             |
-| `blank` page  | `template` is a non-empty string; both sizes are positive numbers; optional `background` is `#rrggbb` and `spacing` a positive number.                                         |
-| object `page` | Must name a page. Order in the array is drawing order.                                                                                                                         |
-| `stroke`      | `tool` is `pen` or `highlighter`; `color` is `#rrggbb` or `#rrggbbaa`; `width` > 0.                                                                                            |
-| `shape`       | `shape` is a known kind (below); `color` is `#rrggbb`; `width` > 0; `points` are `[x, y]` pairs, as many as the kind needs.                                                    |
-| `text`        | `x`, `y` numbers; `width` and `size` > 0; `text` a string; `font` is `sans`, `serif` or `mono`; `color` is `#rrggbb`.                                                          |
-| `crop`        | `source` must name a source; `sourcePage` an integer between 1 and its `pageCount`; `rect` is `[x, y, width, height]` with a size; `x`, `y` numbers; `width` and `height` > 0. |
-| other objects | Object kinds this build does not know are kept untouched, so saving does not lose them.                                                                                        |
-| `preferences` | Object; keys are defined by the features that use them (`blankPage`: options last used in the blank page dialog).                                                              |
-| collections   | `sources`, `pages`, `objects` and `tags` may be omitted (read as empty); unknown top-level keys are dropped.                                                                   |
+| Field          | Rule                                                                                                                                                                           |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`           | Non-empty string, unique within its collection.                                                                                                                                |
+| `layers`       | Optional on a page: see "Page layers".                                                                                                                                         |
+| object `layer` | Optional id of a layer of the object's page; the default layer (`layer-1`) when absent.                                                                                        |
+| `rotation`     | `0`, `90`, `180` or `270` (defaults to `0`).                                                                                                                                   |
+| `pdf` page     | `source` must name a source; `sourcePage` between 1 and that source's `pageCount`.                                                                                             |
+| `blank` page   | `template` is a non-empty string; both sizes are positive numbers; optional `background` is `#rrggbb` and `spacing` a positive number.                                         |
+| object `page`  | Must name a page. Order in the array is drawing order.                                                                                                                         |
+| `stroke`       | `tool` is `pen` or `highlighter`; `color` is `#rrggbb` or `#rrggbbaa`; `width` > 0.                                                                                            |
+| `shape`        | `shape` is a known kind (below); `color` is `#rrggbb`; `width` > 0; `points` are `[x, y]` pairs, as many as the kind needs.                                                    |
+| `text`         | `x`, `y` numbers; `width` and `size` > 0; `text` a string; `font` is `sans`, `serif` or `mono`; `color` is `#rrggbb`.                                                          |
+| `crop`         | `source` must name a source; `sourcePage` an integer between 1 and its `pageCount`; `rect` is `[x, y, width, height]` with a size; `x`, `y` numbers; `width` and `height` > 0. |
+| other objects  | Object kinds this build does not know are kept untouched, so saving does not lose them.                                                                                        |
+| `preferences`  | Object; keys are defined by the features that use them (`blankPage`: options last used in the blank page dialog).                                                              |
+| collections    | `sources`, `pages`, `objects` and `tags` may be omitted (read as empty); unknown top-level keys are dropped.                                                                   |
+
+### Page layers
+
+A page can carry `layers`, bottom to top:
+
+```json
+"layers": [{ "id": "layer-1" }, { "id": "layer-2", "name": "Answers", "hidden": true }]
+```
+
+- `id` is unique within the page only. `name` is optional (the app shows "Layer n" without one);
+  `hidden` and `locked` are only written when `true`.
+- Without `layers` the page has one layer, `layer-1`. An object without `layer` is on it.
+- A layer that is `hidden` is not drawn on screen, in thumbnails or in the export (unless the user
+  asks to include hidden layers). Objects on a hidden or `locked` layer cannot be changed.
+- Layers order objects **of the same kind**: kinds keep their own stacking (Markdown blocks and
+  crops or pictures under the ink, shapes and text on top), and within a kind lower layers are drawn
+  first.
+- Reading is lenient: a broken layer entry is skipped, and an object naming a layer its page does
+  not have goes to the default layer, or to the bottom one if the page has no default.
+- The layer being drawn on is not stored.
 
 ### Strokes
 
@@ -233,7 +255,7 @@ deleted.
 - Pasting a crop into another notebook only works when that notebook holds the same source PDF
   (same id and hash); otherwise it is skipped.
 
-A crop needs no schema change (`schemaVersion` stays 1). An older build keeps it as an unknown
+A crop needed no schema change. An older build keeps it as an unknown
 object, but does not know that it needs its source page, so it may drop that page on the next save.
 
 ### Markdown blocks
@@ -275,7 +297,7 @@ a page. It is stored as the source text; what the page shows is rendered from it
   annotations are left out.
 - A formula block that holds invalid LaTeX is exported as a picture like the others.
 
-A `markdown` needs no schema change (`schemaVersion` stays 1). An older build keeps it as an unknown
+A `markdown` needed no schema change. An older build keeps it as an unknown
 object and writes it back unchanged.
 
 ### Blank page templates
@@ -288,9 +310,12 @@ dots in page points. The canvas and the PDF export draw those same primitives. `
 
 ## Versioning and migrations
 
-`schemaVersion` is an integer, currently `1`. When a notebook is opened it is migrated step by step
+`schemaVersion` is an integer, currently `2`. When a notebook is opened it is migrated step by step
 (`MIGRATIONS[n]` turns version `n` into `n + 1`) and then validated. Any breaking change to the
 schema bumps `CURRENT_SCHEMA_VERSION` and adds a migration with a test.
+
+- **2** added page layers. A version 1 board needs no rewrite (no `layers` means one layer holding
+  everything); the bump stops older builds, which would drop the layers on save, from opening it.
 
 ## Errors when opening
 

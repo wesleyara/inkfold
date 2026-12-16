@@ -108,7 +108,8 @@
     "errorProtected": "{name} está protegido contra cambios. Inkfold todavía no puede exportar páginas de PDF protegidos.",
     "pictured": "Las páginas de {names} no se pueden copiar (el PDF está protegido o dañado), por lo que se exportan como imagen. Tus anotaciones siguen siendo vectoriales.",
     "errorSource": "No se pudo leer {name}, así que el cuaderno no se exportó.",
-    "failed": "No se pudo exportar el PDF: {message}"
+    "failed": "No se pudo exportar el PDF: {message}",
+    "hiddenLayers": "Incluir capas ocultas"
   },
   "blank": {
     "action": "Página en blanco",
@@ -324,7 +325,9 @@
     "formula": "Insertar fórmula",
     "move": "Mover y redimensionar",
     "layerForward": "Subir capa de la selección",
-    "layerBackward": "Bajar capa de la selección"
+    "layerBackward": "Bajar capa de la selección",
+    "pageLayerAbove": "Trabajar en la capa superior",
+    "pageLayerBelow": "Trabajar en la capa inferior"
   },
   "pen": {
     "myPen": "Mi lápiz",
@@ -361,5 +364,19 @@
     "detectDone": "Lápiz detectado, sin botones laterales. | Lápiz detectado, con 1 botón lateral. | Lápiz detectado, con {count} botones laterales.",
     "missingHint": "Un botón que no se detecta puede haber sido reasignado por el controlador de la tableta. Revisa el controlador o los ajustes de tableta del sistema.",
     "restore": "Restaurar valores"
+  },
+  "pageLayers": {
+    "title": "Capas",
+    "name": "Capa {n}",
+    "add": "Añadir capa",
+    "rename": "Cambiar nombre de la capa",
+    "delete": "Eliminar capa",
+    "moveUp": "Subir capa",
+    "moveDown": "Bajar capa",
+    "show": "Mostrar capa",
+    "hide": "Ocultar capa",
+    "lock": "Bloquear capa",
+    "unlock": "Desbloquear capa",
+    "blocked": "La capa activa está oculta o bloqueada."
   }
 }

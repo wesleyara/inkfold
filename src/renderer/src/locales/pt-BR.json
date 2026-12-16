@@ -108,7 +108,8 @@
     "errorProtected": "{name} é protegido contra alterações. O Inkfold ainda não consegue exportar páginas de PDFs protegidos.",
     "pictured": "As páginas de {names} não podem ser copiadas (o PDF é protegido ou está danificado) e serão exportadas como imagem. Suas anotações continuam vetoriais.",
     "errorSource": "Não foi possível ler {name}, então o caderno não foi exportado.",
-    "failed": "Não foi possível exportar o PDF: {message}"
+    "failed": "Não foi possível exportar o PDF: {message}",
+    "hiddenLayers": "Incluir camadas ocultas"
   },
   "blank": {
     "action": "Página em branco",
@@ -324,7 +325,9 @@
     "formula": "Inserir fórmula",
     "move": "Mover e redimensionar",
     "layerForward": "Subir camada da seleção",
-    "layerBackward": "Descer camada da seleção"
+    "layerBackward": "Descer camada da seleção",
+    "pageLayerAbove": "Trabalhar na camada de cima",
+    "pageLayerBelow": "Trabalhar na camada de baixo"
   },
   "pen": {
     "myPen": "Minha caneta",
@@ -361,5 +364,19 @@
     "detectDone": "Caneta detectada, sem botões laterais. | Caneta detectada, com 1 botão lateral. | Caneta detectada, com {count} botões laterais.",
     "missingHint": "Um botão que não é detectado pode ter sido remapeado pelo driver da mesa. Confira o driver ou as configurações de mesa do sistema.",
     "restore": "Restaurar padrões"
+  },
+  "pageLayers": {
+    "title": "Camadas",
+    "name": "Camada {n}",
+    "add": "Adicionar camada",
+    "rename": "Renomear camada",
+    "delete": "Excluir camada",
+    "moveUp": "Mover camada para cima",
+    "moveDown": "Mover camada para baixo",
+    "show": "Mostrar camada",
+    "hide": "Ocultar camada",
+    "lock": "Bloquear camada",
+    "unlock": "Desbloquear camada",
+    "blocked": "A camada ativa está oculta ou bloqueada."
   }
 }

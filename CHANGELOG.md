@@ -6,6 +6,10 @@ All notable changes to Inkfold. The project follows [semantic versioning](https:
 
 ### Added
 
+- page layers: add, rename, reorder, hide, lock and delete them in a side panel (Ctrl+PageUp /
+  Ctrl+PageDown switch); drawing, erasing and selecting act on the active one, and hidden layers are
+  left out of thumbnails and the exported PDF. Notebooks saved by this version cannot be opened by
+  earlier ones
 - crop a region of a PDF page (C) and paste it on any page as vectors, sharp at any zoom and in the
   exported PDF; move, resize and delete it with the lasso
 - pictures on the page (PNG, JPEG, WebP, SVG): insert from a file, paste from the clipboard or drop

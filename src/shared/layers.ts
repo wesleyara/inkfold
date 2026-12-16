@@ -6,12 +6,15 @@
  * shapes and text), so an object moves among the objects of its own kind.
  */
 
-import type { NotebookObject } from './notebook'
+import { DEFAULT_LAYER_ID, type NotebookObject } from './notebook'
 
 export type LayerMove = 'forward' | 'backward' | 'front' | 'back'
 
-const layerOf = (object: NotebookObject): string =>
-  object.type === 'shape' || object.type === 'text' ? 'marks' : object.type
+/** The kind of an object, within its page layer: what it can trade places with. */
+const layerOf = (object: NotebookObject): string => {
+  const kind = object.type === 'shape' || object.type === 'text' ? 'marks' : object.type
+  return `${object.layer ?? DEFAULT_LAYER_ID}|${kind}`
+}
 
 /**
  * `objects` with the ones in `ids` moved up or down among the objects of their page and layer:

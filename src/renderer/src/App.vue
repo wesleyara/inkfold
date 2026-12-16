@@ -9,6 +9,7 @@ import UnsavedChangesDialog from './components/UnsavedChangesDialog.vue'
 import { useOpenRequests } from './composables/useOpenRequests'
 import { usePreferencesDialog } from './composables/usePreferencesDialog'
 import { useUnsavedGuard } from './composables/useUnsavedGuard'
+import { useLayerCommands } from './composables/useLayerCommands'
 import { useTheme } from './composables/useTheme'
 import { matchesShortcut } from './lib/shortcut'
 import { SHORTCUTS } from './lib/shortcuts'
@@ -23,6 +24,12 @@ const notebook = useNotebookStore()
 const ink = useInkStore()
 const markdownEdit = useMarkdownEditStore()
 const selection = useSelectionStore()
+const layers = useLayerCommands()
+
+function stepLayer(delta: 1 | -1): void {
+  const page = notebook.board?.pages[notebook.currentPageIndex]
+  if (page) layers.step(page.id, delta)
+}
 const { prompting, saving, save: saveAndClose, discard, cancel: keepOpen } = useUnsavedGuard()
 const { open: preferencesOpen, show: showPreferences } = usePreferencesDialog()
 
@@ -68,6 +75,8 @@ function onKeydown(event: KeyboardEvent): void {
           [SHORTCUTS.undo, () => notebook.undo()],
           [SHORTCUTS.redo, () => notebook.redo()],
           [SHORTCUTS.redoAlt, () => notebook.redo()],
+          [SHORTCUTS.pageLayerAbove, () => stepLayer(1)],
+          [SHORTCUTS.pageLayerBelow, () => stepLayer(-1)],
           [SHORTCUTS.duplicate, () => notebook.duplicatePages(pages())],
           [SHORTCUTS.rotateRight, () => notebook.rotatePages(pages(), 90)],
           [SHORTCUTS.rotateLeft, () => notebook.rotatePages(pages(), -90)],

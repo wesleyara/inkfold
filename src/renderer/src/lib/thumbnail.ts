@@ -3,13 +3,8 @@
  * template of a blank page) with the page's ink on top.
  */
 
-import {
-  isMark,
-  isStroke,
-  type Board,
-  type NotebookPage,
-  type StrokeObject,
-} from '@shared/notebook'
+import { isMark, isStroke, type Board, type NotebookPage } from '@shared/notebook'
+import { shownObjects } from '@shared/page-layers'
 import { firstThumbnailThatFits } from '@shared/recent-thumbnail'
 import { drawInk, drawMarks, pageTransform, rotatedSize } from './page-canvas'
 import { drawPageTemplate } from './page-template-canvas'
@@ -97,13 +92,12 @@ export async function renderThumbnail(
   if (page.type === 'blank') {
     drawPageTemplate(ctx, page.size, scale, page.template, page.background, page.spacing)
   }
-  drawInk(
-    ctx,
-    board.objects.filter((o): o is StrokeObject => o.page === page.id && isStroke(o)),
-    scale,
-    page.type === 'blank' ? page.background : undefined,
+  const shown = shownObjects(
+    page,
+    board.objects.filter((o) => o.page === page.id),
   )
-  drawMarks(ctx, board.objects.filter((o) => o.page === page.id && isMark(o)).filter(isMark), scale)
+  drawInk(ctx, shown.filter(isStroke), scale, page.type === 'blank' ? page.background : undefined)
+  drawMarks(ctx, shown.filter(isMark), scale)
   ctx.restore()
   // A scanned or photo-heavy page as PNG is far over the size the recent list accepts, and the
   // image would be dropped silently: fall back to JPEG (flattened on white) until it fits.

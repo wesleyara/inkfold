@@ -108,7 +108,8 @@
     "errorProtected": "{name} is protected against changes. Inkfold cannot export pages from protected PDFs yet.",
     "pictured": "Pages from {names} cannot be copied (the PDF is protected or damaged), so they are exported as images. Your annotations stay vector.",
     "errorSource": "Could not read {name}, so the notebook was not exported.",
-    "failed": "Could not export the PDF: {message}"
+    "failed": "Could not export the PDF: {message}",
+    "hiddenLayers": "Include hidden layers"
   },
   "blank": {
     "action": "Blank page",
@@ -324,7 +325,9 @@
     "formula": "Insert formula",
     "move": "Move and resize",
     "layerForward": "Bring selection forward",
-    "layerBackward": "Send selection backward"
+    "layerBackward": "Send selection backward",
+    "pageLayerAbove": "Work on the layer above",
+    "pageLayerBelow": "Work on the layer below"
   },
   "pen": {
     "myPen": "My pen",
@@ -361,5 +364,19 @@
     "detectDone": "Pen detected, with no side buttons. | Pen detected, with 1 side button. | Pen detected, with {count} side buttons.",
     "missingHint": "A button that is not detected may have been remapped by the tablet driver. Check the driver or your system tablet settings.",
     "restore": "Restore defaults"
+  },
+  "pageLayers": {
+    "title": "Layers",
+    "name": "Layer {n}",
+    "add": "Add layer",
+    "rename": "Rename layer",
+    "delete": "Delete layer",
+    "moveUp": "Move layer up",
+    "moveDown": "Move layer down",
+    "show": "Show layer",
+    "hide": "Hide layer",
+    "lock": "Lock layer",
+    "unlock": "Unlock layer",
+    "blocked": "The active layer is hidden or locked."
   }
 }
