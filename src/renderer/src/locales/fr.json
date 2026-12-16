@@ -327,7 +327,9 @@
     "layerForward": "Avancer la sélection",
     "layerBackward": "Reculer la sélection",
     "pageLayerAbove": "Travailler sur le calque du dessus",
-    "pageLayerBelow": "Travailler sur le calque du dessous"
+    "pageLayerBelow": "Travailler sur le calque du dessous",
+    "search": "Rechercher dans les PDF",
+    "searchStep": "Résultat suivant / précédent"
   },
   "pen": {
     "myPen": "Mon stylet",
@@ -396,5 +398,15 @@
     "openDescription": "Ce lien du PDF s'ouvre en dehors d'Inkfold.",
     "open": "Ouvrir le lien",
     "openFailed": "Impossible d'ouvrir le lien."
+  },
+  "search": {
+    "title": "Rechercher dans les PDF",
+    "placeholder": "Rechercher du texte",
+    "count": "{current} sur {total}",
+    "none": "Aucun résultat",
+    "indexing": "Indexation {done}/{total}",
+    "previous": "Résultat précédent",
+    "next": "Résultat suivant",
+    "close": "Fermer la recherche"
   }
 }

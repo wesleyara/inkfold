@@ -5,7 +5,7 @@
  * Space+drag or the middle button.
  *
  * Only the pages near the viewport are mounted. Each mounted page stacks its layers: the page
- * bitmap and committed ink (`PageCanvas`), the PDF's links (`LinkLayer`) and the drawing surface (`InkLayer`). With the hand tool, dragging moves the pages.
+ * bitmap and committed ink (`PageCanvas`), the PDF's links (`LinkLayer`), search results (`SearchLayer`) and the drawing surface (`InkLayer`). With the hand tool, dragging moves the pages.
  */
 import {
   ChevronDown,
@@ -40,6 +40,7 @@ import {
 } from '@/components/ui'
 import { usePageLinks } from '@/composables/usePageLinks'
 import { useViewerContext } from '@/composables/useViewerContext'
+import { linkBox } from '@/lib/page-links'
 import {
   anchorAt,
   clampZoom,
@@ -58,6 +59,7 @@ import {
 import { useInkStore } from '@/stores/ink'
 import { useNotebookStore } from '@/stores/notebook'
 import { usePreferencesStore } from '@/stores/preferences'
+import { useSearchStore } from '@/stores/search'
 import { useViewerStore, type ViewMode, type ZoomMode } from '@/stores/viewer'
 import { useMarkdownEditStore } from '@/stores/markdownEdit'
 import { useTextEditStore } from '@/stores/textEdit'
@@ -66,6 +68,8 @@ import InkLayer, { type InkPreview } from './InkLayer.vue'
 import InkToolbar from './InkToolbar.vue'
 import LinkLayer from './LinkLayer.vue'
 import PageCanvas from './PageCanvas.vue'
+import SearchBar from './SearchBar.vue'
+import SearchLayer from './SearchLayer.vue'
 import SelectionOverlay from './SelectionOverlay.vue'
 import MarkdownBlockEditor from './MarkdownBlockEditor.vue'
 import MarkdownBlocks from './MarkdownBlocks.vue'
@@ -76,6 +80,7 @@ const notebook = useNotebookStore()
 const viewer = useViewerStore()
 const ink = useInkStore()
 const preferences = usePreferencesStore()
+const search = useSearchStore()
 const { renderer, sizes, strokesByPage, marksByPage, cropsByPage, markdownByPage } =
   useViewerContext()
 const markdownEdit = useMarkdownEditStore()
@@ -284,6 +289,39 @@ watch(
 watch(
   () => viewer.scrollRequest,
   () => scrollToPage(current.value),
+  { flush: 'post' },
+)
+
+/** Space kept between a revealed part of a page and the edges, clear of the floating bars. */
+const REVEAL_MARGIN = 72
+
+/** Goes to a page and scrolls, if needed, so that a part of it is on screen. */
+watch(
+  () => viewer.revealRequest,
+  async (request) => {
+    if (!request) return
+    goToPage(request.pageIndex)
+    await nextTick()
+    const page = pages.value[request.pageIndex]
+    const rect = layout.value.rects[laidOut.value.indexOf(request.pageIndex)]
+    const size = page && renderer.baseSize(page)
+    const el = scroller.value
+    if (!page || !rect || !size || !el) return
+    const box = linkBox(request.rect, size, page.rotation)
+    const left = rect.left + (box.left / 100) * rect.width
+    const top = rect.top + (box.top / 100) * rect.height
+    const width = (box.width / 100) * rect.width
+    const height = (box.height / 100) * rect.height
+    /** Where to scroll on one axis: stay if it is comfortably visible, else center it. */
+    const place = (from: number, length: number, scroll: number, view: number): number =>
+      from >= scroll + REVEAL_MARGIN && from + length <= scroll + view - REVEAL_MARGIN
+        ? scroll
+        : from + length / 2 - view / 2
+    setScroll(
+      place(left, width, el.scrollLeft, el.clientWidth),
+      place(top, height, el.scrollTop, el.clientHeight),
+    )
+  },
   { flush: 'post' },
 )
 
@@ -679,6 +717,7 @@ defineExpose({ zoomTo, goToPage })
             :describe="describeLink"
             @follow="followLink"
           />
+          <SearchLayer v-if="search.open" :page="item.page" :size="item.size" />
           <InkLayer
             :page="item.page"
             :strokes="item.strokes"
@@ -716,6 +755,8 @@ defineExpose({ zoomTo, goToPage })
         </div>
       </div>
     </div>
+
+    <SearchBar v-if="search.open && pageCount > 0" @close="scroller?.focus()" />
 
     <div
       v-if="hoveredLink"

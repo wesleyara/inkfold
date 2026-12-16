@@ -6,6 +6,8 @@ All notable changes to Inkfold. The project follows [semantic versioning](https:
 
 ### Added
 
+- search the text of the imported PDFs (Ctrl+F): matches are highlighted and you step through them;
+  accents and case are ignored. Scanned pages without a text layer find nothing
 - links of imported PDFs work in the viewer: tap one with the hand tool, or Ctrl+click it with any
   tool; web and mail addresses ask before opening
 - outline of the imported PDFs in the left panel: jump to a chapter or section, also after

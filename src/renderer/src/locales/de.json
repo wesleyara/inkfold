@@ -327,7 +327,9 @@
     "layerForward": "Auswahl nach vorn",
     "layerBackward": "Auswahl nach hinten",
     "pageLayerAbove": "Auf der Ebene darüber arbeiten",
-    "pageLayerBelow": "Auf der Ebene darunter arbeiten"
+    "pageLayerBelow": "Auf der Ebene darunter arbeiten",
+    "search": "In PDFs suchen",
+    "searchStep": "Nächster / vorheriger Treffer"
   },
   "pen": {
     "myPen": "Mein Stift",
@@ -396,5 +398,15 @@
     "openDescription": "Dieser Link aus dem PDF wird außerhalb von Inkfold geöffnet.",
     "open": "Link öffnen",
     "openFailed": "Der Link konnte nicht geöffnet werden."
+  },
+  "search": {
+    "title": "In PDFs suchen",
+    "placeholder": "Text suchen",
+    "count": "{current} von {total}",
+    "none": "Keine Treffer",
+    "indexing": "Indizierung {done}/{total}",
+    "previous": "Vorheriger Treffer",
+    "next": "Nächster Treffer",
+    "close": "Suche schließen"
   }
 }

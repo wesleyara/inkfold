@@ -11,10 +11,12 @@ import type { PDFDocumentProxy } from 'pdfjs-dist'
 import type { PageLink } from '@shared/links'
 import type { CropObject, NotebookPage, PdfPage } from '@shared/notebook'
 import type { PageSize } from '@shared/page-template'
+import type { TextRun } from '@shared/text-search'
 import { BitmapCache } from './bitmap-cache'
 import { pageTransform, rotatedSize } from './page-canvas'
 import { readLinks } from './page-links'
 import { drawPageTemplate } from './page-template-canvas'
+import { readPageText } from './page-text'
 import { destroyPdf, loadPdf } from './pdf'
 
 /** Finds the bytes of the PDF a page comes from. */
@@ -112,6 +114,21 @@ export class PageRenderer {
       this.linkLists.set(key, links)
     }
     return links
+  }
+
+  /**
+   * The text of a PDF page; `null` if it cannot be read. Not kept here: the search store does.
+   */
+  async text(page: PdfPage): Promise<TextRun[] | null> {
+    const source = this.resolve(page)
+    if (!source) return null
+    try {
+      const doc = await this.document(source.hash, source.bytes)
+      return await readPageText(doc, page.sourcePage)
+    } catch (error) {
+      console.warn('Could not read the text of a page', error)
+      return null
+    }
   }
 
   private document(hash: string, bytes: Uint8Array): Promise<PDFDocumentProxy> {

@@ -32,6 +32,9 @@ export function setTextMeasure(next: TextMeasure | null): void {
   measure = next ?? estimate
 }
 
+/** Width of `text` with the metrics in use. */
+export const textWidth: TextMeasure = (font, text, size) => measure(font, text, size)
+
 /** CSS font stacks for drawing on a canvas: metric-compatible faces of the PDF fonts. */
 export const FONT_STACKS: Record<TextFont, string> = {
   sans: 'Helvetica, Arial, "Liberation Sans", sans-serif',
